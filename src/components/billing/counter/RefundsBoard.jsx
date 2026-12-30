@@ -11,6 +11,7 @@ import { errorOf, fromPaise } from "../format";
 import { PAYMENT_MODE_LABEL, refundLegsText, refundModeText } from "./lineText";
 import { PdfButton } from "./PdfViewer";
 import CounterDateInput from "./CounterDateInput";
+import { formatDate, formatDateTime } from "../../../../shared/dateFormat.js";
 
 const SEARCH_MIN = 2;
 
@@ -25,16 +26,7 @@ const SECTIONS = [
   { key: "paid", title: "Paid back", empty: "No refund was paid back in these dates." },
 ];
 
-const clock = (iso) =>
-  iso
-    ? new Date(iso).toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-        timeZone: "Asia/Kolkata",
-      })
-    : "—";
+const clock = (iso) => formatDateTime(iso) || "—";
 
 function DepositAmount({ row }) {
   if (row.group === "rejected") return "—";
@@ -196,7 +188,10 @@ function RefundRow({ row, onOpen }) {
         ) : (
           <>
             {row.bill_no}
-            <span className="bc-head__meta"> · visit {row.visit_date || row.bill_date || "—"}</span>
+            <span className="bc-head__meta">
+              {" "}
+              · visit {formatDate(row.visit_date || row.bill_date) || "—"}
+            </span>
           </>
         )}
       </td>

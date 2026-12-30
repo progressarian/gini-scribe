@@ -18,6 +18,7 @@ import {
   attributionStatusMeta,
   removalReasonLabel,
 } from "../../../shared/crmVocab.js";
+import { formatDate, formatDateText } from "../../../shared/dateFormat.js";
 
 // Doctor 360 (brief §8). Header, KPI cards, and one chronological record of the
 // relationship.
@@ -29,8 +30,7 @@ import {
 const rupees = (n) =>
   n == null ? "—" : "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDigits: 0 });
 
-const when = (iso) =>
-  new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+const when = (iso) => formatDate(iso);
 
 export default function Doctor360Page() {
   const { doctorId } = useParams();
@@ -430,7 +430,7 @@ function VisitBody({ v, canChange, onChange }) {
       {v.follow_up_required && (
         <p className="d360__extra">
           <strong>Follow-up</strong>
-          {v.next_visit_date ? ` by ${v.next_visit_date}` : ""}
+          {v.next_visit_date ? ` by ${formatDateText(v.next_visit_date)}` : ""}
         </p>
       )}
       {canChange && (

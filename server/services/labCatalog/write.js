@@ -2,6 +2,7 @@ import pool from "../../config/db.js";
 import { FLAT } from "../giniflow/labCatalog.js";
 import { rangeProblems } from "../../../shared/labCatalogRules.js";
 import { formulaInputs, formulaSyntaxError } from "../../../shared/labFormula.js";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
 const EDITABLE_TYPES = ["numeric", "text", "group", "select"];
 
@@ -43,13 +44,7 @@ async function refuseIfStale(client, row, expected, entity) {
   if (!expected) throw fail(400, "Reload the page and try again");
   if (new Date(row.updated_at).getTime() === new Date(expected).getTime()) return;
   const who = await lastChangedBy(client, entity, row.id);
-  const when = who?.at
-    ? new Date(who.at).toLocaleString("en-IN", {
-        timeZone: "Asia/Kolkata",
-        dateStyle: "medium",
-        timeStyle: "short",
-      })
-    : null;
+  const when = who?.at ? formatDateTime(who.at) : null;
   throw fail(
     409,
     `Changed by ${who?.name || "someone else"}${when ? ` at ${when}` : ""} — reload to see it`,

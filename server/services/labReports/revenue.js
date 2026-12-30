@@ -192,7 +192,7 @@ export async function consultantsReport(filters, db) {
   };
 }
 
-const DAY = "DD/MM/YYYY";
+const DAY = "DD/Mon/YYYY";
 
 export async function detailsReport(filters, db) {
   const scope = labScope(filters);

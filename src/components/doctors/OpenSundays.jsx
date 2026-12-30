@@ -11,15 +11,9 @@ import InfoTip from "../ui/InfoTip.jsx";
 import CustomCalendar from "../ui/CustomCalendar";
 import useDismissOnOutside from "../../hooks/useDismissOnOutside";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatWeekdayDate } from "../../../shared/dateFormat.js";
 
-const dayLabel = (day) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const dayLabel = (day) => formatWeekdayDate(day);
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 

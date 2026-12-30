@@ -145,7 +145,7 @@ test.describe.serial("PL-04 price update, end to end", () => {
     const alert = panel.getByRole("button", { name: /Category prices end in 1 week/ });
     await expect(alert).toBeVisible();
     await expect(alert).toContainText("Attention");
-    await expect(alert).toContainText(/ends? on 31 Mar \d{4}/);
+    await expect(alert).toContainText(/ends? on 31\/Mar\/\d{4}/);
     await alert.click();
     await expect(page).toHaveURL(/\/settings\/price-list$/);
     await expect(page.getByRole("heading", { level: 2, name: "Price list" })).toBeVisible();
@@ -208,7 +208,7 @@ test.describe.serial("PL-04 price update, end to end", () => {
     await banner.getByRole("button", { name: "Carry prices forward", exact: true }).click();
     await page.getByRole("button", { name: "Carry forward", exact: true }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: /Carried \d+ prices? into 1 Apr 2035/ }),
+      page.getByRole("status").filter({ hasText: /Carried \d+ prices? into 01\/Apr\/2035/ }),
     ).toBeVisible();
     const { rows } = await query(
       `SELECT rate::text, valid_from::text, valid_to::text FROM category_item_rates

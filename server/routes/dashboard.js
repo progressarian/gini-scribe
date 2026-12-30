@@ -2,6 +2,7 @@ import { patientAgeSql } from "../services/patientAgeSql.js";
 import { Router } from "express";
 import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
+import { formatWeekdayDate } from "../../shared/dateFormat.js";
 
 const router = Router();
 
@@ -245,25 +246,7 @@ router.get("/dashboard", async (req, res) => {
     // ── 1. Determine date range ──
     const now = new Date();
     const todayStr = now.toISOString().split("T")[0];
-    const fmtDate = (d) => {
-      const dt = new Date(d);
-      const months = [
-        "Jan",
-        "Feb",
-        "Mar",
-        "Apr",
-        "May",
-        "Jun",
-        "Jul",
-        "Aug",
-        "Sep",
-        "Oct",
-        "Nov",
-        "Dec",
-      ];
-      const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-      return `${days[dt.getDay()]} ${dt.getDate()} ${months[dt.getMonth()]} ${dt.getFullYear()}`;
-    };
+    const fmtDate = (d) => formatWeekdayDate(d);
     let dateFrom, dateTo, label;
 
     if (from === "all") {

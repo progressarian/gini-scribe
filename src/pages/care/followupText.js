@@ -1,5 +1,6 @@
 import { ATTEMPT_OUTCOMES } from "../../../shared/callStatuses.js";
 import { todayInIndia } from "../../components/billing/RequestFilters";
+import { formatDate, formatDateTime } from "../../../shared/dateFormat.js";
 
 export const CALL_LABEL = Object.fromEntries(ATTEMPT_OUTCOMES.map((o) => [o.value, o.label]));
 
@@ -10,21 +11,9 @@ export const phoneText = (phone) => {
   return digits.length === 10 ? `${digits.slice(0, 5)} ${digits.slice(5)}` : phone;
 };
 
-export const dayText = (day) =>
-  day
-    ? new Date(`${String(day).slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-      })
-    : "—";
+export const dayText = (day) => (day ? formatDate(String(day).slice(0, 10)) : "—");
 
-export const whenText = (at) =>
-  new Date(at).toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+export const whenText = (at) => formatDateTime(at);
 
 export const clockText = (at) =>
   at

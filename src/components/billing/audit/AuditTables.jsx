@@ -15,6 +15,7 @@ import BillActions from "./BillActions";
 import NetOfRefunds from "./NetOfRefunds";
 import ViewBill from "./ViewBill";
 import { MONEY_PARTS, ageSex, billNoText, dash, percentOf } from "./auditText";
+import { formatDateTime } from "../../../../shared/dateFormat.js";
 
 function MoneyCell({ row, part }) {
   const amount = row.amounts[part.field];
@@ -43,8 +44,8 @@ const BILL_COLUMNS = [
         {row.bill_count > 1 ? <div className="flow-muted">{row.bill_count} bills</div> : null}
         <div className="flow-muted">
           {row.bill_count > 1 && row.last_bill_at && row.last_bill_at !== row.bill_at
-            ? `${row.bill_at} – ${row.last_bill_at.slice(11)}`
-            : row.bill_at || row.bill_date}
+            ? `${formatDateTime(row.bill_at, { hour24: true })} – ${row.last_bill_at.slice(11)}`
+            : formatDateTime(row.bill_at || row.bill_date, { hour24: true })}
         </div>
         {row.document === "credit_note" ? (
           <div className="flow-muted">Credit note for {dash(row.original_bill_no)}</div>
@@ -151,7 +152,8 @@ const BILL_COLUMNS = [
           <div className="flow-muted">Updated: {dash(row.updated_by)}</div>
           {row.cancelled_by ? (
             <div className="flow-muted">
-              Cancelled: {dash(row.cancelled_by)} · {dash(row.cancelled_at)}
+              Cancelled: {dash(row.cancelled_by)} ·{" "}
+              {dash(formatDateTime(row.cancelled_at, { hour24: true }))}
               {row.cancel_reason ? ` — ${row.cancel_reason}` : ""}
             </div>
           ) : null}
@@ -188,7 +190,7 @@ const ITEM_COLUMNS = [
     cell: (row) => (
       <>
         <span className="audit-nowrap">{row.bill_no || "Draft"}</span>
-        <div className="flow-muted">{row.bill_at}</div>
+        <div className="flow-muted">{formatDateTime(row.bill_at, { hour24: true })}</div>
       </>
     ),
   },

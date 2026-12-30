@@ -115,7 +115,7 @@ test.describe.serial("G180 finished lab cards and the all-dates patient search",
     await expect(records.first()).toContainText("HbA1c · TSH");
     await expect(records.first()).toContainText("1h 45m collection to result");
     const old = records.filter({ hasText: OLD_REPORT });
-    await expect(old).toContainText("4 Mar 2025");
+    await expect(old).toContainText("04/Mar/2025");
     await old.getByRole("button", { name: "View report" }).click();
     await expect(page.getByText(`${OLD_REPORT} — ${NAME} (${FILE_NO})`)).toBeVisible();
   });

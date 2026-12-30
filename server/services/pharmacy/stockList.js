@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import pool from "../../config/db.js";
+import { DATE_STYLE, excelDay } from "../../utils/excelDates.js";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
@@ -135,12 +136,18 @@ export async function stockListWorkbook(filters = {}, { withCost = false } = {},
   const columns = COLUMNS.filter(([key]) => withCost || !["ptr", "lp", "margin_pct"].includes(key));
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Stock list");
-  sheet.columns = columns.map(([key, header, width]) => ({ key, header, width }));
+  sheet.columns = columns.map(([key, header, width]) => ({
+    key,
+    header,
+    width,
+    style: key === "expiry_date" ? DATE_STYLE : {},
+  }));
   sheet.getRow(1).font = { bold: true };
   sheet.views = [{ state: "frozen", ySplit: 1 }];
   for (const r of rows) {
     sheet.addRow({
       ...r,
+      expiry_date: excelDay(r.expiry_date),
       unit: `${r.pack_label} of ${r.pack_size} ${r.unit_label}`,
       mrp: Number(r.mrp),
       ptr: r.ptr === null ? null : Number(r.ptr),

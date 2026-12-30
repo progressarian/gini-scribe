@@ -3,9 +3,9 @@ import { useBillingPriceHistory } from "../../queries/hooks/useBillingMaster";
 import { rupees } from "./format";
 import useDialog from "./useDialog";
 import BillDialogLayer from "./BillDialogLayer";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
-const when = (value) =>
-  new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+const when = (value) => formatDateTime(value);
 
 export default function PriceHistoryDialog({ item, onClose }) {
   const { data: history = [], isLoading, isError } = useBillingPriceHistory(item?.id);

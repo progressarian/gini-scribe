@@ -26,6 +26,7 @@ import {
   printedNotes,
   splitUnits,
 } from "../../../shared/pharmacyVocab.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const ENTITY = "pharmacy_bills";
 
@@ -265,7 +266,7 @@ function checkLine(line, batch, settings, { forFinal = false } = {}) {
   if (!batch.is_active) throw httpError(409, `${batch.medicine_name} is deactivated`);
   const left = daysBetween(today(), batch.expiry_date);
   if (left <= 0) {
-    throw httpError(409, `${label} expired on ${batch.expiry_date} and cannot be sold`);
+    throw httpError(409, `${label} expired on ${formatDate(batch.expiry_date)} and cannot be sold`);
   }
   if (left <= settings.near_expiry_warn_days && !line.near_expiry_ok) {
     throw httpError(

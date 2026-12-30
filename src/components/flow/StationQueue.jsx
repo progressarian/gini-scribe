@@ -22,6 +22,7 @@ import PdfViewerModal from "../visit/PdfViewerModal";
 import { CAPABILITIES as CAP, hasCapability, ownsStationRole } from "../../../shared/permissions";
 import "../../styles/flow.css";
 import TextArea from "../ui/TextArea.jsx";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 // Friendly URL slug → the assigned_role stored on flow_visit_steps, plus the
 // station's display title and which data-entry form to render. Shared by the
@@ -1377,8 +1378,7 @@ function AddMoreTests({ visit, steps, busy, onAdd }) {
 }
 
 // Shared confirm-with-reason modal for skipping and for removing a step.
-const fmtDay = (d) =>
-  d ? new Date(`${d}T00:00:00`).toLocaleDateString([], { day: "numeric", month: "short" }) : "";
+const fmtDay = (d) => formatDate(d);
 
 function RxState({ rx, onView }) {
   if (!rx?.ready) {

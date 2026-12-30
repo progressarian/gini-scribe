@@ -10,6 +10,7 @@ import { fmtDate } from "../utils/helpers.js";
 import { fmtLabVal } from "../components/visit/helpers";
 import { DRUG_BIOMARKER_MAP, getMedsForBiomarker } from "../config/constants.js";
 import { doctorLabel, LAB_ONLY_LABEL } from "../../shared/labOnly.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 const fmtCompliance = (c) => {
   if (!c) return "";
@@ -463,28 +464,7 @@ export default function OutcomesPage() {
                                       return true;
                                     });
                                     const val = fmtLabVal(null, dp[c.valueKey || "result"]);
-                                    const s = String(dateKey || "");
-                                    const fd =
-                                      s.length >= 10
-                                        ? new Date(s.slice(0, 10) + "T12:00:00")
-                                        : new Date(s);
-                                    const months = [
-                                      "Jan",
-                                      "Feb",
-                                      "Mar",
-                                      "Apr",
-                                      "May",
-                                      "Jun",
-                                      "Jul",
-                                      "Aug",
-                                      "Sep",
-                                      "Oct",
-                                      "Nov",
-                                      "Dec",
-                                    ];
-                                    const dateStr = dateKey
-                                      ? `${fd.getDate()} ${months[fd.getMonth()]} ${fd.getFullYear()}`
-                                      : "";
+                                    const dateStr = formatDate(dateKey);
                                     return (
                                       <div
                                         key={di}
@@ -1100,26 +1080,7 @@ export default function OutcomesPage() {
                             Visit Timeline
                           </div>
                           {symptomsByVisit.slice(0, 10).map((v, i) => {
-                            const s = String(v.date || "");
-                            const fd =
-                              s.length >= 10 ? new Date(s.slice(0, 10) + "T12:00:00") : new Date(s);
-                            const months = [
-                              "Jan",
-                              "Feb",
-                              "Mar",
-                              "Apr",
-                              "May",
-                              "Jun",
-                              "Jul",
-                              "Aug",
-                              "Sep",
-                              "Oct",
-                              "Nov",
-                              "Dec",
-                            ];
-                            const dateStr = v.date
-                              ? `${fd.getDate()} ${months[fd.getMonth()]} ${fd.getFullYear()}`
-                              : "";
+                            const dateStr = formatDate(String(v.date || "").slice(0, 10));
                             return (
                               <div
                                 key={i}
@@ -1445,26 +1406,7 @@ export default function OutcomesPage() {
                 return true;
               });
 
-              const fmtDateNice = (dateStr) => {
-                if (!dateStr) return "—";
-                const s = String(dateStr);
-                const d = s.length === 10 ? new Date(s + "T12:00:00") : new Date(s);
-                const months = [
-                  "Jan",
-                  "Feb",
-                  "Mar",
-                  "Apr",
-                  "May",
-                  "Jun",
-                  "Jul",
-                  "Aug",
-                  "Sep",
-                  "Oct",
-                  "Nov",
-                  "Dec",
-                ];
-                return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
-              };
+              const fmtDateNice = (dateStr) => formatDate(dateStr) || "—";
 
               return (
                 <div
@@ -2019,25 +1961,6 @@ export default function OutcomesPage() {
                           }}
                         >
                           {info.history.map((h, i) => {
-                            const hs = String(h.date || "");
-                            const hd =
-                              hs.length >= 10
-                                ? new Date(hs.slice(0, 10) + "T12:00:00")
-                                : new Date(hs);
-                            const months = [
-                              "Jan",
-                              "Feb",
-                              "Mar",
-                              "Apr",
-                              "May",
-                              "Jun",
-                              "Jul",
-                              "Aug",
-                              "Sep",
-                              "Oct",
-                              "Nov",
-                              "Dec",
-                            ];
                             return (
                               <div
                                 key={i}
@@ -2078,8 +2001,7 @@ export default function OutcomesPage() {
                                       fontWeight: 600,
                                     }}
                                   >
-                                    {hd.getDate()} {months[hd.getMonth()]}{" "}
-                                    {String(hd.getFullYear()).slice(2)}
+                                    {formatDate(String(h.date || "").slice(0, 10))}
                                   </div>
                                 </div>
                                 {i < info.history.length - 1 && (
@@ -2248,26 +2170,7 @@ export default function OutcomesPage() {
               const stoppedMeds = Object.values(grouped).filter(
                 (m) => !m.entries[m.entries.length - 1]?.is_active,
               );
-              const fmtD = (d) => {
-                if (!d) return "";
-                const s = String(d);
-                const x = s.length === 10 ? new Date(s + "T12:00:00") : new Date(s);
-                const m = [
-                  "Jan",
-                  "Feb",
-                  "Mar",
-                  "Apr",
-                  "May",
-                  "Jun",
-                  "Jul",
-                  "Aug",
-                  "Sep",
-                  "Oct",
-                  "Nov",
-                  "Dec",
-                ];
-                return `${x.getDate()} ${m[x.getMonth()]} ${x.getFullYear()}`;
-              };
+              const fmtD = (d) => formatDate(d);
               return (
                 <div
                   style={{
@@ -2414,25 +2317,7 @@ export default function OutcomesPage() {
               </div>
               {(() => {
                 const labs = pfd.lab_results || [];
-                const months = [
-                  "Jan",
-                  "Feb",
-                  "Mar",
-                  "Apr",
-                  "May",
-                  "Jun",
-                  "Jul",
-                  "Aug",
-                  "Sep",
-                  "Oct",
-                  "Nov",
-                  "Dec",
-                ];
-                const fmtD = (dt) => {
-                  const s = String(dt || "");
-                  const d = s.length >= 10 ? new Date(s.slice(0, 10) + "T12:00:00") : new Date(s);
-                  return `${d.getDate()} ${months[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
-                };
+                const fmtD = (dt) => formatDate(String(dt || "").slice(0, 10));
                 const dateKey = (dt) => String(dt || "").slice(0, 10);
                 const allDates = [...new Set(labs.map((l) => dateKey(l.test_date)))]
                   .filter(Boolean)

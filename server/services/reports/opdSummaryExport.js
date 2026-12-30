@@ -9,6 +9,8 @@ import {
   typeIncludes,
 } from "../../../shared/opdSummary.js";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatDate, formatDateRange } from "../../../shared/dateFormat.js";
+import { DATE_STYLE, excelDay } from "../../utils/excelDates.js";
 
 const COUNT_COLUMNS = [
   { header: "Visits attended", key: "attended" },
@@ -58,11 +60,11 @@ export async function opdSummaryWorkbook(filters, db = pool) {
   overview.getRow(1).font = { bold: true };
   overview.addRows([
     { label: "Month", value: summary.month },
-    { label: "Dates", value: `${summary.from} to ${summary.to}` },
+    { label: "Dates", value: formatDateRange(summary.from, summary.to) },
     { label: "Doctor", value: doctorLabel(summary.doctor) || "All doctors" },
     { label: "Visit type", value: labelOf(OPD_TYPE_OPTIONS, type) },
     { label: "Visits sheet: status", value: labelOf(OPD_STATUS_OPTIONS, status) },
-    { label: "Visits sheet: day", value: filters.day || "Whole month" },
+    { label: "Visits sheet: day", value: formatDate(filters.day) || "Whole month" },
     { label: "Visits sheet: search", value: filters.q || "None" },
     { label: "Visits attended", value: t.attended },
     { label: "Unique patients (each person counted once)", value: t.uniquePatients },
@@ -87,8 +89,8 @@ export async function opdSummaryWorkbook(filters, db = pool) {
   sheet(
     workbook,
     "By day",
-    [{ header: "Day", key: "day", width: 12 }, ...COUNT_COLUMNS],
-    summary.byDay,
+    [{ header: "Day", key: "day", width: 14, style: DATE_STYLE }, ...COUNT_COLUMNS],
+    summary.byDay.map((row) => ({ ...row, day: excelDay(row.day) })),
   );
   sheet(
     workbook,
@@ -100,7 +102,7 @@ export async function opdSummaryWorkbook(filters, db = pool) {
     workbook,
     "Visits",
     [
-      { header: "Date", key: "day", width: 12 },
+      { header: "Date", key: "day", width: 14, style: DATE_STYLE },
       { header: "Time", key: "timeSlot", width: 9 },
       { header: "Patient", key: "patientName", width: 30 },
       { header: "UHID", key: "fileNo", width: 14 },
@@ -111,6 +113,7 @@ export async function opdSummaryWorkbook(filters, db = pool) {
     ],
     visits.map((v) => ({
       ...v,
+      day: excelDay(v.day),
       doctor: doctorLabel(v.doctor),
       stateLabel: OPD_STATES[v.state] ?? v.status,
     })),

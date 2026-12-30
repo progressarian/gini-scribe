@@ -1,8 +1,8 @@
 import { MACHINE_CONTACT } from "../../../shared/labBridge";
 import { minutesSince } from "../../lib/giniflowTime";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
-export const dateTime = (iso) =>
-  iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
+export const dateTime = (iso) => formatDateTime(iso);
 
 export function seenText(iso) {
   const minutes = minutesSince(iso);

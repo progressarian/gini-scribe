@@ -28,6 +28,7 @@ import { Tile } from "../components/giniflow/lab/LabStageTiles";
 import "../styles/giniflow-station.css";
 import "../components/giniflow/lab/labRoom.css";
 import "./OBTDashboardPage.css";
+import { formatWeekdayDate } from "../../shared/dateFormat.js";
 
 const tomorrowInIndia = () => {
   const day = new Date(`${todayInIndia()}T00:00:00Z`);
@@ -35,16 +36,7 @@ const tomorrowInIndia = () => {
   return day.toISOString().slice(0, 10);
 };
 
-const prettyDate = (day) =>
-  day
-    ? new Date(`${day}T00:00:00Z`).toLocaleDateString("en-IN", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC",
-      })
-    : "Choose a date";
+const prettyDate = (day) => (day ? formatWeekdayDate(day) : "Choose a date");
 
 const DATE_STYLE = {
   height: 32,

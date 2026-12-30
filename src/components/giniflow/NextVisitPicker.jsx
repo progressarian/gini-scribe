@@ -17,6 +17,7 @@ import LabPlanField from "./LabPlanField.jsx";
 import OnlineConsultField from "./OnlineConsultField.jsx";
 import useDismissOnOutside from "../../hooks/useDismissOnOutside.js";
 import { followUpLoadQuery, useFollowUpLoad } from "../../queries/hooks/useFollowUpLoad.js";
+import { formatWeekdayDate } from "../../../shared/dateFormat.js";
 
 const COUNT_OPTIONS = [
   { value: "", label: "—" },
@@ -36,14 +37,7 @@ const pickedFrom = (interval) => {
 
 const todayIst = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 
-const longDate = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const longDate = (iso) => formatWeekdayDate(iso, { long: true });
 
 const daysBetween = (from, to) =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);

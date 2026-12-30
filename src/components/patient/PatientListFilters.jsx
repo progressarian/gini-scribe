@@ -17,6 +17,7 @@ import {
   tidyPatientFilters,
 } from "../../../shared/patientListFilters.js";
 import "./PatientListFilters.css";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const any = (label, options) => [{ value: "", label }, ...options];
 const labelOf = (options, value) => options.find((option) => option.value === value)?.label;
@@ -32,12 +33,7 @@ const toAge = (text) => {
   return digits && String(Math.min(MAX_FILTER_AGE, Number(digits)));
 };
 
-const shortDate = (iso) =>
-  new Date(`${iso}T12:00:00`).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+const shortDate = (iso) => formatDate(iso);
 
 const rangeText = (name, from, to, show = String) => {
   if (from && to) return `${name} ${show(from)} to ${show(to)}`;

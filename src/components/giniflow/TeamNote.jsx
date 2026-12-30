@@ -1,13 +1,6 @@
-const clock = (iso) =>
-  iso
-    ? new Date(iso).toLocaleString("en-IN", {
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-        timeZone: "Asia/Kolkata",
-      })
-    : "";
+import { formatDateTime } from "../../../shared/dateFormat.js";
+
+const clock = (iso) => formatDateTime(iso);
 
 export default function TeamNote({ note }) {
   if (!note?.text) return null;

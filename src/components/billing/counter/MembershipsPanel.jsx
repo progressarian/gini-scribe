@@ -16,21 +16,13 @@ import useAuthStore from "../../../stores/authStore";
 import { CAPABILITIES, hasCapability } from "../../../../shared/permissions";
 import { CounterSelectField } from "./CounterSelect";
 import TextArea from "../../ui/TextArea.jsx";
+import { formatDateTime } from "../../../../shared/dateFormat.js";
 
 const STATUS_TEXT = { active: "Active", exhausted: "Used up", cancelled: "Cancelled" };
 const STATUS_BADGE = { active: "b-grn", exhausted: "b-amb", cancelled: "b-red" };
 const KIND_TEXT = { consultation: "Consultation", dietitian: "Dietitian visit" };
 
-const when = (value) =>
-  value
-    ? new Date(value).toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "—";
+const when = (value) => formatDateTime(value, { padHour: true }) || "—";
 
 export function StatusBadge({ status }) {
   return <span className={`badge ${STATUS_BADGE[status] ?? "b-ink"}`}>{STATUS_TEXT[status]}</span>;

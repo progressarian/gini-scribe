@@ -22,6 +22,7 @@ import {
   ReportBar,
   SetUpResults,
 } from "./testDetail/ResultFieldsEditor";
+import { formatDateTime } from "../../shared/dateFormat.js";
 
 const TABS = [
   { key: "details", label: "Details" },
@@ -47,14 +48,7 @@ const ENTITY_LABEL = {
   order: "Field order",
 };
 
-const whenText = (at) =>
-  new Date(at).toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+const whenText = (at) => formatDateTime(at);
 
 const TYPE_WORD = {
   numeric: "Number",

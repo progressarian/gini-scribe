@@ -491,4 +491,38 @@ test.describe("GHM: a Calling pill combines with Booked", () => {
       await query(`DELETE FROM patients WHERE id = ANY($1::int[])`, [ids]);
     }
   });
+
+  test("20. a booking moved to this day is Confirmed, one moved away or left undated is not", async () => {
+    const made = [];
+    for (let i = 0; i < 4; i++) made.push(await buildPatient());
+    const [movedIn, movedAway, undated, cameMovedIn] = made;
+    const reschedule = (p, days) =>
+      query(
+        `UPDATE appointments SET booking_status = 'rescheduled', preferred_date = $2::date + $3::int
+          WHERE patient_id = $1`,
+        [p.id, date, days],
+      );
+    try {
+      await appointmentToday(movedIn);
+      await reschedule(movedIn, 0);
+      await appointmentToday(movedAway);
+      await reschedule(movedAway, 5);
+      await appointmentToday(undated);
+      await reschedule(undated, null);
+      await appointmentToday(cameMovedIn, null, "checkedin");
+      await reschedule(cameMovedIn, 0);
+      const mine = new Set(made.map((p) => p.id));
+      const idsIn = async (bucket) => {
+        const r = await list(bucket);
+        expect(r.total).toBe(r.summary[bucket]);
+        return r.data.map((row) => row.patient_id).filter((id) => mine.has(id));
+      };
+      expect((await idsIn("coming_today")).sort()).toEqual([movedIn.id, cameMovedIn.id].sort());
+      expect(await idsIn("walk_in")).toEqual([]);
+    } finally {
+      const ids = made.map((p) => p.id);
+      await query(`DELETE FROM appointments WHERE patient_id = ANY($1::int[])`, [ids]);
+      await query(`DELETE FROM patients WHERE id = ANY($1::int[])`, [ids]);
+    }
+  });
 });

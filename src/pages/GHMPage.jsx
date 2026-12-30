@@ -139,6 +139,13 @@ import RegistrationIdentityFields, {
   registrationProblems,
 } from "../components/patient/RegistrationIdentityFields.jsx";
 import TextArea from "../components/ui/TextArea.jsx";
+import {
+  formatDate,
+  formatDateTime,
+  formatWeekdayDate,
+  formatDateText,
+  formatDatesIn,
+} from "../../shared/dateFormat.js";
 
 const safeArr = (v) => (Array.isArray(v) ? v : []);
 
@@ -277,21 +284,8 @@ const addDaysStr = (n) => {
   d.setDate(d.getDate() + n);
   return d.toISOString().split("T")[0];
 };
-// pretty label like "Wed, 4 Jun"
-const prettyDate = (s) => {
-  if (!s) return "";
-  const d = new Date(s + "T00:00:00");
-  return d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
-};
-const prettyDateWithYear = (s) =>
-  s
-    ? new Date(s + "T00:00:00").toLocaleDateString("en-IN", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "";
+const prettyDate = (s) => formatWeekdayDate(s);
+const prettyDateWithYear = (s) => formatWeekdayDate(s);
 
 // The day-view tabs
 // `cap` gates the tab per role (omitted = visible to anyone who can open /ghm).
@@ -422,17 +416,7 @@ function fmtCallDuration({ duration_secs: secs, ended_reason: reason }) {
   return reason === "expired" ? `${Math.min(mins, 10)}m+` : text;
 }
 
-function fmtDateTime(ts) {
-  if (!ts) return "";
-  const d = new Date(ts);
-  return d.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
-}
+const fmtDateTime = (ts) => formatDateTime(ts, { padHour: true });
 
 // Slot catalog + unavailability-reason labels come from ../lib/slotAvailability.
 
@@ -667,21 +651,15 @@ const NO_SLOT_ACCESS = "Only staff with time slot access can change this.";
 const ONLINE_NO_SLOT = "Not needed — online";
 const ONLINE_SLOT_HINT = "Online visits are seen when the doctor is free, so no time slot is set.";
 
-const IST_DAY = { timeZone: "Asia/Kolkata", day: "numeric", month: "short" };
-
 const changedWhen = (at) => {
-  const day = new Date(at).toLocaleDateString("en-IN", IST_DAY);
-  const today = new Date().toLocaleDateString("en-IN", IST_DAY);
+  const day = formatDate(at);
+  const today = formatDate(new Date());
   return day === today ? istClock(at) : `${day}, ${istClock(at)}`;
 };
 
 function LastChangePill({ change }) {
   if (!change?.by) return null;
-  const full = new Date(change.at).toLocaleString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  const full = formatDateTime(change.at);
   return (
     <span className="last-change" title={`Last changed by ${change.by} · ${full}`}>
       <span className="last-change__who">{change.by}</span>
@@ -1130,7 +1108,7 @@ function DemographicFields({ dob, age, sex, onChange }) {
           value={dob}
           onChange={(v) => onChange("dob", v)}
           maxDate={todayStr()}
-          placeholder="DD/MM/YYYY"
+          placeholder="DD/MMM/YYYY"
           yearNav
           style={FORM_DATE_STYLE}
         />
@@ -1459,7 +1437,7 @@ export function NewAppointmentModal({
             {err && <div className="modal__err">{err}</div>}
             {dup && (
               <div className="modal__err">
-                This patient already has an appointment on {form.appointment_date}
+                This patient already has an appointment on {formatDate(form.appointment_date)}
                 {dup.doctor_name ? ` with ${doctorLabel(dup.doctor_name)}` : ""}
                 {dup.time_slot ? ` at ${dup.time_slot}` : ""}
                 {dup.booked_by_name ? `, booked by ${dup.booked_by_name}` : ""}.
@@ -2135,7 +2113,7 @@ function CallHistoryPanel({ row, ccAgents, colSpan, details, actions, lockTitle 
                   {h.reschedule_date && (
                     <span className="hist-resch">
                       <ArrowRight size={12} aria-hidden="true" />
-                      {h.reschedule_date}
+                      {formatDateText(h.reschedule_date)}
                     </span>
                   )}
                   {h.notes && <span className="hist-notes">“{h.notes}”</span>}
@@ -2200,19 +2178,23 @@ function CallHistoryPanel({ row, ccAgents, colSpan, details, actions, lockTitle 
                           <span className="chg-field">{ch.field_label}</span>
                           {ch.kind === "audit" ? (
                             <span className="chg-new">
-                              {doctorLabel(ch.new_value || ch.old_value) || "—"}
+                              {doctorLabel(formatDatesIn(ch.new_value || ch.old_value)) || "—"}
                             </span>
                           ) : (
                             <>
                               {ch.kind !== "booking" && ch.old_value && (
                                 <>
-                                  <span className="chg-old">{doctorLabel(ch.old_value)}</span>
+                                  <span className="chg-old">
+                                    {doctorLabel(formatDatesIn(ch.old_value))}
+                                  </span>
                                   <span className="chg-arrow">
                                     <ArrowRight size={12} aria-hidden="true" />
                                   </span>
                                 </>
                               )}
-                              <span className="chg-new">{doctorLabel(ch.new_value) || "—"}</span>
+                              <span className="chg-new">
+                                {doctorLabel(formatDatesIn(ch.new_value)) || "—"}
+                              </span>
                             </>
                           )}
                           {grouped && (
@@ -2359,9 +2341,9 @@ function CallHistoryPanel({ row, ccAgents, colSpan, details, actions, lockTitle 
                 <div className="cdlg__line">{fmtDateTime(confirmChg.changed_at)}</div>
                 <span className="chg-field">{confirmChg.field_label}</span>
                 <div className="cdlg__notes">
-                  {doctorLabel(confirmChg.old_value) || "—"}{" "}
+                  {doctorLabel(formatDatesIn(confirmChg.old_value)) || "—"}{" "}
                   <ArrowRight size={12} aria-label="changed to" className="cdlg__arrow" />{" "}
-                  {doctorLabel(confirmChg.new_value) || "—"}
+                  {doctorLabel(formatDatesIn(confirmChg.new_value)) || "—"}
                 </div>
               </div>
               <div className="cdlg__hint">This action cannot be undone.</div>
@@ -4078,7 +4060,7 @@ export default function GHMPage() {
                           ? `No patients assigned to ${memberOfFilter(obtTeam, callsFilter)} on this list`
                           : view === "booked10"
                             ? `No upcoming patients were booked ${BOOKED_LONG_AGO_DAYS} or more days ago`
-                            : `No appointments found for ${date}`}
+                            : `No appointments found for ${formatDate(date)}`}
                 </div>
                 <div className="ghm__empty-sub">
                   {searchQ
@@ -4341,7 +4323,7 @@ export default function GHMPage() {
                                   {row.via_preferred && (
                                     <span
                                       className="pref-tag"
-                                      title={`Appears here because patient's preferred date is ${date}. Actual appointment: ${row.appointment_date}`}
+                                      title={`Appears here because patient's preferred date is ${formatDate(date)}. Actual appointment: ${formatDate(row.appointment_date)}`}
                                     >
                                       <Star size={11} aria-hidden="true" />
                                       Preferred
@@ -4660,7 +4642,9 @@ export default function GHMPage() {
                                   if (row.follow_up_date) {
                                     return (
                                       <div className="fu-cell">
-                                        <span className="fu-date">{row.follow_up_date}</span>
+                                        <span className="fu-date">
+                                          {formatDate(row.follow_up_date)}
+                                        </span>
                                         {row.follow_up_time && (
                                           <span className="fu-time">{row.follow_up_time}</span>
                                         )}
@@ -4697,7 +4681,9 @@ export default function GHMPage() {
                                             : undefined
                                         }
                                       >
-                                        {hrDate && <span className="fu-date">{hrDate}</span>}
+                                        {hrDate && (
+                                          <span className="fu-date">{formatDateText(hrDate)}</span>
+                                        )}
                                         {dueDate && (
                                           <span className="fu-date">≈ {prettyDate(dueDate)}</span>
                                         )}

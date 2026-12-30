@@ -21,6 +21,7 @@ import { applyTrendBiomarkers, loadTrendSources } from "../opdBiomarkers.js";
 import { reassignConsultant } from "./reassign.js";
 import { RECENT_CONSULT_SQL, PRIOR_VISITS_SQL } from "./stepSql.js";
 import { STABILITY_RECENT_MONTHS, stabilityOf } from "../../../shared/biomarkerClassify.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 // The day BEFORE the day: are the reports in, what do the numbers say, who
 // should see them, and who will be a problem at 9am.
@@ -369,10 +370,7 @@ const iso = (ts) => (ts ? new Date(ts).toISOString() : null);
 
 const clockOf = (time) => (time ? String(time).slice(0, 5) : null);
 
-const dayLabel = (date) =>
-  date
-    ? new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
-    : null;
+const dayLabel = (date) => (date ? formatDate(date) : null);
 
 function buildCard(row) {
   const biomarkers = row.biomarkers || {};
@@ -423,9 +421,7 @@ function buildCard(row) {
     report: {
       ...report,
       addedAt: iso(reportAddedAt),
-      addedLabel: reportAddedAt
-        ? new Date(reportAddedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
-        : null,
+      addedLabel: reportAddedAt ? formatDate(reportAddedAt) : null,
       source: reportAddedAt ? (fromLab ? "Lab · auto-received" : "Uploaded") : null,
       testDate: row.latest_test_date,
     },

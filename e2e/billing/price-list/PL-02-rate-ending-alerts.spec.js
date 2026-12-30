@@ -92,7 +92,7 @@ test.describe.serial("PL-02 category prices ending alerts", () => {
       title: "Category prices end in 1 week",
       link: "/settings/price-list",
     });
-    expect(rows[0].body).toMatch(/prices across .* end on 31 Mar 2031/);
+    expect(rows[0].body).toMatch(/prices across .* end on 31\/Mar\/2031/);
   });
 
   test("3. only admins see it", async () => {

@@ -1,9 +1,9 @@
 import { RotateCcw } from "lucide-react";
 import Ico from "./Ico";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
-const dateText = (iso) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+const dateText = (iso) => formatDate(iso);
 
 export const recentConsultText = (recent) => {
   if (!recent) return "";

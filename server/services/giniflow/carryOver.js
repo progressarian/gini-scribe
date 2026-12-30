@@ -6,6 +6,7 @@ import { dropOrderFromDraftsIn } from "../billing/bills.js";
 import { linesForOrder } from "../billing/visitLines.js";
 import { getMachines } from "./machineCatalog.js";
 import { insertLabStepsForOrder, insertMachineStepsForOrders } from "./journey.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 export const CARRY_STATE = {
   PAID: "paid",
@@ -112,7 +113,7 @@ export async function carryOverIn(client, visitId, orderIds, ctx = {}) {
       await dropOrderFromDraftsIn(
         client,
         orderId,
-        `Carried to the visit of ${visits[0].visit_date}`,
+        `Carried to the visit of ${formatDate(visits[0].visit_date)}`,
         ctx,
       );
     }

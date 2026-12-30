@@ -12,7 +12,6 @@ import {
   IST_DAY_START,
   IST_TODAY,
   IST_MONTH_START,
-  ddmmyyyy,
   istDate,
   istDayOf,
   monthStartOf,
@@ -23,6 +22,7 @@ import { DoctorError, isLead } from "./doctors.js";
 import { doctorRemovalState } from "./removals.js";
 import { syncVisitTasks, visitNextDateChanged, visitsUndone } from "./tasks.js";
 import { daysOffSql, offIndex, perWorkingDay, workingDays } from "./daysOff.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 // Visit logging (brief §5) and the rep home screen (§13).
 //
@@ -83,7 +83,7 @@ function checkVisitDay(day, base = new Date()) {
   if (day > window.to) throw new DoctorError("The visit date cannot be in the future.");
   if (day < window.from) {
     throw new DoctorError(
-      `Choose a date from ${ddmmyyyy(window.from)} to today (this week and this month).`,
+      `Choose a date from ${formatDate(window.from)} to today (this week and this month).`,
     );
   }
   return day;
@@ -636,7 +636,7 @@ export async function editVisit(crmUser, visitId, body = {}) {
       );
       if (clash[0]) {
         throw new DoctorError(
-          `A visit to ${visit.doctor_name} is already logged on ${ddmmyyyy(day)}.`,
+          `A visit to ${visit.doctor_name} is already logged on ${formatDate(day)}.`,
           409,
         );
       }

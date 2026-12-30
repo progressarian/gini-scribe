@@ -16,6 +16,7 @@ import RequestPanel from "../../components/billing/RequestPanel";
 import { fromPaise, requestErrorOf } from "../../components/billing/format";
 import ReleaseNoteDialog from "../../components/giniflow/ReleaseNoteDialog";
 import { RELEASE_STATUS_LABEL } from "../../../shared/reportRelease.js";
+import { formatDate, formatDateTime } from "../../../shared/dateFormat.js";
 
 const STATUS_OPTIONS = [
   [STATUS_ALL, "All"],
@@ -35,8 +36,7 @@ const COLUMNS = [
 const PAGE_SIZE = 20;
 const ANSWER_CLASS = { approved: "dreq__answer--yes", rejected: "dreq__answer--no" };
 
-const when = (value) =>
-  value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
+const when = (value) => formatDateTime(value);
 
 function Status({ row }) {
   return (
@@ -173,7 +173,7 @@ export default function ReportReleasesPage({ live = true, filters: shared, canDe
             <div className="dreq__muted">
               {[row.patient.file_no, ageSex(row.patient)].filter(Boolean).join(" · ")}
             </div>
-            <div className="dreq__muted">Visit {row.visit_date}</div>
+            <div className="dreq__muted">Visit {formatDate(row.visit_date)}</div>
           </td>
           <td data-label="Payment">
             <Payment row={row} />

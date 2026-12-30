@@ -6,6 +6,7 @@ import useLabStore from "../stores/labStore.js";
 import useClinicalStore from "../stores/clinicalStore.js";
 import useVisitStore from "../stores/visitStore.js";
 import "./FUReviewPage.css";
+import { formatDate } from "../../shared/dateFormat.js";
 
 export default function FUReviewPage() {
   const navigate = useNavigate();
@@ -235,14 +236,7 @@ export default function FUReviewPage() {
                   >
                     <span className="fu-review__summary-toggle-icon">📄</span>
                     <span className="fu-review__summary-toggle-text">
-                      Last Visit Summary —{" "}
-                      {lastDate
-                        ? lastDate.toLocaleDateString("en-IN", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })
-                        : ""}
+                      Last Visit Summary — {lastDate ? formatDate(lastDate) : ""}
                     </span>
                     <span className="fu-review__summary-toggle-arrow">
                       {fuShowLastSummary ? "▲" : "▼"}
@@ -365,7 +359,7 @@ export default function FUReviewPage() {
                                           fontWeight: v._isNew ? 800 : 400,
                                         }}
                                       >
-                                        {v._isNew ? "NOW" : v.test_date?.slice(5, 10) || ""}
+                                        {v._isNew ? "NOW" : formatDate(v.test_date?.slice(0, 10))}
                                       </div>
                                     </div>
                                   );

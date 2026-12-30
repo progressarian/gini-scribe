@@ -9,6 +9,7 @@ import {
   laterVersions,
   withdrawLaterVersions,
 } from "./templateWrites.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 export { APPLY_BATCH } from "../../../shared/slotTemplates.js";
 
@@ -60,13 +61,7 @@ const shiftDay = (iso, days) => {
   return d.toISOString().slice(0, 10);
 };
 
-const prettyDay = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const prettyDay = (iso) => formatDate(iso);
 
 async function inEffectOn(doctorIds, date, client) {
   const { rows } = await client.query(

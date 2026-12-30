@@ -1,13 +1,8 @@
 import { Fragment } from "react";
 import { TriangleAlert } from "lucide-react";
+import { formatWeekdayDate } from "../../../shared/dateFormat.js";
 
-const dayLabel = (day) =>
-  new Date(`${day}T00:00:00`).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+const dayLabel = (day) => formatWeekdayDate(day);
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 

@@ -4,6 +4,8 @@ import pool from "../../config/db.js";
 import { getMachines } from "./machineCatalog.js";
 import { sheet } from "../reports/opdSummaryExport.js";
 import { machineFor, machineForTest, machinesForStation } from "../../../shared/machineStages.js";
+import { formatDateRange } from "../../../shared/dateFormat.js";
+import { DATE_STYLE, excelDay } from "../../utils/excelDates.js";
 
 export const MACHINE_REPORT_PAGE_MAX = 100;
 
@@ -173,7 +175,7 @@ export async function machineReportWorkbook(filters, station, { label, prefix },
     ],
     [
       { label: "Station", value: label },
-      { label: "Dates", value: `${filters.from} to ${filters.to}` },
+      { label: "Dates", value: formatDateRange(filters.from, filters.to) },
       ...(filters.machine
         ? [{ label: "Tests chosen", value: summary.byMachine.map((m) => m.name).join(", ") }]
         : []),
@@ -192,7 +194,7 @@ export async function machineReportWorkbook(filters, station, { label, prefix },
         header: "Date",
         key: "date",
         width: 14,
-        style: { numFmt: "dd-mmm-yyyy", alignment: { horizontal: "left" } },
+        style: DATE_STYLE,
       },
       { header: "Patient", key: "name", width: 30 },
       { header: "UHID", key: "fileNo", width: 16 },
@@ -204,7 +206,7 @@ export async function machineReportWorkbook(filters, station, { label, prefix },
     ],
     rows.map((r) => ({
       ...r,
-      date: new Date(`${r.date}T00:00:00Z`),
+      date: excelDay(r.date),
       tests: r.tests.join(", "),
       count: r.tests.length,
     })),

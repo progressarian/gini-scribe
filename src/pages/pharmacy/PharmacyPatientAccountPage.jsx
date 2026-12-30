@@ -10,14 +10,7 @@ import { ACCOUNT_ENTRY_LABEL } from "../../../shared/pharmacyVocab";
 
 const OUT = ["bill", "deposit_refund", "voucher_debit", "refund_paid"];
 
-const when = (value) =>
-  new Date(value).toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+const when = (value) => formatDateTime(value, { padHour: true });
 
 import PatientCreditRequests from "../../components/pharmacy/PatientCreditRequests";
 import { usePharmacyLive } from "../../queries/hooks/usePharmacyLive";
@@ -25,6 +18,7 @@ import CardTitle from "../../components/pharmacy/CardTitle";
 import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
 import PharmacyShell from "../../components/pharmacy/PharmacyShell";
 import SummaryTiles from "../../components/pharmacy/SummaryTiles";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
 export default function PharmacyPatientAccountPage() {
   const { patientId } = useParams();

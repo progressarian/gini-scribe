@@ -6,6 +6,7 @@ import { errorText } from "../import/importText.js";
 import { TASK_PRIORITIES } from "../../../../shared/crmVocab.js";
 import { istToday } from "../progress/progressText.js";
 import TextArea from "../../ui/TextArea.jsx";
+import DatePicker from "../../DatePicker.jsx";
 
 const EMPTY = { title: "", due_date: "", priority: "normal", note: "", owner_id: "" };
 
@@ -170,15 +171,15 @@ export default function TaskDialog({ open, canAssign, staff, onClose, onSaved })
               <label className="dfm__label" htmlFor="task-due">
                 Due date
               </label>
-              <input
+              <DatePicker
                 id="task-due"
                 className="rep__input"
-                type="date"
-                min={istToday()}
+                minDate={istToday()}
                 value={form.due_date}
-                onChange={set("due_date")}
+                onChange={(day) => set("due_date")({ target: { value: day } })}
                 aria-invalid={Boolean(errors.due_date)}
                 aria-describedby={errors.due_date ? "task-due_date-err" : undefined}
+                yearNav
               />
               {fieldErr("due_date")}
             </div>

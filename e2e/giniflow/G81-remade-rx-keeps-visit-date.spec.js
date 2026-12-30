@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
+import { formatDate } from "../../shared/dateFormat.js";
 
 const { buildPrescriptionHtml } = await import("../../server/templates/prescriptionTemplate.js");
 
-const longDate = (iso) =>
-  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const longDate = (iso) => formatDate(iso);
 
 const html = (extra) =>
   buildPrescriptionHtml({
@@ -16,7 +16,7 @@ const html = (extra) =>
 test.describe("G81 a remade prescription keeps the visit's date", () => {
   test("1. a prescription remade later prints the visit date, never the day it was remade", () => {
     const page = html({ rxDate: "2026-09-03" });
-    expect(page.match(/3 September 2026/g)).toHaveLength(1);
+    expect(page.match(/03\/Sep\/2026/g)).toHaveLength(1);
     expect(page).not.toContain(longDate(new Date().toISOString().slice(0, 10)));
   });
 

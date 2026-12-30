@@ -5,6 +5,7 @@ import { one, query } from "../../helpers/db.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
 import { fieldName, pickOption, pickDate } from "../../helpers/pickers.mjs";
 import { financialYearEnd } from "../../../shared/financialYear.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const tag = crypto.randomBytes(3).toString("hex");
 const TOP = { code: `pl3_${tag}`, label: `PL3 CGHS ${tag}` };
@@ -14,12 +15,7 @@ const DRESSING = `PL3 Dressing ${tag}`;
 const SUTURE = `PL3 Suture ${tag}`;
 const seed = {};
 
-const showDate = (iso) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+const showDate = (iso) => formatDate(iso);
 const grid = (page) => page.getByRole("table", { name: "Price list" });
 const cell = (page, category, item) =>
   grid(page).getByLabel(`${category} price for ${item}`, { exact: true });
@@ -209,7 +205,7 @@ test.describe.serial("PL-03 price list page", () => {
     await from.focus();
     await from.fill("31/02/2027");
     await from.press("Enter");
-    await expect(page.getByRole("alert")).toHaveText("Enter a date like 15/03/2027.");
+    await expect(page.getByRole("alert")).toHaveText("Enter a date like 15/Mar/2027.");
     await expect(from).toHaveAttribute("aria-invalid", "true");
     await from.fill("01/01/2020");
     await from.press("Tab");

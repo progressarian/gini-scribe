@@ -52,6 +52,7 @@ import { extractDose } from "../../../lib/medName";
 import { dosesFor, DEFAULT_TIMINGS } from "../../../../shared/giniflowMedTiming.js";
 import { MEDICINE_TYPES, medicineTypeFor } from "../../../../shared/medicineTypes.js";
 import TextArea from "../../../components/ui/TextArea.jsx";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
 // Prescription — gini-doctor-final.html `s-rx` (which is where
 // gini-prescription-v2.html's mechanics were merged).
@@ -203,12 +204,7 @@ const holdPeriodLabel = (item) => {
 const holdLabel = (item) =>
   item.hold_reason ? `${holdPeriodLabel(item)} — ${item.hold_reason}` : holdPeriodLabel(item);
 
-const dateText = (iso) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+const dateText = (iso) => formatDate(iso);
 
 const plainOptions = (values) => values.map((value) => ({ value, label: value }));
 const FREQUENCY_OPTIONS = plainOptions(FREQUENCIES);
@@ -1077,7 +1073,10 @@ export default function RxSection({
               onClick={() =>
                 onToast(
                   `Stopped: ${data.stopped
-                    .map((m) => `${m.medicine_name}${m.stopped_on ? ` (${m.stopped_on})` : ""}`)
+                    .map(
+                      (m) =>
+                        `${m.medicine_name}${m.stopped_on ? ` (${formatDate(m.stopped_on)})` : ""}`,
+                    )
                     .join(" · ")}`,
                 )
               }

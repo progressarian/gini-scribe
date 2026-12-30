@@ -15,7 +15,7 @@ import {
   isCreditNote,
   itemsTableHtml,
   modeText,
-  numericDateText,
+  dateText,
   paymentAmount,
   paymentModeText,
   refundModeText,
@@ -88,7 +88,7 @@ const unique = (values) => [...new Set(values.filter(Boolean))];
 
 function receiptDateText(payments) {
   if (payments.length === 1) return stampText(payments[0].received_at);
-  return unique(payments.map((payment) => numericDateText(payment.received_at))).join(", ");
+  return unique(payments.map((payment) => dateText(payment.received_at))).join(", ");
 }
 
 function paymentsHtml(payments) {

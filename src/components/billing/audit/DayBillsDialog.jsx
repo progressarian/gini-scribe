@@ -7,6 +7,7 @@ import useDialog from "../useDialog";
 import AuditPill, { STATUS_TONE } from "./AuditPill";
 import ViewBill from "./ViewBill";
 import { billNoText, dash } from "./auditText";
+import { formatDateTime } from "../../../../shared/dateFormat.js";
 
 export default function DayBillsDialog({ row, onClose }) {
   const ref = useDialog(Boolean(row), onClose);
@@ -69,7 +70,9 @@ export default function DayBillsDialog({ row, onClose }) {
                           </div>
                         ) : null}
                       </td>
-                      <td data-label="Date and time">{bill.bill_at || row.bill_date}</td>
+                      <td data-label="Date and time">
+                        {formatDateTime(bill.bill_at || row.bill_date, { hour24: true })}
+                      </td>
                       <td data-label="Status">
                         <AuditPill tone={STATUS_TONE[bill.status]}>
                           {labelOf(AUDIT_STATUSES, bill.status)}

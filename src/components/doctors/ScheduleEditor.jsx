@@ -30,6 +30,8 @@ import {
 } from "../../../shared/slotTemplates";
 import { APP_TYPE, CAP_KEYS, CAP_TYPES, PATIENT_TYPE_LABELS } from "../../../shared/slotCapacity";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatDate, formatDateTime, formatWeekdayDate } from "../../../shared/dateFormat.js";
+import DatePicker from "../DatePicker.jsx";
 
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const SLOT_LENGTHS = [5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120, 180, 240];
@@ -43,33 +45,11 @@ const addDays = (iso, days) => {
   return d.toISOString().slice(0, 10);
 };
 
-const longDate = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const longDate = (iso) => formatWeekdayDate(iso);
 
-const shortDate = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const shortDate = (iso) => formatDate(iso);
 
-const stamp = (ts) =>
-  ts
-    ? new Date(ts).toLocaleString("en-IN", {
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-        timeZone: "Asia/Kolkata",
-      })
-    : "";
+const stamp = (ts) => formatDateTime(ts);
 
 const clockRange = (start, end) => `${formatTime(toMinutes(start))}–${formatTime(toMinutes(end))}`;
 
@@ -199,7 +179,8 @@ export default function ScheduleEditor({
   doctor,
   onChange,
   refresh,
-  editSignal,
+  editRequested = false,
+  onEditOpened,
   bulk = false,
   onClose,
 }) {
@@ -255,8 +236,10 @@ export default function ScheduleEditor({
   }, [doctorId, bulk]);
 
   useEffect(() => {
-    if (editSignal) setEditing(true);
-  }, [editSignal]);
+    if (!editRequested) return;
+    setEditing(true);
+    onEditOpened?.();
+  }, [editRequested, onEditOpened]);
 
   useEffect(() => {
     setLoading(true);
@@ -1028,15 +1011,17 @@ export default function ScheduleEditor({
             <div className="docmgmt-form wrap docmgmt-schedule-top">
               <label>
                 Applies from
-                <input
-                  type="date"
+                <DatePicker
+                  className=""
                   value={effectiveFrom}
-                  min={data.today}
+                  minDate={data.today}
                   aria-invalid={pastStart || undefined}
-                  onChange={(e) => {
-                    setEffectiveFrom(e.target.value);
+                  onChange={(day) => {
+                    setEffectiveFrom(day);
                     resetResults();
                   }}
+                  ariaLabel="Applies from"
+                  yearNav
                 />
               </label>
               <div className="docmgmt-quickdates" role="group" aria-label="Quick start dates">
@@ -1100,16 +1085,18 @@ export default function ScheduleEditor({
                 </label>
                 <label>
                   <span className="docmgmt-visually-hidden">Last day of this schedule</span>
-                  <input
-                    type="date"
+                  <DatePicker
+                    className=""
                     value={untilDate}
-                    min={effectiveFrom || data.today}
+                    minDate={effectiveFrom || data.today}
                     disabled={!untilOn}
                     aria-invalid={untilBad || undefined}
-                    onChange={(e) => {
-                      setUntilDate(e.target.value);
+                    onChange={(day) => {
+                      setUntilDate(day);
                       resetResults();
                     }}
+                    ariaLabel="Last day of this schedule"
+                    yearNav
                   />
                 </label>
               </fieldset>
@@ -1561,11 +1548,14 @@ export default function ScheduleEditor({
             <div className="docmgmt-confirmbody">
               <label className="docmgmt-reason">
                 Clear from
-                <input
-                  type="date"
+                <DatePicker
+                  className=""
                   value={clearFrom}
-                  min={data.today}
-                  onChange={(e) => e.target.value && setClearFrom(e.target.value)}
+                  clearable={false}
+                  minDate={data.today}
+                  onChange={(day) => day && setClearFrom(day)}
+                  ariaLabel="Clear from"
+                  yearNav
                 />
               </label>
               <p>

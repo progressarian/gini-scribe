@@ -1,4 +1,5 @@
 import { PALETTE } from "./theme.js";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
 const esc = (v) =>
   String(v ?? "—").replace(
@@ -9,28 +10,23 @@ const num = (v) => (v == null ? "—" : Number(v).toLocaleString("en-IN"));
 const fixed = (v, d = 2) => (v == null ? "—" : Number(v).toFixed(d));
 const signed = (v, d = 2) =>
   v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}`;
-const longDate = (iso, withDay = true) =>
-  iso
-    ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", {
-        ...(withDay ? { day: "numeric" } : {}),
-        month: "long",
-        year: "numeric",
-        timeZone: "UTC",
-      })
-    : "—";
+const monthYear = (iso) =>
+  new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+const longDate = (iso, withDay = true) => {
+  if (!iso) return "—";
+  return withDay ? formatDate(iso.slice(0, 10)) : monthYear(iso);
+};
 const addDays = (iso, days) => {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
 
-const shortIso = (iso) =>
-  new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const shortIso = (iso) => formatDate(iso.slice(0, 10));
 const firstVisitBy = (w, end) =>
   `first visit by ${shortIso(addDays(end, -w.measurement_range_days[1]))}`;
 const pctOf = (s) => (s && s.d ? `${fixed(s.pct, 1)}%` : "—");
@@ -450,13 +446,7 @@ export function renderDmScorecard(
   const sg = report.new_patients.same_patients;
   const confirmed12 = report.confirmed_only.find((x) => x.window === "m12").outcome;
   const byDate = (days) => longDate(addDays(m.period.end, -days));
-  const shortDate = (days) =>
-    new Date(`${addDays(m.period.end, -days)}T00:00:00Z`).toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    });
+  const shortDate = (days) => formatDate(addDays(m.period.end, -days));
   const fl = allCount?.first_vs_latest_diabetes;
   const on = onsetInsulin?.onset;
   const gi = onsetInsulin?.glp1_insulin;

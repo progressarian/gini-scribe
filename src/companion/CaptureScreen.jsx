@@ -3,6 +3,7 @@ import { useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { docCategories } from "./constants";
 import useCompanionStore from "../stores/companionStore";
+import DatePicker from "../components/DatePicker.jsx";
 
 export default function CaptureScreen() {
   const { id } = useParams();
@@ -145,13 +146,14 @@ export default function CaptureScreen() {
             </div>
             {currentCategory && (
               <div className="capture__meta-grid">
-                <input
-                  type="date"
+                <DatePicker
+                  ariaLabel="Document date"
                   value={captureMeta.date}
-                  onChange={(e) => setCaptureMeta((p) => ({ ...p, date: e.target.value }))}
+                  onChange={(day) => setCaptureMeta((p) => ({ ...p, date: day }))}
                   className="capture__meta-input"
                   placeholder="Report date"
                   style={{ flex: "1 1 45%" }}
+                  yearNav
                 />
                 <input
                   value={captureMeta.hospital}

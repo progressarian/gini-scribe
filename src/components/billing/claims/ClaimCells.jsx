@@ -1,11 +1,12 @@
 import { fromPaise } from "../format";
 import { doctorLabel } from "../../../../shared/labOnly.js";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
 export function BillCell({ row }) {
   return (
     <>
       <strong>{row.bill_no}</strong>
-      <div className="blist-sub">{row.bill_date}</div>
+      <div className="blist-sub">{formatDate(row.bill_date)}</div>
     </>
   );
 }

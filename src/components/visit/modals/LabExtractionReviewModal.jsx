@@ -1,6 +1,7 @@
 import { memo, useState } from "react";
 import { normalizeTestName } from "../../../config/labNormalization";
 import { fmtDateShort } from "../helpers";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
 const flagStyle = (flag) => {
   if (flag === "H") return { color: "var(--red, #e53e3e)", fontWeight: 700 };
@@ -76,14 +77,7 @@ const LabExtractionReviewModal = memo(function LabExtractionReviewModal({
           )}
           {doc_date && dateSet.size === 0 && (
             <span>
-              Report date:{" "}
-              <strong style={{ color: "var(--t2)" }}>
-                {new Date(doc_date).toLocaleDateString("en-IN", {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                })}
-              </strong>
+              Report date: <strong style={{ color: "var(--t2)" }}>{formatDate(doc_date)}</strong>
             </span>
           )}
           {(allTests.length > 0 || allVitals.length > 0) && (

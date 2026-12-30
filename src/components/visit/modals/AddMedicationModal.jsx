@@ -4,6 +4,7 @@ import { MED_GROUPS, DIABETES_CLASSES, findDrug } from "../../../config/drugData
 import { WHEN_TO_TAKE_PILLS } from "../../../config/medicationTimings";
 import DoseTimesField, { cleanTimes, fitTimes } from "../../giniflow/DoseTimesField";
 import { slotsForPills } from "../../../../shared/giniflowMedTiming.js";
+import DatePicker from "../../DatePicker.jsx";
 
 const DRUG_LIST = [
   "Metformin 500mg",
@@ -510,11 +511,12 @@ const AddMedicationModal = memo(function AddMedicationModal({
             Started on{" "}
             <span style={{ color: "var(--t3)", fontWeight: 400, fontSize: 11 }}>(optional)</span>
           </label>
-          <input
-            type="date"
+          <DatePicker
             className="mi"
             value={form.started_date}
-            onChange={(e) => set("started_date", e.target.value)}
+            onChange={(day) => set("started_date", day)}
+            ariaLabel="Started on (optional)"
+            yearNav
           />
         </div>
 

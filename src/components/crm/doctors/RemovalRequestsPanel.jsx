@@ -5,6 +5,7 @@ import ConfirmModal from "../../ui/ConfirmModal.jsx";
 import ListPager from "../ListPager.jsx";
 import { errorText } from "../import/importText.js";
 import TextArea from "../../ui/TextArea.jsx";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
 const FILTERS = [
   { key: "pending", label: "Waiting" },
@@ -13,10 +14,7 @@ const FILTERS = [
   { key: "removed", label: "Removed doctors" },
 ];
 
-const dateText = (v) =>
-  v
-    ? new Date(v).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
-    : "";
+const dateText = (v) => formatDate(v);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export default function RemovalRequestsPanel({ onCountChange }) {

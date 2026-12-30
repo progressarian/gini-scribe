@@ -1,4 +1,5 @@
 import { rupees } from "./format";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 export const METHOD_LABEL = { auto: "Automatic", code: "Code" };
 export const KIND_LABEL = {
@@ -61,7 +62,7 @@ export const whoOf = (rule) => {
 export const datesOf = (rule) =>
   !rule.valid_from && !rule.valid_to
     ? "Always"
-    : `${rule.valid_from ?? "any time"} → ${rule.valid_to ?? "no end"}`;
+    : `${formatDate(rule.valid_from) || "any time"} – ${formatDate(rule.valid_to) || "no end"}`;
 
 export const usageOf = (rule) => {
   const today = rule.usage_today ?? { count: 0, by_doctor: [] };

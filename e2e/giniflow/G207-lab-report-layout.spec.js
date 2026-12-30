@@ -271,7 +271,7 @@ test.describe.serial("G207 lab report layout settings", () => {
     for (const text of olderSaved.split("\f").slice(0, 2))
       expect(text.indexOf("Scan to see")).toBeGreaterThan(text.indexOf(" row"));
     expect(count(olderSaved, "Scan to see")).toBe(2);
-    expect(plain).toContain("15/01/2026 9:00 AM");
+    expect(plain).toContain("15/Jan/2026 9:00 AM");
     expect(plain).not.toMatch(/9000000000|OUR LAB/);
     const changed = await paper({
       signaturePlacement: "lastPage",

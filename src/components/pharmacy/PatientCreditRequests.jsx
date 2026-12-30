@@ -7,18 +7,11 @@ import { CREDIT_STATUS_LABEL } from "../../../shared/pharmacyVocab";
 import { CreditCard } from "lucide-react";
 import CardTitle from "./CardTitle";
 import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
 const BADGE = { pending: "review", approved: "ok", used: "ok", rejected: "out", withdrawn: "out" };
 
-const moment = (value) =>
-  value
-    ? new Date(value).toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "";
+const moment = (value) => formatDateTime(value, { padHour: true });
 
 export function DecideButtons({ request, onDecide }) {
   return (

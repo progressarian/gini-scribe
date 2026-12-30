@@ -1,17 +1,12 @@
+import { formatDate } from "../../../shared/dateFormat.js";
+
 export const localDate = (offsetDays = 0) => {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-export const showDate = (iso) =>
-  iso
-    ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      })
-    : null;
+export const showDate = (iso) => formatDate(iso) || null;
 
 export const pctTyped = (v) => {
   const clean = v.replace(/[^\d.]/g, "");

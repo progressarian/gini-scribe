@@ -1,3 +1,5 @@
+import { formatDate } from "../../shared/dateFormat.js";
+
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const pageOf = (scope) => (typeof scope.page === "function" ? scope.page() : scope);
@@ -71,11 +73,4 @@ export const choiceOf = (scope, label) => scope.getByRole("button", { name: fiel
 
 export const dateOf = (scope, label) => scope.getByRole("textbox", { name: fieldName(label) });
 
-export const shownDate = (iso) => {
-  const [year, month, day] = iso.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-};
+export const shownDate = (iso) => formatDate(iso);

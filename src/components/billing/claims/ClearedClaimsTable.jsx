@@ -1,6 +1,7 @@
 import { Undo2 } from "lucide-react";
 import { BillCell, CategoryCell, ClaimCell, PatientCell } from "./ClaimCells";
 import { daysText } from "./claimText";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
 export default function ClearedClaimsTable({ rows, canUndo, onUndo }) {
   return (
@@ -39,7 +40,7 @@ export default function ClearedClaimsTable({ rows, canUndo, onUndo }) {
               <ClaimCell row={row} />
             </td>
             <td>
-              {row.settlement?.received_on}
+              {formatDate(row.settlement?.received_on)}
               <div className="blist-sub">after {daysText(row.days_pending)}</div>
             </td>
             <td>

@@ -1,6 +1,7 @@
 import { TrendingUp } from "lucide-react";
 import Ico from "../giniflow/Ico";
 import { useMemo, useState } from "react";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const METRICS = [
   { key: "weight", label: "Weight (kg)", unit: "kg", color: "var(--primary)" },
@@ -10,14 +11,6 @@ const METRICS = [
   { key: "muscle_mass", label: "Muscle Mass (kg)", unit: "kg", color: "#2563eb" },
   { key: "pulse", label: "Pulse (bpm)", unit: "bpm", color: "#db2777" },
 ];
-
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const shortDate = (d) => {
-  if (!d) return "";
-  const dt = new Date(d);
-  if (isNaN(dt)) return String(d).slice(0, 10);
-  return `${dt.getDate()} ${MON[dt.getMonth()]} ${String(dt.getFullYear()).slice(2)}`;
-};
 
 function VitalsSparkline({ data, lines, unit }) {
   const [hoverIdx, setHoverIdx] = useState(null);
@@ -199,7 +192,7 @@ function VitalsSparkline({ data, lines, unit }) {
                 textAnchor="middle"
                 fontFamily="Inter,sans-serif"
               >
-                {shortDate(it.date)}
+                {formatDate(it.date)}
               </text>
             </g>
           );

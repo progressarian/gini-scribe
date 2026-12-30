@@ -31,6 +31,7 @@ import {
   wholeNumber,
 } from "./common.js";
 import { masterRows } from "./masterCache.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const COLUMNS = [
   "id",
@@ -929,8 +930,10 @@ const MESSAGES = {
   inactive: ({ rule }) => `The code ${rule.code} is switched off`,
   role: ({ rule, role }) =>
     `The code ${rule.code} can only be entered by ${(rule.allowed_roles ?? BILLING_ROLES).join(", ")}${role ? `, not ${role}` : ""}`,
-  not_yet_valid: ({ rule }) => `The code ${rule.code} can't be used before ${rule.valid_from}`,
-  expired: ({ rule }) => `The code ${rule.code} expired: it was valid until ${rule.valid_to}`,
+  not_yet_valid: ({ rule }) =>
+    `The code ${rule.code} can't be used before ${formatDate(rule.valid_from)}`,
+  expired: ({ rule }) =>
+    `The code ${rule.code} expired: it was valid until ${formatDate(rule.valid_to)}`,
   too_many_codes: ({ max, count }) =>
     `A bill can have at most ${max} discount code${max === 1 ? "" : "s"}, and this bill already has ${count}`,
   category: ({ rule, category }) =>

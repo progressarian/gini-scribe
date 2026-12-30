@@ -1,14 +1,9 @@
 import { LAB_PRINT_COPY_SOURCE } from "../../../shared/labReportLayout.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const NAME_MAX = 190;
 
-const dayText = (day) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
-    timeZone: "UTC",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+const dayText = (day) => formatDate(day);
 
 export function printCopyName({ patient, reportDate }, tests, note = "") {
   const who = `${patient.name}${patient.uhid ? ` (${patient.uhid})` : ""}`.slice(0, 90);

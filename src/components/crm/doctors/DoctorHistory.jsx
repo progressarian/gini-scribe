@@ -2,15 +2,9 @@ import { useState } from "react";
 import LoadingRows from "../../giniflow/LoadingRows";
 import api from "../../../services/api.js";
 import { errorText } from "../import/importText.js";
+import { formatDateTime } from "../../../../shared/dateFormat.js";
 
-const at = (iso) =>
-  new Date(iso).toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+const at = (iso) => formatDateTime(iso, { padHour: true });
 
 const KIND = { added: "Added", removed: "Removed", restored: "Restored", edited: "Edited" };
 

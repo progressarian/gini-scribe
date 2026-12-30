@@ -7,6 +7,7 @@ import { receptionBillHref } from "../counter/billHref";
 import { errorOf } from "../format";
 import CardIcon from "./CardIcon";
 import { count, fullDayLabel, money } from "./dashboardText";
+import { formatDateTime } from "../../../../shared/dateFormat.js";
 
 function PendingSum({ data }) {
   return (
@@ -65,14 +66,6 @@ function reasonOf(row) {
   }
   return "Paid in full but not finalised yet";
 }
-
-const IST_DAY_TIME = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
-  day: "numeric",
-  month: "short",
-  hour: "numeric",
-  minute: "2-digit",
-});
 
 function Patient({ patient }) {
   return (
@@ -137,7 +130,7 @@ function PaymentsTable({ block }) {
         <tbody>
           {block.rows.map((row) => (
             <tr key={row.id}>
-              <th scope="row">{IST_DAY_TIME.format(new Date(row.received_at))}</th>
+              <th scope="row">{formatDateTime(row.received_at)}</th>
               <Patient patient={row.patient} />
               <td>
                 <BillRef row={row} />

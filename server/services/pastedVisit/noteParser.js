@@ -1,4 +1,5 @@
 import { extractFollowUpFromNote } from "../healthray/parser.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const NOISE_RE = /^(diploma\b.*|diabetologist|endocrinologist|\*\*online consultation.*)$/i;
 const DATED_BLOCK_RE =
@@ -249,7 +250,7 @@ function readMeasurements(lines) {
         const more = MORE_READINGS_RE.exec(text.slice(match.index + match[0].length));
         if (more) {
           unclear.push(
-            `${test}${date ? ` on ${date.split("-").reverse().join("/")}` : ""} has several readings (${match[1]}${more[0].replace(/\s*,\s*/g, ", ")}). Only the first was used.`,
+            `${test}${date ? ` on ${formatDate(date)}` : ""} has several readings (${match[1]}${more[0].replace(/\s*,\s*/g, ", ")}). Only the first was used.`,
           );
         }
       }

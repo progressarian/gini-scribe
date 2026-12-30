@@ -4,9 +4,9 @@ import { STATUS_LABEL } from "../../../shared/giniflowStatus.js";
 import { TESTS_DUE } from "../../../shared/testsDue.js";
 import { getDayTestsDue } from "./testsDue.js";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { DATE_STYLE } from "../../utils/excelDates.js";
 
 const asDate = (ymd) => new Date(`${ymd}T00:00:00Z`);
-const DATE_STYLE = { numFmt: "dd-mmm-yyyy", alignment: { horizontal: "left" } };
 
 export async function exportDayTestsDue(day, db = pool) {
   const { date, patients } = await getDayTestsDue(day, db);

@@ -1,5 +1,6 @@
 import pool from "../config/db.js";
 import { hasCapability, CAPABILITIES } from "../../shared/permissions.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 export const SCHEME_CAP_ENFORCEMENT = (process.env.SCHEME_CAP_ENFORCEMENT || "off").toLowerCase();
 
@@ -100,7 +101,7 @@ export async function checkSchemeCap({ schemeCode, date, force, role }, client =
   if (!state || state.cap === null || state.booked < state.cap) return null;
 
   const alternatives = await nextDatesWithRoom(schemeCode, date, {}, client);
-  const detail = `${state.scope_label} is full for ${date} — ${state.booked}/${state.cap} booked${state.includes_sub_categories ? ", counting its sub-categories" : ""}`;
+  const detail = `${state.scope_label} is full for ${formatDate(date)} — ${state.booked}/${state.cap} booked${state.includes_sub_categories ? ", counting its sub-categories" : ""}`;
 
   if (SCHEME_CAP_ENFORCEMENT === "warn") {
     return { warn: true, reason: "scheme_cap_full", detail, alternatives, ...state };

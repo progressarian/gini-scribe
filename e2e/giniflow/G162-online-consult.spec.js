@@ -5,6 +5,7 @@ import { gotoReady } from "../helpers/browser.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import { CONSULTANTS } from "../fixtures/data.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
+import { formatDate } from "../../shared/dateFormat.js";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -18,7 +19,7 @@ const plusDays = (n) => {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
-const dmy = (iso) => iso.split("-").reverse().join("-");
+const dmy = (iso) => formatDate(iso);
 
 const planRow = async (visitId) =>
   (

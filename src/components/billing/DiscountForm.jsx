@@ -22,6 +22,7 @@ import useDialog from "./useDialog";
 import BillDialogLayer from "./BillDialogLayer";
 import Dropdown from "../ui/Dropdown.jsx";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import DatePicker from "../DatePicker.jsx";
 
 const METHOD_CHOICE = {
   code: "Code — the desk enters it",
@@ -529,20 +530,22 @@ export default function DiscountForm({ rule, onClose }) {
             <legend>When and how much</legend>
             <div className="bill-form">
               <Field label="Valid from">
-                <input
-                  type="date"
+                <DatePicker
                   className="jb-assign"
                   value={form.valid_from}
-                  onChange={set("valid_from")}
+                  onChange={(day) => set("valid_from")({ target: { value: day } })}
+                  ariaLabel="Valid from"
+                  yearNav
                 />
               </Field>
               <Field label="Valid to">
-                <input
-                  type="date"
+                <DatePicker
                   className="jb-assign"
-                  min={form.valid_from || undefined}
+                  minDate={form.valid_from || undefined}
                   value={form.valid_to}
-                  onChange={set("valid_to")}
+                  onChange={(day) => set("valid_to")({ target: { value: day } })}
+                  ariaLabel="Valid to"
+                  yearNav
                 />
               </Field>
             </div>

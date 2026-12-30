@@ -1,11 +1,7 @@
 import { intervalLabel, TESTS_DUE_SOURCE_LABEL } from "../../shared/testsDue.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
-const fullDate = (ymd) =>
-  new Date(`${ymd}T12:00:00`).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+const fullDate = (ymd) => formatDate(ymd);
 
 const monthsBetween = (from, to) => {
   const [fy, fm, fd] = from.split("-").map(Number);

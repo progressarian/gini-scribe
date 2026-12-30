@@ -5,6 +5,7 @@ import { downloadFile } from "../../../lib/downloadBlob.js";
 import { errorText } from "../import/importText.js";
 import { VISIT_SHEET_STATUSES } from "../../../../shared/crmVocab.js";
 import { plural, shortDate } from "./visitText.js";
+import DatePicker from "../../DatePicker.jsx";
 
 const nextVisitProblem = (r) => /Next visit/i.test(r.fail_reason || "");
 
@@ -138,12 +139,14 @@ export default function FixFailedRows({ batchId, fileName, failed, window, onCha
                 />
                 <label className="vsh__field">
                   <span>Visit date</span>
-                  <input
-                    type="date"
+                  <DatePicker
+                    className=""
                     value={fix.visit_date || ""}
-                    min={window?.from}
-                    max={window?.to}
-                    onChange={(e) => edit(r.row_number, { visit_date: e.target.value || null })}
+                    minDate={window?.from}
+                    maxDate={window?.to}
+                    onChange={(day) => edit(r.row_number, { visit_date: day || null })}
+                    ariaLabel="Visit date"
+                    yearNav
                   />
                 </label>
                 <label className="vsh__field">
@@ -163,11 +166,13 @@ export default function FixFailedRows({ batchId, fileName, failed, window, onCha
                 {nextVisitProblem(r) && (
                   <label className="vsh__field">
                     <span>Next visit date</span>
-                    <input
-                      type="date"
+                    <DatePicker
+                      className=""
                       value={edited.next_visit ?? r.next_visit_date ?? ""}
-                      min={fix.visit_date || undefined}
-                      onChange={(e) => edit(r.row_number, { next_visit: e.target.value || null })}
+                      minDate={fix.visit_date || undefined}
+                      onChange={(day) => edit(r.row_number, { next_visit: day || null })}
+                      ariaLabel="Next visit date"
+                      yearNav
                     />
                   </label>
                 )}

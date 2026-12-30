@@ -10,6 +10,7 @@ import PaymentRuleForm from "./PaymentRuleForm";
 import InfoTip from "../ui/InfoTip.jsx";
 import { requestErrorOf, rupees } from "./format";
 import "../../pages/billing/paymentRules.css";
+import { formatDate, formatDateRange } from "../../../shared/dateFormat.js";
 
 const SCOPE_NOUN = { group: "Group", subgroup: "Subgroup", item: "Item" };
 
@@ -27,7 +28,9 @@ const paysText = (rule) =>
 const restText = (rule) =>
   rule.patient_pays === "full" ? "—" : rule.remainder === "claim" ? "Claim" : "Adjustment";
 const datesText = (rule) =>
-  rule.valid_to ? `${rule.valid_from} – ${rule.valid_to}` : `From ${rule.valid_from}`;
+  rule.valid_to
+    ? formatDateRange(rule.valid_from, rule.valid_to)
+    : `From ${formatDate(rule.valid_from)}`;
 
 const COLUMNS = [
   "Rule",

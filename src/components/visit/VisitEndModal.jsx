@@ -1,8 +1,10 @@
 import { CircleCheck } from "lucide-react";
 import Ico from "../giniflow/Ico";
-import { memo } from "react";
+import { memo, useState } from "react";
+import DatePicker from "../DatePicker.jsx";
 
 const VisitEndModal = memo(function VisitEndModal({ patient, summary, onClose, onConfirm }) {
+  const [nextVisit, setNextVisit] = useState("");
   return (
     <div className="mo open" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="mbox" style={{ width: 430 }}>
@@ -23,7 +25,14 @@ const VisitEndModal = memo(function VisitEndModal({ patient, summary, onClose, o
           </div>
           <div className="mf" style={{ marginBottom: 0 }}>
             <label className="ml">Next Visit Date</label>
-            <input className="mi" type="date" style={{ height: 36 }} />
+            <DatePicker
+              value={nextVisit}
+              onChange={setNextVisit}
+              className="mi"
+              style={{ height: 36 }}
+              ariaLabel="Next Visit Date"
+              yearNav
+            />
           </div>
         </div>
         <div className="macts">

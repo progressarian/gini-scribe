@@ -7,6 +7,7 @@ import Dropdown from "../ui/Dropdown";
 import InfoTip from "../ui/InfoTip.jsx";
 import ToggleSwitch from "../ui/ToggleSwitch";
 import TextArea from "../ui/TextArea.jsx";
+import DatePicker from "../DatePicker.jsx";
 
 export const RULE_LABEL = {
   days_before_appointment: "Booked days before the visit",
@@ -240,21 +241,21 @@ export default function AppOfferForm({ offer, onClose }) {
             </>
           ) : null}
           <Field id={`${id}-from`} label="Valid from">
-            <input
+            <DatePicker
               id={`${id}-from`}
               className="jb-assign"
-              type="date"
               value={form.valid_from}
-              onChange={set("valid_from")}
+              onChange={(day) => set("valid_from")({ target: { value: day } })}
+              yearNav
             />
           </Field>
           <Field id={`${id}-to`} label="Valid to">
-            <input
+            <DatePicker
               id={`${id}-to`}
               className="jb-assign"
-              type="date"
               value={form.valid_to}
-              onChange={set("valid_to")}
+              onChange={(day) => set("valid_to")({ target: { value: day } })}
+              yearNav
             />
           </Field>
           <Field

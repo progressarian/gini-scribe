@@ -6,6 +6,7 @@ import { fromPaise, moneyTyped, requestErrorOf } from "../format";
 import useDialog from "../useDialog";
 import { billsText, indiaToday, paiseOf, rupeeText } from "./claimText";
 import TextArea from "../../ui/TextArea.jsx";
+import DatePicker from "../../DatePicker.jsx";
 
 export default function ClearClaimsDialog({ bills, onClose, onDone }) {
   const clear = useClearClaims();
@@ -96,14 +97,14 @@ export default function ClearClaimsDialog({ bills, onClose, onDone }) {
           <div className="bill-form">
             <div className="fset__field">
               <label htmlFor={`${id}-on`}>Date received</label>
-              <input
+              <DatePicker
                 id={`${id}-on`}
-                type="date"
                 className="jb-assign"
-                max={indiaToday()}
+                maxDate={indiaToday()}
                 required
                 value={receivedOn}
-                onChange={(e) => setReceivedOn(e.target.value)}
+                onChange={setReceivedOn}
+                yearNav
               />
             </div>
             <div className="fset__field">

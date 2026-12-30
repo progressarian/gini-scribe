@@ -2,13 +2,7 @@ import pool from "../config/db.js";
 import { httpError, inTransaction } from "./billing/transaction.js";
 import { addDays, daysBetween, istDate } from "../crm/istPeriods.js";
 import { CLINIC_HOLIDAY_LIMITS } from "../../shared/clinicHolidays.js";
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-const shortDay = (day) => {
-  const [, m, d] = day.split("-").map(Number);
-  return `${d} ${MONTHS[m - 1]}`;
-};
+import { formatDate } from "../../shared/dateFormat.js";
 
 export function holidayLimits(today = istDate()) {
   return {
@@ -26,7 +20,7 @@ function openDaysIn(from, to) {
   if (from < limits.from || to > limits.to) {
     throw httpError(
       400,
-      `Choose dates between ${shortDay(limits.from)} and ${shortDay(limits.to)}.`,
+      `Choose dates between ${formatDate(limits.from)} and ${formatDate(limits.to)}.`,
     );
   }
   const days = [];
@@ -67,7 +61,7 @@ export async function addClinicHolidays({ from, to, title }, actor, db = pool) {
       [days],
     );
     if (taken.length) {
-      const list = taken.map((t) => shortDay(t.day)).join(", ");
+      const list = taken.map((t) => formatDate(t.day)).join(", ");
       const message = `${list} ${taken.length === 1 ? "is" : "are"} already a holiday (${
         taken[0].remarks || "Clinic holiday"
       }).`;

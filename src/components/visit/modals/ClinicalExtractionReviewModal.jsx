@@ -3,6 +3,8 @@ import { normalizeTestName } from "../../../config/labNormalization";
 import { fmtDateShort } from "../helpers";
 import { formatWhenToTake, toWhenToTakeArray } from "../../../config/medicationTimings";
 import TextArea from "../../ui/TextArea.jsx";
+import { formatDateText } from "../../../../shared/dateFormat.js";
+import DatePicker from "../../DatePicker.jsx";
 
 const canonize = (s) =>
   String(s || "")
@@ -190,6 +192,28 @@ function EditInput({ label, value, onChange, placeholder, width = 120 }) {
         }}
       />
     </label>
+  );
+}
+
+function EditDate({ value, onChange, width }) {
+  return (
+    <div style={{ display: "inline-flex", flexDirection: "column", gap: 2, marginRight: 8, width }}>
+      <span style={{ fontSize: 10, color: "var(--t3)", textTransform: "uppercase" }}>Date</span>
+      <DatePicker
+        yearNav
+        ariaLabel="Date"
+        className=""
+        value={String(value ?? "").slice(0, 10)}
+        onChange={onChange}
+        style={{
+          fontSize: 12,
+          padding: "4px 6px",
+          border: "1px solid var(--border2)",
+          borderRadius: 4,
+          background: "#fff",
+        }}
+      />
+    </div>
   );
 }
 
@@ -654,7 +678,7 @@ const ClinicalExtractionReviewModal = memo(function ClinicalExtractionReviewModa
                         <>
                           <strong>{r.name}</strong>
                           {r.details ? ` · ${r.details}` : ""}
-                          {r.since ? ` · Since ${r.since}` : ""}
+                          {r.since ? ` · Since ${formatDateText(r.since)}` : ""}
                           {r.absent && (
                             <span
                               style={{
@@ -966,11 +990,10 @@ const ClinicalExtractionReviewModal = memo(function ClinicalExtractionReviewModa
                             onChange={(v) => setField("labs", i, "unit", v)}
                             width={80}
                           />
-                          <EditInput
-                            label="Date (YYYY-MM-DD)"
+                          <EditDate
                             value={r.test_date}
                             onChange={(v) => setField("labs", i, "test_date", v)}
-                            width={140}
+                            width={150}
                           />
                         </>
                       }
@@ -1061,11 +1084,10 @@ const ClinicalExtractionReviewModal = memo(function ClinicalExtractionReviewModa
                             onChange={(x) => setField("vitals", i, "bodyFat", numOrNull(x))}
                             width={70}
                           />
-                          <EditInput
-                            label="Date"
+                          <EditDate
                             value={v.date}
                             onChange={(x) => setField("vitals", i, "date", x)}
-                            width={120}
+                            width={150}
                           />
                         </>
                       }

@@ -1,3 +1,5 @@
+import { formatAxisDate } from "../../shared/dateFormat.js";
+
 export const TRENDS_CSS = `
 .rx-bio-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .rx-bio-section{}
@@ -23,12 +25,7 @@ export const TRENDS_CSS = `
 .sp-dates .sp-date.latest{color:var(--ink);font-weight:700}
 `;
 
-const fmtSparkDate = (d) => {
-  if (!d) return "";
-  const t = new Date(d);
-  if (Number.isNaN(t.getTime())) return "";
-  return t.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
-};
+const fmtSparkDate = (d) => formatAxisDate(d);
 
 const SAME_REPORT_DAYS = 3;
 const dayNumber = (d) => Math.floor(new Date(d).getTime() / 86400000);

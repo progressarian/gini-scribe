@@ -10,6 +10,7 @@ import {
 import CounterSelect from "../billing/counter/CounterSelect";
 import { optionsOf } from "../pharmacy/Fields";
 import { DEFAULT_UPI_APP } from "../../../shared/billingVocab.js";
+import { formatDateText } from "../../../shared/dateFormat.js";
 
 const COLLECT = "collect";
 const HEALTHRAY_SOURCE = "healthray";
@@ -337,7 +338,7 @@ function CarriedTests({ carry, choices, onChange }) {
               onChange={(e) => toggle(order.orderId, e.target.checked)}
             />
             <span>
-              <strong>{names}</strong> · ordered {order.orderedOn}
+              <strong>{names}</strong> · ordered {formatDateText(order.orderedOn)}
               {order.urgency === "tomorrow" ? " for the next day" : " for this visit"}
               {note ? ` · ${note(order)}` : ""}
             </span>

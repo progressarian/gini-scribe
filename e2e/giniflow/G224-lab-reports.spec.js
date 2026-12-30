@@ -6,6 +6,7 @@ import { assertTestDatabase } from "../setup/guard.mjs";
 import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
+import { formatDate } from "../../shared/dateFormat.js";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -321,7 +322,7 @@ test.describe.serial("G224 the lab report", () => {
     const { sections } = await report("details", { group, from: earlier });
     const [part] = sections;
     expect(part.rows).toHaveLength(2);
-    const shown = (day) => day.split("-").reverse().join("/");
+    const shown = (day) => formatDate(day);
     expect(part.rows.find((row) => row.patient_name === name)).toEqual({
       dates: `${shown(ids.day)}, ${shown(earlier)}`,
       patient_name: name,

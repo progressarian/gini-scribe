@@ -16,6 +16,7 @@ import {
   openDeskShift,
   prepareCategory,
 } from "./p4b-refunds.mjs";
+import { formatWeekdayDate } from "../../../shared/dateFormat.js";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 await import("../../../server/services/giniflow/board.js");
@@ -52,13 +53,7 @@ const heading = (page) => page.getByRole("heading", { name: "Billing requests" }
 const testsHeading = (page) =>
   page.getByRole("heading", { name: "Test cancellations after collection" });
 
-const dayLabel = (day) =>
-  new Date(`${day}T00:00:00`).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+const dayLabel = (day) => formatWeekdayDate(day);
 
 const backdate = (id) =>
   query(

@@ -1,3 +1,5 @@
+import { formatDateText } from "../../shared/dateFormat.js";
+
 export const PARAM_TABLE_CSS = `
 .rx-summary-block--tests .rx-summary-tests{margin-top:0;padding-top:0;border-top:0}
 .rx-body>.rx-section-title:first-child{margin-top:0}
@@ -8,11 +10,6 @@ export const PARAM_TABLE_CSS = `
 .rx-vlist .asof{color:var(--ink3);font-weight:400;margin-left:6px;font-size:var(--fs-label)}
 .rx-vlist div{display:contents;break-inside:avoid}
 `;
-
-const dmy = (ymd) => {
-  const [y, m, d] = String(ymd || "").split("-");
-  return y && m && d ? `${d}-${m}-${y}` : String(ymd || "");
-};
 
 export function vitalsListHtml(table, escape) {
   const columns = Array.isArray(table?.columns) ? table.columns : [];
@@ -31,7 +28,9 @@ export function vitalsListHtml(table, escape) {
     .map(({ r, v, column }) => {
       const unit = r.unit ? `<span class="unit">(${escape(r.unit)})</span>` : "";
       const asOf =
-        column && !column.today ? `<span class="asof">(${escape(dmy(column.date))})</span>` : "";
+        column && !column.today
+          ? `<span class="asof">(${escape(formatDateText(column.date))})</span>`
+          : "";
       const value = v == null ? "—" : escape(String(v));
       return `<div><dt>${escape(r.label)}${unit}</dt><dd>${value}${asOf}</dd></div>`;
     })

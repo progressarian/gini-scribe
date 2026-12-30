@@ -37,6 +37,7 @@ import UploadDialog from "./triage/UploadDialog";
 import "../../styles/giniflow-station.css";
 import "../../components/giniflow/lab/labRoom.css";
 import "../../styles/giniflow-triage.css";
+import { formatWeekdayDate } from "../../../shared/dateFormat.js";
 
 // The coordinator's pre-OPD board — docs/gini-flow/18-TRIAGE-BOARD-PLAN.md.
 //
@@ -52,13 +53,7 @@ import "../../styles/giniflow-triage.css";
 const istDay = (offsetDays = 0) =>
   new Date(Date.now() + 5.5 * 3600 * 1000 + offsetDays * 86400 * 1000).toISOString().slice(0, 10);
 
-const longDate = (date) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+const longDate = (date) => formatWeekdayDate(date);
 
 export default function TriageBoardPage() {
   const navigate = useNavigate();

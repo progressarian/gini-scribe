@@ -242,7 +242,7 @@ test.describe("V12 paste prescription", () => {
 
     const again = await api.post("/api/pasted-visits", { data: bodyFor() });
     expect(again.status()).toBe(409);
-    expect((await again.json()).error).toContain("already has a visit on 13/03/2026");
+    expect((await again.json()).error).toContain("already has a visit on 13/Mar/2026");
   });
 
   test("5. two saves at once create one visit", async () => {

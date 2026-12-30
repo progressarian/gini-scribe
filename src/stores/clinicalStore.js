@@ -17,6 +17,7 @@ import useExamStore from "./examStore.js";
 import useLabStore from "./labStore.js";
 import { getDxStatusFromBiomarkers } from "../components/visit/helpers.jsx";
 import { doctorLabel } from "../../shared/labOnly.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 // Helper: Merge qualifiers like "Young onset" into diagnosis labels (e.g., "Type 2 DM (Young onset)")
 function mergeQualifiersIntoDiagnoses(diagnoses) {
@@ -395,7 +396,7 @@ const useClinicalStore = create((set, get) => ({
       if (patient.fileNo) briefText += `, File #${patient.fileNo}`;
       briefText += `\n\n`;
       briefText += `KNOWN CONDITIONS: ${uniqueDiags.map((d) => `${d.label} (${d.status})`).join(", ") || "None recorded"}\n\n`;
-      briefText += `LAST VISIT: ${lastVisit.visit_date ? new Date(lastVisit.visit_date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "Unknown"} — ${daysSince} days ago`;
+      briefText += `LAST VISIT: ${lastVisit.visit_date ? formatDate(lastVisit.visit_date) : "Unknown"} — ${daysSince} days ago`;
       if (lastVisit.con_name) briefText += ` — seen by ${doctorLabel(lastVisit.con_name)}`;
       briefText += `\n\n`;
       briefText += `CURRENT MEDICATIONS:\n${activeMeds.length ? activeMeds.map((m) => `  • ${m.name} ${m.dose || ""} ${m.timing || m.frequency || ""}`).join("\n") : "  None recorded"}\n\n`;
@@ -608,7 +609,7 @@ const useClinicalStore = create((set, get) => ({
 
     let text = `GINI ADVANCED CARE HOSPITAL — Treatment Plan\n`;
     text += `Patient: ${patient.name} | ${patient.age}Y/${patient.sex} | ${patient.phone || ""} | ${patient.fileNo || ""}\n`;
-    text += `Doctor: ${conName} | Date: ${new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}\n`;
+    text += `Doctor: ${conName} | Date: ${formatDate(new Date())}\n`;
     text += `${"─".repeat(50)}\n\n`;
 
     if (conData?.assessment_summary) {

@@ -14,6 +14,7 @@ import {
   RX_UNTAKEN_EXTRA_LABEL,
   notGivenReasonOf,
 } from "../../../shared/pharmacyVocab.js";
+import { DATE_STYLE, excelDay } from "../../utils/excelDates.js";
 
 const EXPORT_ROWS = 20000;
 const DAILY_CHART_DAYS = 32;
@@ -394,7 +395,7 @@ export async function rxTakenWorkbook(input = {}, db = pool) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Prescriptions taken");
   sheet.columns = [
-    { key: "day", header: "Date", width: 12 },
+    { key: "day", header: "Date", width: 14, style: DATE_STYLE },
     { key: "patient_name", header: "Patient", width: 28 },
     { key: "file_no", header: "File no", width: 14 },
     { key: "phone", header: "Mobile", width: 14 },
@@ -412,6 +413,7 @@ export async function rxTakenWorkbook(input = {}, db = pool) {
   for (const row of rows) {
     sheet.addRow({
       ...row,
+      day: excelDay(row.day),
       patient_type: row.patient_type === "new" ? "New" : "Existing",
       result: RX_TAKEN_LABEL[row.result],
       amount: row.billed ? Number(row.amount) : null,

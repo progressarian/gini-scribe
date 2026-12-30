@@ -1,13 +1,10 @@
+import { formatDate } from "../../../shared/dateFormat.js";
+
 const escapeHtml = (s) =>
   String(s ?? "").replace(
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-const prettyDate = (iso) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
-const prettyFullDate = (iso) => `${prettyDate(iso)} ${iso.slice(0, 4)}`;
 
 const YEAR_SHADES = {
   light: ["#86b6ef", "#3987e5", "#1c5cab", "#0d366b"],
@@ -28,11 +25,11 @@ function clientModel(model, moleculeLabels) {
     year: p.key.slice(0, 4),
     partial: !!p.partial,
     history: !!p.history,
-    sub: p.history ? "Scribe import" : p.partial ? `to ${prettyDate(p.to)}` : "full year",
+    sub: p.history ? "Scribe import" : p.partial ? `to ${formatDate(p.to)}` : "full year",
     long: p.history
       ? `${p.key} (Scribe imports, incomplete)`
       : p.partial
-        ? `${p.key.slice(0, 4)} (${prettyDate(p.from)} – ${prettyDate(p.to)})`
+        ? `${p.key.slice(0, 4)} (${formatDate(p.from)} – ${formatDate(p.to)})`
         : `${p.key} (full year)`,
     shade: shades[i],
   }));
@@ -46,7 +43,7 @@ function clientModel(model, moleculeLabels) {
     compare: sameDates && {
       key: sameDates.key,
       year: prevYear,
-      window: `${prettyDate(sameDates.from)} – ${prettyDate(sameDates.to)}`,
+      window: `${formatDate(sameDates.from)} – ${formatDate(sameDates.to)}`,
     },
     periods: model.periods.map((p) => ({
       key: p.key,
@@ -54,7 +51,7 @@ function clientModel(model, moleculeLabels) {
       label: p.history
         ? `${p.key} (Scribe imports)`
         : p.partial
-          ? `${p.key.slice(0, 4)} (${prettyDate(p.from)} – ${prettyDate(p.to)})`
+          ? `${p.key.slice(0, 4)} (${formatDate(p.from)} – ${formatDate(p.to)})`
           : `${p.key} (full year)`,
     })),
     data: model.data,
@@ -371,7 +368,7 @@ export function renderOpdYoyHtml(model, { moleculeLabels = {} } = {}) {
 <header class="top">
   <div>
     <h1>OPD year by year</h1>
-    <p class="sub"><span id="years-text"></span> · data as at ${escapeHtml(prettyFullDate(m.asOf))}</p>
+    <p class="sub"><span id="years-text"></span> · data as at ${escapeHtml(formatDate(m.asOf))}</p>
   </div>
   <div class="controls">
     <div class="seg" role="group" aria-label="Which patients">

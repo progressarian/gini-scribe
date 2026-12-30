@@ -10,17 +10,9 @@ import "../cancelRequests.css";
 import "./HomePlanPanel.css";
 import TextArea from "../../ui/TextArea.jsx";
 import { doctorLabel } from "../../../../shared/labOnly.js";
+import { formatDateTime, formatDatesIn } from "../../../../shared/dateFormat.js";
 
-const when = (iso) =>
-  new Date(iso).toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "Asia/Kolkata",
-  });
+const when = (iso) => formatDateTime(iso, { padHour: true });
 
 function DialogShell({ title, onClose, onSubmit, children, actions }) {
   const titleId = useId();
@@ -153,9 +145,11 @@ export function HistoryDialog({ row, onClose }) {
             <li key={entry.id} className="hp-history__item">
               <div className="hp-history__what">{entry.field_label || entry.field}</div>
               <div className="hp-history__change">
-                <span className="hp-history__old">{doctorLabel(entry.old_value) || "—"}</span>
+                <span className="hp-history__old">
+                  {doctorLabel(formatDatesIn(entry.old_value)) || "—"}
+                </span>
                 <span className="hp-history__arrow"> → </span>
-                <span>{doctorLabel(entry.new_value) || "—"}</span>
+                <span>{doctorLabel(formatDatesIn(entry.new_value)) || "—"}</span>
               </div>
               <div className="hp-history__meta">
                 {entry.changed_by || "System"} · {when(entry.changed_at)}

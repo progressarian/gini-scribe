@@ -5,6 +5,7 @@ import useCompanionStore from "../stores/companionStore";
 import { docCategories } from "./constants";
 import MismatchReviewModal from "../components/companion/MismatchReviewModal.jsx";
 import PdfViewerModal from "../components/visit/PdfViewerModal.jsx";
+import DatePicker from "../components/DatePicker.jsx";
 
 export default function MultiCaptureScreen() {
   const { id } = useParams();
@@ -474,12 +475,13 @@ function ItemCard({
       )}
 
       <div className="mcap__card-grid">
-        <input
-          type="date"
+        <DatePicker
+          ariaLabel="Document date"
           value={meta.date || ""}
-          onChange={(e) => onMetaChange({ date: e.target.value })}
+          onChange={(day) => onMetaChange({ date: day })}
           className="mcap__card-input"
           placeholder="Date"
+          yearNav
         />
         <input
           value={meta.hospital || ""}

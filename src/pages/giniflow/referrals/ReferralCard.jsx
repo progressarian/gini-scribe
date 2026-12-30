@@ -6,6 +6,8 @@ import { ATTEMPT_OUTCOMES } from "../../../../shared/callStatuses.js";
 import { CAPABILITIES, hasCapability } from "../../../../shared/permissions.js";
 import useAuthStore from "../../../stores/authStore";
 import TextArea from "../../../components/ui/TextArea.jsx";
+import { formatWeekdayDate } from "../../../../shared/dateFormat.js";
+import DatePicker from "../../../components/DatePicker.jsx";
 
 const CALL_LABEL = Object.fromEntries(ATTEMPT_OUTCOMES.map((o) => [o.value, o.label]));
 
@@ -42,15 +44,7 @@ function FollowupLine({ followup }) {
 // and a button that toasts and does nothing is worse than an absent one on a
 // screen a coordinator is trusting.
 
-const fmtDate = (value) =>
-  value
-    ? new Date(value).toLocaleDateString("en-IN", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "";
+const fmtDate = (value) => formatWeekdayDate(value);
 
 const patientLine = (r) =>
   [ageSex(r), r.fileNo, r.appointmentDate ? `Appt ${fmtDate(r.appointmentDate)}` : null]
@@ -265,12 +259,14 @@ export default function ReferralCard({ referral: r, past = false, busy, onAction
               gave, which is why the note is free text. */}
           <label>
             <span>Specialist&apos;s date</span>
-            <input
-              type="date"
+            <DatePicker
+              className=""
               value={date}
               required
-              onChange={(e) => setDate(e.target.value)}
+              onChange={setDate}
               autoFocus
+              ariaLabel="Specialist's date"
+              yearNav
             />
           </label>
           <label className="rc-book-note">

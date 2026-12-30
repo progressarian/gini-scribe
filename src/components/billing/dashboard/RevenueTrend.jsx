@@ -9,7 +9,7 @@ import {
 } from "recharts";
 import { ChartLine } from "lucide-react";
 import CardIcon from "./CardIcon";
-import { bucketLabel, money, niceAxis, PERIOD_LABELS } from "./dashboardText";
+import { bucketAxisLabel, bucketLabel, money, niceAxis, PERIOD_LABELS } from "./dashboardText";
 import {
   AXIS_TICK,
   COLLECTED_COLOR,
@@ -72,6 +72,7 @@ export default function RevenueTrend({ data, onPick }) {
   const rows = data.rows.map((row) => ({
     ...row,
     label: bucketLabel(row, period),
+    axisLabel: bucketAxisLabel(row, period),
     drill: period !== "day",
     unit: PERIOD_LABELS[period].toLowerCase(),
   }));
@@ -121,7 +122,7 @@ export default function RevenueTrend({ data, onPick }) {
                 </defs>
                 <CartesianGrid stroke={GRID_COLOR} vertical={false} />
                 <XAxis
-                  dataKey="label"
+                  dataKey="axisLabel"
                   tick={AXIS_TICK}
                   tickLine={false}
                   tickMargin={8}

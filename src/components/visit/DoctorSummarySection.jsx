@@ -4,22 +4,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useDoctorSummary, useSaveDoctorSummary } from "../../queries/hooks/useDoctorSummary.js";
 import useAuthStore from "../../stores/authStore";
 import TextArea from "../ui/TextArea.jsx";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
-const fmtDateTime = (iso) => {
-  if (!iso) return "—";
-  try {
-    const d = new Date(iso);
-    return d.toLocaleString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return String(iso);
-  }
-};
+const fmtDateTime = (iso) => formatDateTime(iso, { padHour: true }) || "—";
 
 // Word-level diff via LCS. Returns an array of {type: 'eq'|'add'|'del', text}
 // chunks suitable for inline rendering. Splits on whitespace boundaries but

@@ -6,6 +6,7 @@ import { useDeskDues } from "../../../queries/hooks/useBilling";
 import { errorOf, fromPaise } from "../format";
 import { dueAgeText } from "./lineText";
 import "./shift/shift.css";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
 const LISTS = [
   { show: "due", label: "Due", none: "No unpaid bills are waiting to be finalised." },
@@ -110,7 +111,7 @@ export default function DuesList({ onTakePayment }) {
                       <span className="bc-chip bc-chip--auto">Pay later</span>
                     )}
                   </td>
-                  <td data-label="Date">{row.bill_date}</td>
+                  <td data-label="Date">{formatDate(row.bill_date)}</td>
                   <td data-label="Waiting">{dueAgeText(row.days)}</td>
                   <td data-label="Patient pays">
                     {fromPaise(Math.max(0, row.payable - row.credited))}

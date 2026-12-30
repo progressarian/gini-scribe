@@ -24,6 +24,7 @@ import {
   readNumber,
 } from "./common.js";
 import { masterRows } from "./masterCache.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const COLUMNS = [
   "id",
@@ -394,7 +395,7 @@ export async function itemsPricedBelow(client, rule, amount) {
 }
 
 const priceText = (item) =>
-  `${item.name} (${rupees(item.price)}${item.from ? ` from ${item.from}` : ""}${item.sub_category ? ` for ${item.sub_category}` : ""})`;
+  `${item.name} (${rupees(item.price)}${item.from ? ` from ${formatDate(item.from)}` : ""}${item.sub_category ? ` for ${item.sub_category}` : ""})`;
 
 export const conflictText = (conflict) =>
   `${priceText(conflict)} is below the ${rupees(conflict.amount)} the payment rule "${conflict.rule_name}" (${conflict.category}) has the patient pay`;

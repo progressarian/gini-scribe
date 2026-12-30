@@ -2,8 +2,8 @@ import { fromPaise } from "../format";
 import { pendingEffects } from "../../../../shared/billingDashboardText.js";
 
 export {
+  bucketAxisLabel,
   bucketLabel,
-  dayLabel,
   fullDayLabel,
   PENDING_PARTS,
   PERIOD_LABELS,

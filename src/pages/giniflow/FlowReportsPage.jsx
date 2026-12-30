@@ -28,6 +28,12 @@ import {
 import "../../styles/giniflow-station.css";
 import "../../components/giniflow/lab/labRoom.css";
 import "./FlowReportsPage.css";
+import {
+  formatDateTime,
+  formatWeekdayDate,
+  formatDateRange,
+  formatAxisDate,
+} from "../../../shared/dateFormat.js";
 
 const iso = (d) => {
   const y = d.getFullYear();
@@ -68,12 +74,7 @@ function rangeFor(preset) {
   return { start: iso(start), end: iso(end) };
 }
 
-const dayText = (ymd, options) => new Date(`${ymd}T00:00:00`).toLocaleDateString("en-IN", options);
-
-const rangeLabel = (start, end) => {
-  const full = { day: "numeric", month: "short", year: "numeric" };
-  return start === end ? dayText(start, full) : `${dayText(start, full)} → ${dayText(end, full)}`;
-};
+const rangeLabel = formatDateRange;
 
 const pct = (n, d) => (d > 0 ? Math.round((n / d) * 100) : 0);
 
@@ -441,15 +442,16 @@ function PairedColumns({ items, target, selected, onSelect }) {
 
 const ALL_HOURS = "all";
 
-const checkInText = (iso, withDay) =>
-  iso
-    ? new Date(iso).toLocaleString("en-IN", {
-        ...(withDay ? { day: "numeric", month: "short" } : {}),
-        hour: "numeric",
-        minute: "2-digit",
-        timeZone: "Asia/Kolkata",
-      })
-    : "—";
+const clockOnly = new Intl.DateTimeFormat("en-IN", {
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
+
+const checkInText = (iso, withDay) => {
+  if (!iso) return "—";
+  return withDay ? formatDateTime(iso) : clockOnly.format(new Date(iso));
+};
 
 const slowestStep = (steps, stations) =>
   steps
@@ -623,9 +625,7 @@ function DailyTable({ daily }) {
               const p = pct(d.within_target, d.timed);
               return (
                 <tr key={d.day}>
-                  <th scope="row">
-                    {dayText(d.day, { weekday: "short", day: "numeric", month: "short" })}
-                  </th>
+                  <th scope="row">{formatWeekdayDate(d.day)}</th>
                   <td className="frp-num">{d.patients}</td>
                   <td className="frp-num">{d.completed}</td>
                   <td className="frp-num">{d.patients - d.completed}</td>
@@ -747,7 +747,7 @@ export default function FlowReportsPage() {
   }));
   const dayJourneys = daily.map((d) => ({
     key: d.day,
-    label: dayText(d.day, { day: "numeric", month: "short" }),
+    label: formatAxisDate(d.day),
     value: d.avg_visit_min,
     tone: journeyTone(d.avg_visit_min, target),
     title: `${d.patients} arrived · ${d.within_target} of ${d.timed} on time`,

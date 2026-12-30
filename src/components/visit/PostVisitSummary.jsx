@@ -2,15 +2,12 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import api from "../../services/api";
 import "./VisitBrief.css";
 import "../Shimmer.css";
+import { formatDate, formatDateTime } from "../../../shared/dateFormat.js";
 
 function fmtDate(iso) {
   if (!iso) return "";
   try {
-    return new Date(iso).toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
+    return formatDate(iso);
   } catch {
     return String(iso);
   }
@@ -76,14 +73,7 @@ const PostVisitSummary = memo(function PostVisitSummary({ patientId, appointment
           ✦ Post-visit summary{data.visitDate ? ` — ${fmtDate(data.visitDate)}` : ""}
           {data.generatedAt && (
             <span style={{ marginLeft: 8, fontWeight: 400, opacity: 0.65, fontSize: 11 }}>
-              v{" "}
-              {new Date(data.generatedAt).toLocaleString("en-IN", {
-                day: "2-digit",
-                month: "short",
-                year: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
+              v {formatDateTime(data.generatedAt, { padHour: true })}
               {data.cached ? " · cached" : ""}
             </span>
           )}

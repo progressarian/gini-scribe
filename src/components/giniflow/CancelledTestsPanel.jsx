@@ -9,18 +9,11 @@ import { PatientRow } from "./lab/LabCards";
 import { countOf, shortDate } from "./lab/labDisplay";
 import { useCancelledTests, useRestoreTest } from "../../queries/hooks/useGiniflowCancelled";
 import "./cancelledTests.css";
+import { formatDate, formatDateTime } from "../../../shared/dateFormat.js";
 
 const rupees = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
-const when = (iso) =>
-  iso
-    ? new Date(iso).toLocaleString("en-IN", {
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : "";
+const when = (iso) => formatDateTime(iso);
 
 const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
@@ -63,7 +56,7 @@ function RestoreBody({ row }) {
       <div>
         <dt>Test</dt>
         <dd>
-          {row.tests} · {row.visitDate}
+          {row.tests} · {formatDate(row.visitDate)}
         </dd>
       </div>
       <div>

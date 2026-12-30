@@ -130,6 +130,7 @@ import "../../components/giniflow/lab/labRoom.css";
 import "./MoStationPage.css";
 import TextArea from "../../components/ui/TextArea.jsx";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatWeekdayDate } from "../../../shared/dateFormat.js";
 
 const LIST_WIDTH = {
   min: 300,
@@ -138,15 +139,7 @@ const LIST_WIDTH = {
   key: "giniflow.mo.listWidth",
 };
 
-const dayLabel = (ymd) => {
-  const [y, m, d] = (ymd || "").split("-").map(Number);
-  if (!y) return "";
-  return new Date(y, m - 1, d).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-};
+const dayLabel = (ymd) => formatWeekdayDate(ymd);
 
 const clock = (iso) =>
   iso

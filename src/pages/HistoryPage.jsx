@@ -7,6 +7,8 @@ import AudioInput from "../components/AudioInput.jsx";
 import { cleanNote } from "../utils/cleanNote.js";
 import TextArea from "../components/ui/TextArea.jsx";
 import { doctorLabel } from "../../shared/labOnly.js";
+import { formatDate, formatDateText } from "../../shared/dateFormat.js";
+import DatePicker from "../components/DatePicker.jsx";
 
 export default function HistoryPage() {
   const dgKey = useAuthStore((s) => s.dgKey);
@@ -94,16 +96,7 @@ export default function HistoryPage() {
                   }}
                 >
                   <span style={{ fontWeight: 600, color: "#2563eb", minWidth: 70 }}>
-                    {(() => {
-                      const s = String(c.visit_date || "");
-                      const dt =
-                        s.length >= 10 ? new Date(s.slice(0, 10) + "T12:00:00") : new Date(s);
-                      return dt.toLocaleDateString("en-IN", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      });
-                    })()}
+                    {formatDate(String(c.visit_date || "").slice(0, 10))}
                   </span>
                   <span style={{ color: "#64748b" }}>{c.visit_type || "OPD"}</span>
                   <span style={{ color: "#374151" }}>
@@ -176,10 +169,10 @@ export default function HistoryPage() {
           >
             <div>
               <label style={{ fontSize: 8, fontWeight: 600, color: "#64748b" }}>Date *</label>
-              <input
-                type="date"
+              <DatePicker
+                className=""
                 value={historyForm.visit_date}
-                onChange={(e) => setHistoryForm((p) => ({ ...p, visit_date: e.target.value }))}
+                onChange={(day) => setHistoryForm((p) => ({ ...p, visit_date: day }))}
                 style={{
                   width: "100%",
                   padding: "3px 5px",
@@ -188,6 +181,8 @@ export default function HistoryPage() {
                   fontSize: 10,
                   boxSizing: "border-box",
                 }}
+                ariaLabel="Date"
+                yearNav
               />
             </div>
             <div>
@@ -529,7 +524,7 @@ export default function HistoryPage() {
                         style={{ fontSize: 9, color: "#059669", fontWeight: 600, marginBottom: 2 }}
                       >
                         ✅ {r.extracted.tests?.length || 0} tests extracted
-                        {r.extracted.report_date && ` • ${r.extracted.report_date}`}
+                        {r.extracted.report_date && ` • ${formatDateText(r.extracted.report_date)}`}
                         {r.extracted.lab_name && ` • ${r.extracted.lab_name}`}
                       </div>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 3 }}>
@@ -721,7 +716,9 @@ export default function HistoryPage() {
                           marginBottom: 4,
                         }}
                       >
-                        <span style={{ fontWeight: 800, color: "#1e40af" }}>📅 {v.visit_date}</span>
+                        <span style={{ fontWeight: 800, color: "#1e40af" }}>
+                          📅 {formatDate(v.visit_date)}
+                        </span>
                         <span style={{ color: "#64748b" }}>{doctorLabel(v.doctor_name) || ""}</span>
                       </div>
                       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 9 }}>

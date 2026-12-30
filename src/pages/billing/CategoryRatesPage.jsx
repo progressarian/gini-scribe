@@ -22,6 +22,7 @@ import "../../styles/flow.css";
 import "../flow/FlowSettings.css";
 import "./billing.css";
 import "./billingUi.css";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const text = (v) => (v === null || v === undefined ? "" : String(v));
 const TYPED = { rate: moneyTyped, bill_code: codeTyped };
@@ -55,8 +56,7 @@ function EditRow({ item, code, today, onDone }) {
   });
   const [toTouched, setToTouched] = useState(false);
   const [error, setError] = useState("");
-  const set = (key) => (e) => {
-    const value = TYPED[key] ? TYPED[key](e.target.value) : e.target.value;
+  const change = (key, value) => {
     if (key === "valid_to") setToTouched(true);
     const followsFrom = key === "valid_from" && !toTouched && value;
     setForm({
@@ -65,6 +65,7 @@ function EditRow({ item, code, today, onDone }) {
       ...(followsFrom ? { valid_to: financialYearEnd(value) } : {}),
     });
   };
+  const set = (key) => (e) => change(key, TYPED[key] ? TYPED[key](e.target.value) : e.target.value);
   const submit = async () => {
     setError("");
     try {
@@ -113,8 +114,22 @@ function EditRow({ item, code, today, onDone }) {
       </td>
       <td data-label="Bill code">{input("bill_code", "Bill code", { maxLength: 40 })}</td>
       <td data-label="Valid" className="bill-rates__dates">
-        {input("valid_from", "From", { type: "date", required: true })}
-        {input("valid_to", "To", { type: "date", min: form.valid_from || undefined })}
+        <DatePicker
+          className="jb-assign"
+          ariaLabel={`From for ${item.name}`}
+          value={form.valid_from}
+          onChange={(day) => change("valid_from", day)}
+          required
+          yearNav
+        />
+        <DatePicker
+          className="jb-assign"
+          ariaLabel={`To for ${item.name}`}
+          value={form.valid_to}
+          onChange={(day) => change("valid_to", day)}
+          minDate={form.valid_from || undefined}
+          yearNav
+        />
       </td>
       <td data-label="" className="bill-items__actions">
         <button
@@ -193,7 +208,7 @@ function ClearControls({ item, code, onDone }) {
 
 function RateRow({ item, parentName, onEdit, onHistory, clearing, onClear, onClearDone, code }) {
   const dates = item.own
-    ? `${item.own.valid_from} → ${item.own.valid_to ?? "no end"}`
+    ? `${formatDate(item.own.valid_from)} → ${formatDate(item.own.valid_to) || "no end"}`
     : item.rate_source === "parent"
       ? "Inherited"
       : "—";
@@ -225,7 +240,9 @@ function RateRow({ item, parentName, onEdit, onHistory, clearing, onClear, onCle
       <td data-label="Valid">
         {dates}
         {item.next_valid_from ? (
-          <div className="flow-muted bill-items__sub">Changes on {item.next_valid_from}</div>
+          <div className="flow-muted bill-items__sub">
+            Changes on {formatDate(item.next_valid_from)}
+          </div>
         ) : null}
       </td>
       <td data-label="" className="bill-items__actions">
@@ -387,7 +404,7 @@ export default function CategoryRatesPage() {
           <div className="fset__cardhead">
             <h2 className="flow-sec-title">{grid.category.display_label}</h2>
             <span className="fset__count">{total}</span>
-            <span className="flow-muted bill-rates__on">as of {grid.date}</span>
+            <span className="flow-muted bill-rates__on">as of {formatDate(grid.date)}</span>
           </div>
           {!items.length ? (
             <div className="fset__cardsub">

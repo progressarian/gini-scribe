@@ -12,6 +12,7 @@ import { STATUS_ALL, useRequestFilters } from "../../components/billing/RequestF
 import RequestPanel from "../../components/billing/RequestPanel";
 import CancelDecisionDialog from "../../components/giniflow/CancelDecisionDialog";
 import { fromPaise } from "../../components/billing/format";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
 const STATUS_OPTIONS = [
   [STATUS_ALL, "All"],
@@ -46,8 +47,7 @@ const COLUMNS = [
 ];
 const PAGE_SIZE = 20;
 
-const when = (value) =>
-  value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
+const when = (value) => formatDateTime(value);
 
 const stageOf = (target) =>
   target?.kind === "healthray_case"

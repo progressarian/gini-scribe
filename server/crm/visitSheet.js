@@ -15,13 +15,13 @@ import {
 import {
   IST_MONTH_START,
   IST_TODAY,
-  ddmmyyyy,
   addDays,
   istDate,
   istDayOf,
   periodCounts,
   uploadWindow,
 } from "./istPeriods.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 const CHUNK = 100;
 const STAGE_CHUNK = 200;
@@ -275,11 +275,11 @@ export function assessRow(row, ctx) {
   else if (!status) reasons.push("Status must be Completed, Doctor unavailable or Not visited.");
   if (match.fail) reasons.push(match.fail);
   if (!row.visit_date) reasons.push("Enter the visit date.");
-  else if (!date.day) reasons.push("Visit date must be a date like 21-10-2026.");
+  else if (!date.day) reasons.push("Visit date must be a date like 21/Oct/2026.");
   else if (date.day > ctx.window.to) reasons.push("Visit date is in the future.");
   else if (date.day < ctx.window.from) {
     reasons.push(
-      `Only visits from ${ddmmyyyy(ctx.window.from)} to today can be uploaded (this month and this week).`,
+      `Only visits from ${formatDate(ctx.window.from)} to today can be uploaded (this month and this week).`,
     );
   }
 
@@ -303,7 +303,7 @@ export function assessRow(row, ctx) {
 
   if (row.next_visit) {
     const next = parseVisitDate(row.next_visit);
-    if (!next.day) reasons.push("Next visit date must be a date like 21-10-2026.");
+    if (!next.day) reasons.push("Next visit date must be a date like 21/Oct/2026.");
     else if (date.day && next.day <= date.day) {
       reasons.push("Next visit date must be after the visit date.");
     } else if (date.day && next.day > addDays(date.day, 365)) {
@@ -321,7 +321,7 @@ export function assessRow(row, ctx) {
     return {
       ...base,
       visit_state: "already_logged",
-      fail_reason: `Already logged: a visit to ${match.doctor.full_name} on ${ddmmyyyy(date.day)}.`,
+      fail_reason: `Already logged: a visit to ${match.doctor.full_name} on ${formatDate(date.day)}.`,
     };
   }
   ctx.taken.add(key);
@@ -595,13 +595,13 @@ export async function commitVisitChunk(crmUser, batchId, { onlyRows = null } = {
           settle.push({
             row_number: r.row_number,
             state: "failed",
-            reason: `Only visits from ${ddmmyyyy(window.from)} to today can be uploaded (this month and this week).`,
+            reason: `Only visits from ${formatDate(window.from)} to today can be uploaded (this month and this week).`,
           });
         } else if (taken.has(key)) {
           settle.push({
             row_number: r.row_number,
             state: "already_logged",
-            reason: `Already logged: a visit to ${doctor.full_name} on ${ddmmyyyy(r.visit_date)}.`,
+            reason: `Already logged: a visit to ${doctor.full_name} on ${formatDate(r.visit_date)}.`,
           });
         } else {
           taken.add(key);
@@ -665,13 +665,13 @@ export async function retryVisitRows(crmUser, batchId, fixes) {
     if (f.doctor_id && !UUID.test(f.doctor_id))
       throw new VisitSheetError("Pick a doctor from your list.");
     if (f.visit_date && !/^\d{4}-\d{2}-\d{2}$/.test(f.visit_date)) {
-      throw new VisitSheetError("Visit date must be a date like 21-10-2026.");
+      throw new VisitSheetError("Visit date must be a date like 21/Oct/2026.");
     }
     if (f.status && !STATUS_WORDS.has(norm(f.status))) {
       throw new VisitSheetError("Status must be Completed, Doctor unavailable or Not visited.");
     }
     if (f.next_visit && !/^\d{4}-\d{2}-\d{2}$/.test(f.next_visit)) {
-      throw new VisitSheetError("Next visit date must be a date like 21-10-2026.");
+      throw new VisitSheetError("Next visit date must be a date like 21/Oct/2026.");
     }
   }
 
@@ -902,7 +902,7 @@ export async function visitSheetWorkbook(crmUser) {
     width,
     hidden,
   }));
-  data.doctors.forEach((d) => sheet.addRow({ ...d, last_visit: ddmmyyyy(d.last_visit) }));
+  data.doctors.forEach((d) => sheet.addRow({ ...d, last_visit: formatDate(d.last_visit) }));
   if (!data.doctors.length) {
     sheet.addRow({ full_name: "No doctors are assigned to you yet. Ask the head of growth." });
   }
@@ -930,7 +930,7 @@ export async function visitSheetWorkbook(crmUser) {
   for (let r = 2; r <= lastRow; r++) {
     const row = sheet.getRow(r);
     const date = row.getCell(col("visit_date"));
-    date.numFmt = "dd-mm-yyyy";
+    date.numFmt = "dd/mmm/yyyy";
     const ref = `${date.address}`;
     date.dataValidation = {
       type: "custom",
@@ -939,13 +939,13 @@ export async function visitSheetWorkbook(crmUser) {
       showErrorMessage: true,
       errorStyle: "warning",
       errorTitle: "Visit date",
-      error: "Enter a date like 21-10-2026, not in the future.",
+      error: "Enter a date like 21/Oct/2026, not in the future.",
     };
     row.getCell(col("status")).dataValidation = listRule("A", options[0].length, "Status");
     row.getCell(col("visit_type")).dataValidation = listRule("B", options[1].length, "Visit type");
     row.getCell(col("outcome")).dataValidation = listRule("C", options[2].length, "Outcome");
     const next = row.getCell(col("next_visit"));
-    next.numFmt = "dd-mm-yyyy";
+    next.numFmt = "dd/mmm/yyyy";
     next.dataValidation = {
       type: "custom",
       allowBlank: true,
@@ -954,7 +954,7 @@ export async function visitSheetWorkbook(crmUser) {
       errorStyle: "warning",
       errorTitle: "Next visit date",
       error:
-        "Enter a date after the visit date, like 21-11-2026. Leave blank if no follow-up is needed.",
+        "Enter a date after the visit date, like 21/Nov/2026. Leave blank if no follow-up is needed.",
     };
   }
 
@@ -986,7 +986,7 @@ export async function visitSheetWorkbook(crmUser) {
   summary.getRow(1).font = { bold: true };
   summary.addRow([]);
   summary.addRow([
-    `Week starts Monday. Times are India time. Uploads accepted from ${ddmmyyyy(window.from)} to ${ddmmyyyy(window.to)}.`,
+    `Week starts Monday. Times are India time. Uploads accepted from ${formatDate(window.from)} to ${formatDate(window.to)}.`,
   ]);
 
   const first = String(crmUser.full_name || "me")
@@ -1029,7 +1029,7 @@ export async function failedVisitWorkbook(crmUser, batchId) {
         const v = r.raw?.[h] ?? "";
         const isDate =
           [...FIELDS.visit_date, ...FIELDS.next_visit].includes(norm(h)) && typeof v === "number";
-        return [`col:${h}`, isDate ? ddmmyyyy(parseVisitDate(v).day) : v];
+        return [`col:${h}`, isDate ? formatDate(parseVisitDate(v).day) : v];
       }),
     );
     sheet.addRow({ row_number: r.row_number, ...cells, reason: r.fail_reason || "" });

@@ -27,6 +27,7 @@ import { appointmentNextVisit, withSmbg } from "./giniflow/visitNextVisit.js";
 import { workupForPrint } from "./visit/newPatientWorkup.js";
 import { notifyPrescription } from "./patientApp/prescriptionNotice.js";
 import { refreshScribeCaseSheet } from "./caseSheet/scribeCaseSheet.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 // Outbound Genie sync removed 2026-05-01 — dual-DB routing replaces it.
 const syncDocumentsToGenie = null;
@@ -259,10 +260,10 @@ export async function savePrescriptionForVisit(pid, payload, opts = {}) {
     ? ` — ${/^dr\.?\s/i.test(doctorLabel) ? doctorLabel : `Dr. ${doctorLabel}`}`
     : "";
   const title = editedVisitDate
-    ? `Prescription${doctorSegment} — Visit — ${editedVisitDate} — Edited ${dateLabel} ${timeLabel}`
-    : `Prescription${doctorSegment} — Visit — ${dateLabel} ${timeLabel}`;
+    ? `Prescription${doctorSegment} — Visit — ${formatDate(editedVisitDate)} — Edited ${formatDate(dateLabel)} ${timeLabel}`
+    : `Prescription${doctorSegment} — Visit — ${formatDate(dateLabel)} ${timeLabel}`;
   const notes = editedVisitDate
-    ? `Edited prescription for the visit of ${editedVisitDate}`
+    ? `Edited prescription for the visit of ${formatDate(editedVisitDate)}`
     : clientInitiated
       ? "Generated on visit completion"
       : null;

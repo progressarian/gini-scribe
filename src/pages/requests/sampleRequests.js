@@ -28,9 +28,9 @@ export const ROUTING = {
 const base = {
   facility: "Gini Advanced Care Hospital",
   about: "49 yrs, female",
-  requestedOn: "11 Dec 2026, 9:10 am",
-  deadline: "11 Dec 2026, 5:00 pm",
-  preferred: "16 Dec 2026",
+  requestedOn: "11/Dec/2026, 9:10 am",
+  deadline: "11/Dec/2026, 5:00 pm",
+  preferred: "16/Dec/2026",
   quote: null,
   consent: "Contact sharing agreed in the app",
   notes: [],
@@ -55,7 +55,7 @@ export const SAMPLE_REQUESTS = [
     overdue: true,
     provider: "Not chosen",
     summary: "Lower back pain for two weeks. Wants a home visit in the morning.",
-    audit: [{ at: "11 Dec, 9:10 am", text: "Request received from Ask Gini" }],
+    audit: [{ at: "11/Dec/2026, 9:10 am", text: "Request received from Ask Gini" }],
   },
   {
     ...base,
@@ -72,11 +72,11 @@ export const SAMPLE_REQUESTS = [
     ageHours: 5,
     sla: "Due in 2h",
     provider: "Gini Advanced Care Hospital",
-    summary: "Advised at the last visit. To be done before 23 Dec.",
-    documents: ["Prescription, 8 Oct 2026"],
+    summary: "Advised at the last visit. To be done before 23/Dec/2026.",
+    documents: ["Prescription, 08/Oct/2026"],
     audit: [
-      { at: "11 Dec, 8:05 am", text: "Assigned to Concierge desk" },
-      { at: "11 Dec, 7:40 am", text: "Request received from a care task" },
+      { at: "11/Dec/2026, 8:05 am", text: "Assigned to Concierge desk" },
+      { at: "11/Dec/2026, 7:40 am", text: "Request received from a care task" },
     ],
   },
   {
@@ -94,9 +94,9 @@ export const SAMPLE_REQUESTS = [
     ageHours: 26,
     sla: "On time",
     provider: "Gini Lab",
-    preferred: "22 Dec 2026",
+    preferred: "22/Dec/2026",
     summary: "HbA1c, fasting sugar and three more tests at home.",
-    audit: [{ at: "10 Dec, 4:00 pm", text: "Confirmed with the patient" }],
+    audit: [{ at: "10/Dec/2026, 4:00 pm", text: "Confirmed with the patient" }],
   },
   {
     ...base,
@@ -115,7 +115,7 @@ export const SAMPLE_REQUESTS = [
     sla: "Due in 4h",
     provider: "Partner, to be confirmed",
     summary: "Referral from the last visit.",
-    audit: [{ at: "10 Dec, 2:30 pm", text: "Asked the partner for a date" }],
+    audit: [{ at: "10/Dec/2026, 2:30 pm", text: "Asked the partner for a date" }],
   },
   {
     ...base,
@@ -133,7 +133,7 @@ export const SAMPLE_REQUESTS = [
     sla: "On time",
     provider: "Gini Pharmacy",
     summary: "Refill from the current prescription. Waiting for the patient to accept the price.",
-    audit: [{ at: "10 Dec, 11:15 am", text: "Quote sent to the patient" }],
+    audit: [{ at: "10/Dec/2026, 11:15 am", text: "Quote sent to the patient" }],
   },
   {
     ...base,
@@ -151,6 +151,6 @@ export const SAMPLE_REQUESTS = [
     sla: "Closed",
     provider: "Gini Advanced Care Hospital",
     summary: "Registration for one person.",
-    audit: [{ at: "8 Dec, 1:00 pm", text: "Closed" }],
+    audit: [{ at: "08/Dec/2026, 1:00 pm", text: "Closed" }],
   },
 ];

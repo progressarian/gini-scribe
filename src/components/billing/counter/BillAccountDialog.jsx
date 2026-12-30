@@ -7,17 +7,11 @@ import TextArea from "../../ui/TextArea";
 import RequestDialog, { RequestFacts } from "../RequestDialog";
 import { errorOf, fromPaise, requestErrorOf } from "../format";
 import { takenModeText } from "./lineText";
+import { formatDateTime } from "../../../../shared/dateFormat.js";
 
 const REASON_MAX = 300;
 
-const timeText = (iso) =>
-  new Date(iso).toLocaleString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+const timeText = (iso) => formatDateTime(iso, { padHour: true });
 
 const defaultPayments = (account) =>
   account.payments

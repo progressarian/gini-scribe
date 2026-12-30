@@ -3,6 +3,7 @@ import useReportsStore from "../stores/reportsStore";
 import useClinicalStore from "../stores/clinicalStore";
 import { getNewReportsSinceLastVisit } from "../utils/helpers";
 import { fmtLabVal } from "./visit/helpers";
+import { formatDate } from "../../shared/dateFormat.js";
 
 export default function NewReportsBanner() {
   const patientFullData = usePatientStore((s) => s.patientFullData);
@@ -178,7 +179,7 @@ export default function NewReportsBanner() {
                       color: "#64748b",
                     }}
                   >
-                    {l.test_date?.split("T")[0] || ""}
+                    {formatDate(l.test_date?.split("T")[0])}
                   </td>
                 </tr>
               ))}

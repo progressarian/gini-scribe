@@ -16,6 +16,7 @@ import { useMachineReport, useMachineReportExport } from "../../queries/hooks/us
 import MachineTestPicker from "./MachineTestPicker";
 import { MACHINE_REPORT_RANGES } from "./machineReportRanges";
 import "./machineReport.css";
+import { formatWeekdayDate } from "../../../shared/dateFormat.js";
 
 const PAGE_SIZES = [25, 50, 100];
 const SEARCH_DELAY_MS = 300;
@@ -31,13 +32,7 @@ const DATE_STYLE = {
 
 const fmt = (n) => Number(n || 0).toLocaleString("en-IN");
 const plural = (n, one, many) => (n === 1 ? one : many);
-const dayLabel = (ymd) =>
-  new Date(`${ymd}T00:00:00`).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+const dayLabel = (ymd) => formatWeekdayDate(ymd);
 
 function Totals({ summary }) {
   const machines = summary.byMachine.length > 1 ? summary.byMachine : [];

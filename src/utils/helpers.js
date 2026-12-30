@@ -1,18 +1,12 @@
+import { formatDate } from "../../shared/dateFormat.js";
+
 /** Shared utility functions */
 
 export const toggleChip = (arr, setFn, val) => {
   setFn(arr.includes(val) ? arr.filter((x) => x !== val) : [...arr, val]);
 };
 
-export const fmtDate = (d) => {
-  try {
-    const s = String(d);
-    const dt = s.length === 10 ? new Date(s + "T12:00:00") : new Date(s);
-    return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "2-digit" });
-  } catch (err) {
-    return "";
-  }
-};
+export const fmtDate = (d) => formatDate(d);
 
 /**
  * Compute new lab reports since last visit from patientFullData.

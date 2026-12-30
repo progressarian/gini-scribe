@@ -1,5 +1,6 @@
-const shortDate = (day) =>
-  new Date(`${day}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+import { formatDate } from "../../../../shared/dateFormat.js";
+
+const shortDate = (day) => formatDate(day);
 
 export function dueText(task) {
   if (!task.due_date) return "No due date";

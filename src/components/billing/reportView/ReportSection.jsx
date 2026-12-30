@@ -8,16 +8,11 @@ import { receptionBillHref } from "../counter/billHref";
 import { NESTED_KEYS, NUMERIC, REPORT_ICON, TOTALLED } from "./reportDisplay";
 import useRowTree from "./useRowTree";
 import { tatDurationText } from "../../../../shared/labTat.js";
+import { formatDateTime, formatDateText } from "../../../../shared/dateFormat.js";
 
 const INDENT_PX = 18;
 const CELL_PAD_PX = 14;
 const TOGGLE_PX = 20;
-
-const IST_TIME = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
-  dateStyle: "medium",
-  timeStyle: "short",
-});
 
 const numberText = (value) => Number(value ?? 0).toLocaleString("en-IN");
 const isMissing = (value) => value === null || value === undefined;
@@ -30,9 +25,9 @@ const CELL = {
   days: (value) => (isMissing(value) ? "—" : value),
   percent: (value) => (isMissing(value) ? "—" : `${value}%`),
   duration: tatDurationText,
-  instant: (value) => (value ? IST_TIME.format(new Date(value)) : ""),
+  instant: (value) => formatDateTime(value),
   flag: (value) => (value ? <span className="brpt-over">Over</span> : ""),
-  date: (value) => value ?? "",
+  date: formatDateText,
   text: (value) => value ?? "",
   patient: (value) =>
     value ? (

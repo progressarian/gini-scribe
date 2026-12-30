@@ -1,9 +1,11 @@
 import ExcelJS from "exceljs";
 import pool from "../../config/db.js";
 import { reportFor, runReport } from "./reports.js";
-import { FILTER_LABELS, IST } from "./reportsFilters.js";
+import { FILTER_LABELS } from "./reportsFilters.js";
 import { doctorLabel } from "../../../shared/labOnly.js";
 import { reportFileName } from "../../../shared/billingReportFiles.js";
+import { formatDateTime } from "../../../shared/dateFormat.js";
+import { DATE_STYLE, excelDay } from "../../utils/excelDates.js";
 
 export const EXPORT_ROW_CAP = 100000;
 const SHEET_NAME_MAX = 31;
@@ -22,28 +24,15 @@ const WIDTH = {
   text: 28,
 };
 
-const IST_STAMP = new Intl.DateTimeFormat("en-CA", {
-  timeZone: IST,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
+export const stamp = (value) => formatDateTime(value, { hour24: true }) || null;
 
-export const stamp = (value) => {
-  if (!value) return null;
-  const parts = Object.fromEntries(
-    IST_STAMP.formatToParts(new Date(value)).map((part) => [part.type, part.value]),
-  );
-  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
-};
+const COLUMN_STYLE = { money: { numFmt: MONEY_FORMAT }, date: DATE_STYLE };
 
 const CELL = {
   money: (value) => (value === null || value === undefined ? null : value / 100),
   flag: (value) => (value ? "yes" : ""),
   instant: stamp,
+  date: excelDay,
 };
 
 const cell = (column, value) => (CELL[column.kind] ?? ((v) => v ?? null))(value);
@@ -67,7 +56,7 @@ export function addSection(workbook, part, used) {
     header: column.label,
     key: column.key,
     width: WIDTH[column.kind] ?? 14,
-    style: column.kind === "money" ? { numFmt: MONEY_FORMAT } : {},
+    style: COLUMN_STYLE[column.kind] ?? {},
   }));
   ws.getRow(1).font = { bold: true };
   const labelColumn = columns.findIndex((column) => column.kind === "text") + 1;

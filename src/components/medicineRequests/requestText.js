@@ -1,3 +1,5 @@
+import { formatDate, formatDateTime } from "../../../shared/dateFormat.js";
+
 const MINUTE = 60;
 const HOUR = 3600;
 const DAY = 86400;
@@ -9,11 +11,10 @@ export const timeAgo = (iso) => {
   if (seconds < MINUTE) return "just now";
   if (seconds < HOUR) return `${Math.floor(seconds / MINUTE)}m ago`;
   if (seconds < DAY) return `${Math.floor(seconds / HOUR)}h ago`;
-  return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  return formatDate(date);
 };
 
-export const fullTime = (iso) =>
-  iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
+export const fullTime = (iso) => formatDateTime(iso);
 
 export const patientName = ({ patient_name, patient_id }) =>
   patient_name || `Patient #${patient_id}`;

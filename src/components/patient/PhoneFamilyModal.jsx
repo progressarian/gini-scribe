@@ -6,19 +6,9 @@ import {
 } from "../../queries/hooks/usePatientAppUnlinks";
 import LoadingRows from "../giniflow/LoadingRows.jsx";
 import TextArea from "../ui/TextArea.jsx";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
-const when = (iso) =>
-  iso
-    ? new Date(iso).toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-        timeZone: "Asia/Kolkata",
-      })
-    : "";
+const when = (iso) => formatDateTime(iso, { hour24: true });
 
 export default function PhoneFamilyModal({ patient, onClose }) {
   const family = usePhoneFamily(patient?.id);

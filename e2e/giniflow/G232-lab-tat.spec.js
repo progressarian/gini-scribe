@@ -6,6 +6,7 @@ import { assertTestDatabase } from "../setup/guard.mjs";
 import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
+import { formatDate } from "../../shared/dateFormat.js";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -20,7 +21,7 @@ let people;
 
 const at = (time) => `${ids.day}T${time}+05:30`;
 const instant = (time) => new Date(at(time)).toISOString();
-const shownDay = () => ids.day.split("-").reverse().join("/");
+const shownDay = () => formatDate(ids.day);
 
 const report = async (params = {}) => {
   const search = new URLSearchParams({ from: ids.day, to: ids.day, q: tag, ...params });

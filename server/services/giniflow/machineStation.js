@@ -52,6 +52,7 @@ import { reopenForTests } from "./lateTests.js";
 import { assertNotHeld, HELD_ORDER_SQL } from "./cancelHold.js";
 import { orderCancelStage } from "../../../shared/testCancelStages.js";
 import { lockVisit, lockVisitOfOrder } from "./visitGate.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const UNDRAWN_LAB = UNDRAWN_SAMPLE_STATUSES.map((v) => `'${v}'`).join(", ");
 
@@ -236,8 +237,7 @@ async function assertReadyToStart(db, visitId, catalogue, machineId) {
   }
 }
 
-const shortDay = (iso) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+const shortDay = (iso) => formatDate(iso);
 
 async function loadDayMachineOrders(visitDate, search, db) {
   const catalogue = await getMachines(db);

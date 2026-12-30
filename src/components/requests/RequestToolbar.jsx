@@ -4,14 +4,9 @@ import DatePicker from "../DatePicker.jsx";
 import Dropdown from "../ui/Dropdown";
 import FilterPopover from "../ui/FilterPopover";
 import SearchBox from "../ui/SearchBox";
+import { formatDate } from "../../../shared/dateFormat.js";
 
-const shortDate = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const shortDate = (iso) => formatDate(iso);
 
 const rangeText = (from, to) =>
   from && to

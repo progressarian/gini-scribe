@@ -36,6 +36,7 @@ import {
   openSundaySchema,
   closeSundaySchema,
 } from "../schemas/index.js";
+import { bookingsInSlot } from "../services/slots/slotBookings.js";
 import { clearDateCap, saveDateCaps } from "../services/slots/dateCaps.js";
 import { doctorMonth } from "../services/slots/monthView.js";
 import { closeSunday, listOpenSundays, openSunday } from "../services/slots/openSundays.js";
@@ -66,6 +67,7 @@ import {
 } from "../services/slots/applyTemplate.js";
 import { SCHEDULED_ROLES } from "../../shared/staffRoles.js";
 import { actorOf, logFieldChanges } from "../services/appointmentHistory.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 const router = Router();
 const admin = requireCapability(CAPABILITIES.ADMIN);
@@ -623,6 +625,18 @@ router.get("/doctors/:id/availability", async (req, res) => {
 
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
+router.get("/doctors/:id/slot-bookings/:date/:start", admin, async (req, res) => {
+  try {
+    const { date, start } = req.params;
+    if (!isoDate.test(date) || !/^\d{2}:\d{2}$/.test(start))
+      return res.status(400).json({ error: "Pick a valid date and slot." });
+    res.json({ bookings: await bookingsInSlot(parseInt(req.params.id, 10), date, start) });
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    handleError(res, e, "Patients in a slot");
+  }
+});
+
 router.put(
   "/doctors/:id/slot-caps/:date",
   admin,
@@ -642,9 +656,9 @@ router.put(
       );
       const missing = req.body.slots.find((s) => !starts.has(s.start));
       if (missing)
-        return res
-          .status(400)
-          .json({ error: `${missing.start} is not a slot on ${date}. Reload and try again.` });
+        return res.status(400).json({
+          error: `${missing.start} is not a slot on ${formatDate(date)}. Reload and try again.`,
+        });
       const saved = await saveDateCaps(doctorId, date, req.body, req.doctor?.doctor_id ?? null);
       res.json({ saved, ...publicDay(await getDoctorDayView(doctorId, date)) });
     } catch (e) {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import DatePicker from "../DatePicker.jsx";
 
 const REASONS = [
   "Bill not generated yet",
@@ -116,11 +117,12 @@ export default function LabCallInDialog({ step, busy, onCancel, onConfirm }) {
               </div>
               <div className="flow-field">
                 <label htmlFor="lab-outside-date">Report expected on (optional)</label>
-                <input
+                <DatePicker
+                  className=""
                   id="lab-outside-date"
-                  type="date"
                   value={expectedOn}
-                  onChange={(e) => setExpectedOn(e.target.value)}
+                  onChange={setExpectedOn}
+                  yearNav
                 />
               </div>
               <p className="flow-muted">

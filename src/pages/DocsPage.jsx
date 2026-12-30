@@ -13,6 +13,7 @@ import ConfirmModal from "../components/ui/ConfirmModal.jsx";
 import { toast } from "../stores/uiStore.js";
 import api from "../services/api.js";
 import { doctorLabel } from "../../shared/labOnly.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 export default function DocsPage() {
   const patient = usePatientStore((s) => s.patient);
@@ -148,15 +149,7 @@ export default function DocsPage() {
                           {l.ref_range || ""}
                         </td>
                         <td className="docs__table-cell docs__table-cell--date">
-                          {l.test_date
-                            ? new Date(
-                                String(l.test_date).slice(0, 10) + "T12:00:00",
-                              ).toLocaleDateString("en-IN", {
-                                day: "2-digit",
-                                month: "short",
-                                year: "2-digit",
-                              })
-                            : ""}
+                          {l.test_date ? formatDate(String(l.test_date).slice(0, 10)) : ""}
                         </td>
                       </tr>
                     ))}
@@ -227,15 +220,7 @@ export default function DocsPage() {
                 {pfd.consultations.slice(0, 20).map((c, i) => (
                   <div key={i} className="docs__visit-row">
                     <span className="docs__visit-date">
-                      {c.visit_date
-                        ? new Date(
-                            String(c.visit_date).slice(0, 10) + "T12:00:00",
-                          ).toLocaleDateString("en-IN", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })
-                        : ""}
+                      {c.visit_date ? formatDate(String(c.visit_date).slice(0, 10)) : ""}
                     </span>
                     <span className="docs__visit-type">{c.visit_type || "OPD"}</span>
                     <span className="docs__visit-doctor">
@@ -357,16 +342,7 @@ export default function DocsPage() {
                           <div className="docs__doc-date-area">
                             {doc.doc_date && (
                               <div className="docs__doc-date">
-                                {(() => {
-                                  const d = new Date(
-                                    String(doc.doc_date).slice(0, 10) + "T12:00:00",
-                                  );
-                                  return d.toLocaleDateString("en-IN", {
-                                    day: "2-digit",
-                                    month: "short",
-                                    year: "numeric",
-                                  });
-                                })()}
+                                {formatDate(String(doc.doc_date).slice(0, 10))}
                               </div>
                             )}
                             {doc.source && <div className="docs__doc-source">{doc.source}</div>}

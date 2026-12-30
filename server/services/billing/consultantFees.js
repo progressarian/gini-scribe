@@ -13,6 +13,7 @@ import { httpError, inTransaction } from "./transaction.js";
 import { cleanDate, hasField, INT_MAX, likePattern, readNumber, wholeNumber } from "./common.js";
 import { deleteRate, saveRate } from "./categoryRates.js";
 import { createPaymentRule, deletePaymentRule, updatePaymentRule } from "./paymentRules.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const GENERAL = RESERVED_CATEGORY_CODES[0];
 const RATE_FIELDS = ["fee", "bill_name", "bill_code"];
@@ -591,7 +592,7 @@ async function ownRules(client, code, item, date) {
 }
 
 export const laterRuleText = (item, category, rule) =>
-  `${item} in ${category} already has the payment rule "${rule.name}" from ${rule.valid_from}; give this one a To date of ${dayBefore(rule.valid_from)} or earlier, or change that rule`;
+  `${item} in ${category} already has the payment rule "${rule.name}" from ${formatDate(rule.valid_from)}; give this one a To date of ${formatDate(dayBefore(rule.valid_from))} or earlier, or change that rule`;
 
 async function checkNoLaterRule(client, category, item, span) {
   const { rows } = await client.query(

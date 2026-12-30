@@ -22,6 +22,7 @@ import {
   URGENCY_RANK,
   URGENCY_VALUES,
 } from "../../../shared/giniflowReferrals.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const iso = (value) => (value ? new Date(value).toISOString() : null);
 
@@ -589,7 +590,7 @@ export async function bookAppointment(
     );
     await syncFromDeskReferral(client, referralId, {
       event: "booked_outside",
-      note: [`Outside appointment ${date}`, note].filter(Boolean).join(" — "),
+      note: [`Outside appointment ${formatDate(date)}`, note].filter(Boolean).join(" — "),
       actorId,
     });
     await client.query("COMMIT");

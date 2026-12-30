@@ -13,6 +13,7 @@ import LoadingRows from "./giniflow/LoadingRows";
 import AnchoredPopover from "./ui/AnchoredPopover";
 import { useMarkNotificationsRead, useNotifications } from "../queries/hooks/useNotifications";
 import "./NotificationBell.css";
+import { formatDate } from "../../shared/dateFormat.js";
 
 const SEVERITY = {
   critical: { label: "Urgent", icon: TriangleAlert },
@@ -26,7 +27,7 @@ const ago = (value) => {
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
-  return new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  return formatDate(value);
 };
 
 export default function NotificationBell() {

@@ -114,8 +114,8 @@ test.describe.serial("G221 past readings of a lab patient", () => {
     const headings = popup.getByRole("columnheader");
     await expect(headings).toHaveCount(7);
     await expect(headings.nth(0)).toHaveText("Test");
-    await expect(headings.nth(2)).toHaveText("4 May 2026");
-    await expect(headings.nth(6)).toHaveText("7 May 2024");
+    await expect(headings.nth(2)).toHaveText("04/May/2026");
+    await expect(headings.nth(6)).toHaveText("07/May/2024");
     const hba1c = popup.getByRole("row", { name: /^HbA1c/ }).getByRole("cell");
     await expect(hba1c.nth(0)).toContainText("7.5");
     await expect(hba1c.nth(1)).toContainText("8.1");

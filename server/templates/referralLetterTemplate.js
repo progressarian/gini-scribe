@@ -6,6 +6,7 @@ import {
 } from "./prescriptionTemplate.js";
 import { normalizeHospital } from "../services/prescriptionFooter.js";
 import { specialtyLabel, specialtyIcon, urgencyMeta } from "../../shared/giniflowReferrals.js";
+import { formatDate, formatDateTime, formatWeekdayDate } from "../../shared/dateFormat.js";
 
 const LETTER_CSS = `
 .rl-body{padding:20px 22px}
@@ -48,31 +49,11 @@ const LETTER_CSS = `
 .rl-urg-urgent,.rl-urg-emergency{background:var(--rel);color:var(--re)}
 `;
 
-const fmtDateTime = (value) =>
-  new Date(value || Date.now()).toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Kolkata",
-  });
+const fmtDateTime = (value) => formatDateTime(value || Date.now(), { padHour: true });
 
-const fmtDob = (value) => {
-  if (!value) return null;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" });
-};
+const fmtDob = (value) => formatDate(value) || null;
 
-const fmtDate = (value) =>
-  new Date(value || Date.now()).toLocaleDateString("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Asia/Kolkata",
-  });
+const fmtDate = (value) => formatWeekdayDate(value || Date.now(), { long: true });
 
 const splitInvestigations = (raw) =>
   String(raw || "")

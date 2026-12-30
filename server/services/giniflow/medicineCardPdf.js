@@ -22,6 +22,7 @@ import {
   WHEN_TO_TAKE_SLOT,
 } from "../../../shared/giniflowMedTiming.js";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatWeekdayDate, formatDateTime } from "../../../shared/dateFormat.js";
 
 const esc = (v) =>
   String(v ?? "").replace(
@@ -182,14 +183,7 @@ const medHtml = (m) => {
   </div>`;
 };
 
-const nextVisitText = (date) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-IN", {
-    timeZone: "UTC",
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+const nextVisitText = (date) => formatWeekdayDate(date);
 
 export function buildMedicineCardHtml({
   patient,
@@ -274,11 +268,7 @@ export async function generateMedicineCardPdf(visitId, db = pool) {
     getPrescriptionLogo(),
     getPrescriptionFooter().then((saved) => withAccreditationLogo(saved)),
   ]);
-  const printedAt = new Date().toLocaleString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  const printedAt = formatDateTime(new Date());
   const html = buildMedicineCardHtml({
     patient,
     card,

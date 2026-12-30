@@ -11,6 +11,8 @@ import { toast } from "../../stores/uiStore";
 import InfoTip from "../ui/InfoTip.jsx";
 import Dropdown from "../ui/Dropdown.jsx";
 import { digitsTyped, moneyTyped, requestErrorOf, rupees } from "./format";
+import { formatDate } from "../../../shared/dateFormat.js";
+import DatePicker from "../DatePicker.jsx";
 
 export const PAYS_LABEL = {
   full: "Full price",
@@ -414,7 +416,7 @@ export function CheaperItems({ amount, items }) {
           <li key={`${item.id}-${item.sub_category ?? ""}-${item.from ?? ""}`}>
             {item.name} ({item.code}) — {rupees(item.price)}
             {item.sub_category ? ` for ${item.sub_category}` : ""}
-            {item.from ? ` from ${item.from}` : ""}
+            {item.from ? ` from ${formatDate(item.from)}` : ""}
           </li>
         ))}
       </ul>
@@ -611,23 +613,23 @@ export default function PaymentRuleForm({ category, payer, rule, onDone }) {
         )}
         <Field label="From" narrow tip="Blank means today">
           {(id) => (
-            <input
+            <DatePicker
               id={id}
-              type="date"
               className="jb-assign"
               value={form.valid_from}
-              onChange={set("valid_from")}
+              onChange={(day) => set("valid_from")({ target: { value: day } })}
+              yearNav
             />
           )}
         </Field>
         <Field label="To" narrow tip="Blank means no end">
           {(id) => (
-            <input
+            <DatePicker
               id={id}
-              type="date"
               className="jb-assign"
               value={form.valid_to}
-              onChange={set("valid_to")}
+              onChange={(day) => set("valid_to")({ target: { value: day } })}
+              yearNav
             />
           )}
         </Field>

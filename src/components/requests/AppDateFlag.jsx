@@ -1,11 +1,7 @@
 import "./DateChangeRequests.css";
+import { formatDate } from "../../../shared/dateFormat.js";
 
-const shortDate = (iso) =>
-  new Date(`${String(iso).slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
+const shortDate = (iso) => formatDate(String(iso).slice(0, 10));
 
 // Under a date cell: what the patient asked for in the app, or that the date
 // shown was moved on their request, so the desk knows before it calls.

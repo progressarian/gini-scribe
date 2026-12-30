@@ -8,17 +8,13 @@ import { orderedGroups, recordedResults } from "./labResultDrafts.js";
 import { waitingTests } from "./labResultRules.js";
 import { storeReportObject } from "./labStation.js";
 import { printChoices, typedCaseReport, typedOrderReport } from "./labTypedReport.js";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
 export { printCopyName };
 
 const bad = (message, code = undefined) => Object.assign(new Error(message), { status: 409, code });
 
-const savedAtText = (at) =>
-  new Date(at).toLocaleString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+const savedAtText = (at) => formatDateTime(at);
 
 async function assertNotSaved(target, patientId, since, db) {
   const { rows } = await db.query(

@@ -4,17 +4,12 @@ import { daysUntil, financialYearEnd, rateEndingStage } from "../../../shared/fi
 import { raiseNotification, resolveNotificationsLike } from "../notifications.js";
 import { indiaToday } from "./categoryResolver.js";
 import { endingRates } from "./priceList.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 export const RATE_ENDING_KEY = "billing:rates-ending:";
 export const PRICE_LIST_LINK = "/settings/price-list";
 
-const longDate = (isoDate) =>
-  new Date(`${isoDate}T00:00:00Z`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const longDate = (isoDate) => formatDate(isoDate);
 
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 

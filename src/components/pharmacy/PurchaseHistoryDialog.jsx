@@ -4,20 +4,14 @@ import BillDialogLayer from "../billing/BillDialogLayer";
 import { inr, localDate, showDate } from "./format";
 import { useMedicinePurchaseHistory } from "../../queries/hooks/usePharmacyPurchases";
 import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const asText = (v) => (v === null || v === undefined ? "" : String(v));
 const asNumber = (v) => (v === null || v === undefined || v === "" ? "" : String(Number(v)));
 
 const expired = (row) => Boolean(row.expiry_date) && row.expiry_date <= localDate();
 
-export const receivedOn = (row) =>
-  row.posted_at
-    ? new Date(row.posted_at).toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      })
-    : "";
+export const receivedOn = (row) => (row.posted_at ? formatDate(row.posted_at) : "");
 
 export const valuesFromHistory = (row) => ({
   batch_no: asText(row.batch_no),

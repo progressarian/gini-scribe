@@ -4,6 +4,7 @@ import { extractLab, extractImaging, convertHeicToJpeg, isHeic } from "../servic
 import useAuthStore from "./authStore.js";
 import { toast } from "./uiStore.js";
 import { patientIdsMatch, patientNamesMatch } from "../utils/patientMatch.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 const SESSION_KEY = "mhg_intake_reports";
 
@@ -230,7 +231,7 @@ const useLabStore = create((set, get) => ({
         doc_date: effectiveDate,
         source: data.lab_name || `intake_${currentDoctor?.short_name || "mo"}`,
         notes: isLab
-          ? `${data.lab_name || ""} | ${(data.panels || []).reduce((a, p) => a + p.tests.length, 0)} tests | ${effectiveDate || ""}`
+          ? `${data.lab_name || ""} | ${(data.panels || []).reduce((a, p) => a + p.tests.length, 0)} tests | ${formatDate(effectiveDate)}`
           : data.impression || "",
       });
       console.log("Document saved:", savedDoc.id, rpt.fileName);

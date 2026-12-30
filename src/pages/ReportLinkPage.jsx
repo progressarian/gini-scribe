@@ -6,6 +6,7 @@ import { API_URL } from "../services/api";
 import ReportAppBanner from "../components/reports/ReportAppBanner";
 import ReportSheet, { flagText } from "../components/reports/ReportSheet";
 import "./ReportLinkPage.css";
+import { formatDate } from "../../shared/dateFormat.js";
 
 async function fetchReport(token) {
   const res = await fetch(`${API_URL}/api/public/report/${encodeURIComponent(token)}`);
@@ -13,15 +14,6 @@ async function fetchReport(token) {
   if (!res.ok) throw new Error("failed");
   return res.json();
 }
-
-const formatDate = (iso) =>
-  iso
-    ? new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : null;
 
 export default function ReportLinkPage() {
   const { token } = useParams();

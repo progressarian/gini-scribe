@@ -9,6 +9,7 @@ import { cellSummary, visitLabel, whoOf } from "./consultantFeeText";
 import useDialog from "./useDialog";
 import BillDialogLayer from "./BillDialogLayer";
 import Dropdown from "../ui/Dropdown.jsx";
+import DatePicker from "../DatePicker.jsx";
 
 const text = (v) => (v === null || v === undefined ? "" : String(v));
 const TYPED = { fee: moneyTyped, patient_value: moneyTyped, bill_code: codeTyped };
@@ -215,21 +216,23 @@ export default function ConsultantFeeEditor({ target, parentLabel, today, date, 
           </div>
           <div className="bill-form">
             <Field label="Valid from">
-              <input
-                type="date"
+              <DatePicker
                 className="jb-assign"
                 value={form.valid_from}
-                onChange={set("valid_from")}
+                onChange={(day) => set("valid_from")({ target: { value: day } })}
                 required
+                ariaLabel="Valid from"
+                yearNav
               />
             </Field>
             <Field label="Valid to">
-              <input
-                type="date"
+              <DatePicker
                 className="jb-assign"
-                min={form.valid_from || undefined}
+                minDate={form.valid_from || undefined}
                 value={form.valid_to}
-                onChange={set("valid_to")}
+                onChange={(day) => set("valid_to")({ target: { value: day } })}
+                ariaLabel="Valid to"
+                yearNav
               />
             </Field>
           </div>

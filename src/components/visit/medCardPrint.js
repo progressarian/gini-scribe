@@ -6,6 +6,7 @@ import {
   formatWhenToTake,
 } from "../../config/medicationTimings";
 import { cleanNote } from "../../utils/cleanNote";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 // Strips "null" strings, undefined, empty — and healthray:id markers.
 const clean = (v) => {
@@ -54,11 +55,7 @@ export function groupMedsBySlot(activeMeds) {
 export function buildMedCardPrintHTML(patient, grouped, slotsWithMeds, activeMeds) {
   // Strip child/support meds so the printed card matches the in-app view.
   activeMeds = (activeMeds || []).filter((m) => !m?.parent_medication_id);
-  const today = new Date().toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  const today = formatDate(new Date());
 
   // Re-derive groupings from activeMeds so callers that pass `null` for the
   // slot args (or stale ones) still get the correct layout. Index assignment

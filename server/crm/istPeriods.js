@@ -48,5 +48,3 @@ export function addDays(day, n) {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
-
-export const ddmmyyyy = (day) => (day ? day.split("-").reverse().join("-") : "");

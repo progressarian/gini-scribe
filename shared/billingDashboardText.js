@@ -4,6 +4,7 @@ import {
   PAY_LATER_RECEIVED_HINT,
   PAY_LATER_RECEIVED_LABEL,
 } from "./billingVocab.js";
+import { formatDate, formatDateRange, formatAxisDate } from "./dateFormat.js";
 
 export const dashboardFileName = ({ period, from, to }) =>
   `billing-mis-${period}-wise-${from}-to-${to}.xlsx`;
@@ -68,45 +69,25 @@ export function misLayout(data) {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-const partsOf = (day) => {
-  const [year, month, date] = day.split("-").map(Number);
-  return { year, month: MONTHS[month - 1], date };
-};
-
-export const dayLabel = (day) => {
-  const { date, month } = partsOf(day);
-  return `${date} ${month}`;
-};
-
-export const fullDayLabel = (day) => {
-  const { date, month, year } = partsOf(day);
-  return `${date} ${month} ${year}`;
-};
+export const fullDayLabel = (day) => formatDate(day);
 
 export const monthLabel = (day) => {
-  const { month, year } = partsOf(day);
-  return `${month} ${year}`;
+  const [year, month] = day.split("-").map(Number);
+  return `${MONTHS[month - 1]} ${year}`;
 };
 
-export const rangeLabel = (from, to) => {
-  if (from === to) return fullDayLabel(from);
-  const a = partsOf(from);
-  const b = partsOf(to);
-  if (a.year === b.year && a.month === b.month) return `${a.date}–${b.date} ${b.month} ${b.year}`;
-  if (a.year === b.year) return `${a.date} ${a.month} – ${b.date} ${b.month} ${b.year}`;
-  return `${fullDayLabel(from)} – ${fullDayLabel(to)}`;
-};
+export const rangeLabel = formatDateRange;
 
 export function bucketLabel(row, period) {
-  if (period === "day") return dayLabel(row.bucket);
+  if (period === "day") return formatDate(row.bucket);
+  if (period === "week") return `Wk ${row.week} · ${formatDateRange(row.start, row.end)}`;
+  return monthLabel(row.bucket);
+}
+
+export function bucketAxisLabel(row, period) {
+  if (period === "day") return formatAxisDate(row.bucket);
   if (period === "week") {
-    const a = partsOf(row.start);
-    const b = partsOf(row.end);
-    const days =
-      a.month === b.month
-        ? `${a.date}–${b.date} ${b.month}`
-        : `${a.date} ${a.month}–${b.date} ${b.month}`;
-    return `Wk ${row.week} · ${days}`;
+    return `Wk ${row.week} · ${formatAxisDate(row.start)}–${formatAxisDate(row.end)}`;
   }
   return monthLabel(row.bucket);
 }

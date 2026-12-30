@@ -6,11 +6,11 @@ import {
   addDays,
   addMonths,
   daysBetween,
-  ddmmyyyy,
   istDate,
   monthEndOf,
   monthStartOf,
 } from "./istPeriods.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -32,14 +32,7 @@ const LEAVE_FILTERS = [
 ];
 const OPEN = ["pending", "approved"];
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 export const isSunday = (day) => new Date(`${day}T00:00:00Z`).getUTCDay() === 0;
-
-const shortDay = (day) => {
-  const [, m, d] = day.split("-").map(Number);
-  return `${d} ${MONTHS[m - 1]}`;
-};
 
 const realDay = (d) =>
   ISO_DAY.test(d ?? "") && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
@@ -81,8 +74,8 @@ function readRange(body, { back, ahead, label }) {
   const latest = addDays(today, ahead);
   if (from < earliest || to > latest) {
     const message = label
-      ? `${label} from ${ddmmyyyy(earliest)} up to ${ddmmyyyy(latest)}.`
-      : `Choose dates between ${ddmmyyyy(earliest)} and ${ddmmyyyy(latest)}.`;
+      ? `${label} from ${formatDate(earliest)} up to ${formatDate(latest)}.`
+      : `Choose dates between ${formatDate(earliest)} and ${formatDate(latest)}.`;
     fail(message, from < earliest ? { from: message } : { to: message });
   }
   const days = [];
@@ -123,8 +116,8 @@ async function staffList(sql) {
 
 const listDays = (days) =>
   days.length > 4
-    ? `${days.slice(0, 4).map(shortDay).join(", ")} and ${days.length - 4} more`
-    : days.map(shortDay).join(", ");
+    ? `${days.slice(0, 4).map(formatDate).join(", ")} and ${days.length - 4} more`
+    : days.map(formatDate).join(", ");
 
 function rangeRule(lead, { emergency, activity }) {
   if (lead) return { back: LEAD_REACH, ahead: LEAD_REACH };

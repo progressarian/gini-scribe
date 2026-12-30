@@ -28,6 +28,7 @@ import {
 } from "../../../shared/permissions.js";
 import "../../styles/giniflow-theme.css";
 import "./StationsLauncherPage.css";
+import { formatWeekdayDate } from "../../../shared/dateFormat.js";
 
 // Every station a person can open, with what is waiting at each. The summary is
 // filtered server-side by capability and always returns a value for a station
@@ -165,12 +166,7 @@ export default function StationsLauncherPage() {
       !(rxMo && s.key === "mo_sd" && !chiefName) &&
       !(rxMo && s.key === "doctor" && chiefName),
   );
-  const today = new Date().toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  const today = formatWeekdayDate(new Date());
 
   return (
     <div className="gf gf-land">

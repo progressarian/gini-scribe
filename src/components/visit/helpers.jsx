@@ -1,4 +1,5 @@
 import { memo, useState } from "react";
+import { formatDate, formatWeekdayDate } from "../../../shared/dateFormat.js";
 
 // ── Lab alias map for fuzzy-matching test names ──
 export const LAB_ALIASES = {
@@ -352,35 +353,6 @@ export const getDxSuggestion = (dxId, labResults, vitals) => {
 };
 
 // ── Date formatters ──
-const MONTHS_S = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-const MONTHS_L = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-const DAYS_L = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 // Format a lab result value — rounds to max 2 decimal places (handles REAL
 // float imprecision e.g. 3.30 stored as 3.2969), strips trailing zeros,
@@ -397,30 +369,11 @@ export const fmtLabVal = (resultText, result) => {
 const isBadDateInput = (d) =>
   d == null || d === "" || (typeof d === "string" && /^(null|undefined|nan)$/i.test(d.trim()));
 
-export const fmtDate = (d) => {
-  if (isBadDateInput(d)) return "";
-  const dt = new Date(d);
-  if (Number.isNaN(dt.getTime())) return "";
-  return `${dt.getDate()} ${MONTHS_S[dt.getMonth()]} ${dt.getFullYear()}`;
-};
+export const fmtDate = (d) => (isBadDateInput(d) ? "" : formatDate(d));
 
-export const fmtDateLong = (d) => {
-  if (isBadDateInput(d)) return "";
-  const dt = new Date(d);
-  if (Number.isNaN(dt.getTime())) return "";
-  return `${DAYS_L[dt.getDay()]}, ${dt.getDate()} ${MONTHS_L[dt.getMonth()]} ${dt.getFullYear()}`;
-};
+export const fmtDateLong = (d) => (isBadDateInput(d) ? "" : formatWeekdayDate(d, { long: true }));
 
-export const fmtDateShort = (d) => {
-  if (isBadDateInput(d)) return "";
-  const dt = new Date(d);
-  if (Number.isNaN(dt.getTime())) return "";
-  const now = new Date();
-  const month = MONTHS_S[dt.getMonth()];
-  return dt.getFullYear() === now.getFullYear()
-    ? `${dt.getDate()} ${month}`
-    : `${dt.getDate()} ${month} ${dt.getFullYear()}`;
-};
+export const fmtDateShort = fmtDate;
 
 export const isSameDate = (a, b) => {
   if (!a || !b) return false;
@@ -451,14 +404,6 @@ export const computeFlags = (data) => {
   if (hb?.result && hb.result < 13)
     flags.push({ icon: "⚠️", text: `Hb ${hb.result} g/dL — Low`, type: "amber" });
   return flags;
-};
-
-// ── Short month name for chart labels ──
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const shortDate = (d) => {
-  if (!d) return "";
-  const dt = new Date(d);
-  return `${dt.getDate()} ${MON[dt.getMonth()]} ${String(dt.getFullYear()).slice(2)}`;
 };
 
 // ── Biomarker Sparkline — OutcomesPage-style: fill area + hover tooltip ──
@@ -644,7 +589,7 @@ function BiomarkerSparkline({ data, color, unit, target }) {
                 textAnchor="middle"
                 fontFamily="Inter,sans-serif"
               >
-                {shortDate(dates[hoverIdx])}
+                {formatDate(dates[hoverIdx])}
               </text>
             </g>
           );
@@ -756,9 +701,9 @@ export const BiomarkerCard = memo(function BiomarkerCard({
             color: "#64748b",
           }}
         >
-          <span>{shortDate(firstDate)}</span>
+          <span>{formatDate(firstDate)}</span>
           {totalReadings > 1 && <span style={{ color: "#64748b" }}>{totalReadings} readings</span>}
-          <span>{shortDate(lastDate)}</span>
+          <span>{formatDate(lastDate)}</span>
         </div>
       )}
 

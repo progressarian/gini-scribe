@@ -18,6 +18,7 @@ import { toggleChip } from "../utils/helpers.js";
 import "./IntakePage.css";
 import TextArea from "../components/ui/TextArea.jsx";
 import { doctorLabel } from "../../shared/labOnly.js";
+import { formatDate, formatDateText } from "../../shared/dateFormat.js";
 
 export default function IntakePage() {
   const navigate = useNavigate();
@@ -94,13 +95,7 @@ export default function IntakePage() {
           const orderedTests =
             lastFollowUp.tests_to_bring || lastConData.investigations_to_order || [];
           const testsDueDate = lastFollowUp.tests_due_date;
-          const dueDateStr = testsDueDate
-            ? new Date(testsDueDate).toLocaleDateString("en-IN", {
-                day: "2-digit",
-                month: "short",
-                year: "numeric",
-              })
-            : null;
+          const dueDateStr = testsDueDate ? formatDate(testsDueDate) : null;
           const lastMeds = lastConData.medications_confirmed || [];
           const lastStopped = lastConData.medications_stopped || [];
           const uniqueDx = [
@@ -309,14 +304,7 @@ export default function IntakePage() {
                       Follow-up Dashboard
                     </div>
                     <div style={{ fontSize: 12, opacity: 0.85 }}>
-                      Last:{" "}
-                      {lastDate
-                        ? lastDate.toLocaleDateString("en-IN", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })
-                        : "—"}
+                      Last: {formatDate(lastDate) || "—"}
                       {daysSince ? ` • ${daysSince} days ago` : ""} •{" "}
                       {doctorLabel(lastCon.con_name) || lastCon.mo_name || ""} • Visit #
                       {pfd.consultations.length + 1}
@@ -398,14 +386,7 @@ export default function IntakePage() {
                 >
                   📋 Last Treatment Plan
                   <span style={{ fontSize: 11, color: "#64748b", fontWeight: 500 }}>
-                    —{" "}
-                    {lastDate
-                      ? lastDate.toLocaleDateString("en-IN", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })
-                      : ""}
+                    — {lastDate ? formatDate(lastDate) : ""}
                   </span>
                 </div>
                 {/* Medications table */}
@@ -1455,7 +1436,10 @@ export default function IntakePage() {
                         <span style={{ color: "#7c3aed" }}> • {rpt.data.lab_name}</span>
                       )}
                       {rpt.data.report_date && (
-                        <span style={{ color: "#2563eb" }}> • {rpt.data.report_date}</span>
+                        <span style={{ color: "#2563eb" }}>
+                          {" "}
+                          • {formatDateText(rpt.data.report_date)}
+                        </span>
                       )}
                       {!rpt.data.report_date && (
                         <span style={{ color: "#dc2626" }}> • ⚠️ No date found</span>

@@ -326,7 +326,9 @@ test.describe.serial("G122 patients per slot by type; a full slot takes no more 
       .locator("select")
       .filter({ has: page.locator("option", { hasText: "Select Doctor *" }) })
       .selectOption(doctor.short_name);
-    await page.locator('input[type="date"]').first().fill(DAY);
+    const visitDay = page.getByPlaceholder(/date|DD\/MMM\/YYYY/i).first();
+    await visitDay.fill(DAY);
+    await visitDay.press("Enter");
     const option = page.locator("option", { hasText: TEN });
     await expect(option).toContainText("Full (New 1/1)");
     await expect(option).toBeDisabled();

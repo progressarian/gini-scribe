@@ -6,14 +6,9 @@ import { httpError } from "../billing/transaction.js";
 import { patientClinicalChart } from "../patientApp/clinicalChart.js";
 import { renderHtmlToPdf } from "../prescriptionHtmlPdf.js";
 import { patientConsents } from "./consents.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
-const day = (value) =>
-  value
-    ? new Date(value).toLocaleDateString("en-IN", {
-        dateStyle: "medium",
-        timeZone: "Asia/Kolkata",
-      })
-    : null;
+const day = (value) => (value ? formatDate(value) : null);
 
 const joined = (...parts) =>
   parts.filter((p) => p !== null && p !== undefined && p !== "").join(" ");

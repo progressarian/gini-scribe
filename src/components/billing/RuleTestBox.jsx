@@ -10,6 +10,7 @@ import DiscountItemPicker from "./DiscountItemPicker";
 import RuleTestResult from "./RuleTestResult";
 import { ROLE_LABEL } from "./discountText";
 import { digitsTyped, requestErrorOf, rupees } from "./format";
+import DatePicker from "../DatePicker.jsx";
 
 function Field({ label, hint, className = "", children }) {
   const id = useId();
@@ -170,7 +171,13 @@ export default function RuleTestBox() {
             </select>
           </Field>
           <Field label="Test date">
-            <input type="date" className="jb-assign" value={form.date} onChange={set("date")} />
+            <DatePicker
+              className="jb-assign"
+              value={form.date}
+              onChange={(day) => set("date")({ target: { value: day } })}
+              ariaLabel="Test date"
+              yearNav
+            />
           </Field>
           <Field label="Test as role">
             <select className="jb-assign" value={form.role} onChange={set("role")}>

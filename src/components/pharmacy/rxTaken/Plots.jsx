@@ -28,7 +28,7 @@ const MARGIN = { top: 12, right: 16, bottom: 0, left: 0 };
 
 const timeAxis = (
   <XAxis
-    dataKey="name"
+    dataKey="axisName"
     tick={AXIS_TICK}
     tickLine={false}
     tickMargin={8}

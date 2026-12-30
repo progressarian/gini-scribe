@@ -9,6 +9,7 @@ import {
 } from "../../../shared/careFollowups.js";
 import { loadCatalog, matchReferral, personOf } from "./match.js";
 import { markDeskBookedAtGhm } from "./deskReferral.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const BATCH = 100;
 const IST_DATE = (col) => `(${col} AT TIME ZONE 'Asia/Kolkata')::date`;
@@ -237,10 +238,10 @@ function decide(item, facts, catalog) {
       return { to: "open", reason: "The booked visit was cancelled — call again" };
     }
     if (booked.status === "completed") {
-      return { to: "done", reason: `Visit completed on ${booked.day}` };
+      return { to: "done", reason: `Visit completed on ${formatDate(booked.day)}` };
     }
     if (booked.status === "no_show") {
-      return { to: "open", reason: `Didn't come on ${booked.day} — call again` };
+      return { to: "open", reason: `Didn't come on ${formatDate(booked.day)} — call again` };
     }
   }
   if (!BOOKABLE_STATUSES.includes(item.status)) return null;
@@ -256,11 +257,11 @@ function decide(item, facts, catalog) {
   const visit = later[0];
   if (!visit) return null;
   if (visit.status === "completed") {
-    return { to: "done", reason: `Seen by ${visit.doctor_name} on ${visit.day}` };
+    return { to: "done", reason: `Seen by ${visit.doctor_name} on ${formatDate(visit.day)}` };
   }
   return {
     to: "booked",
-    reason: `Already booked with ${visit.doctor_name} on ${visit.day}`,
+    reason: `Already booked with ${visit.doctor_name} on ${formatDate(visit.day)}`,
     appointmentId: visit.id,
     visit,
   };

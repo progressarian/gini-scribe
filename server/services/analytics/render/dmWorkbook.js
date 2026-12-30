@@ -1,3 +1,5 @@
+import { formatDate, formatDateTime, formatDateRange } from "../../../../shared/dateFormat.js";
+
 const S = (s) => (s ? [s.n, s.d, s.pct] : [null, null, null]);
 const SH = (label) => [`${label} n`, `${label} denominator`, `${label} %`];
 
@@ -86,8 +88,8 @@ export async function buildDmWorkbook(report) {
 
   add("Press summary", [
     ["Gini diabetes outcomes — press summary (draft for clinical review)"],
-    ["Reporting period", `${m.period.start} to ${m.period.end}`],
-    ["Generated (UTC)", m.generated_at],
+    ["Reporting period", formatDateRange(m.period.start, m.period.end)],
+    ["Generated", formatDateTime(m.generated_at)],
     [],
     ["#", "Item", "Value", "Numerator", "Denominator", "%", "Definition"],
     [
@@ -221,7 +223,7 @@ export async function buildDmWorkbook(report) {
       null,
       null,
       null,
-      `First prescribed ${tr.weekly_insulin.first_start}; no 3-month outcomes yet`,
+      `First prescribed ${formatDate(tr.weekly_insulin.first_start)}; no 3-month outcomes yet`,
     ],
     [
       "5b",

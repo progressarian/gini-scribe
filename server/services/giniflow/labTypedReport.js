@@ -10,6 +10,7 @@ import { sortByMachine } from "../lab/labMachineOrder.js";
 import { getPrintDefaults } from "../lab/labPrintDefaults.js";
 import { getLabReportLayout, labReportDesign } from "../lab/labReportSettings.js";
 import { orderedGroups, sameField, testIdFinder, unapprovedValues } from "./labResultDrafts.js";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
 const WATERMARK = "Provisional Report";
 const PREVIEW_MARK = "Preview";
@@ -123,7 +124,7 @@ function withoutResults(sections, leaveOut) {
   return kept;
 }
 
-const nowText = () => new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+const nowText = () => formatDateTime(new Date());
 
 const footerNoteFor = ({ part, issued, finalBy, signed, settings, printedBy }) =>
   [

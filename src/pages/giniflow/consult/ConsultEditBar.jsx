@@ -7,6 +7,7 @@ import {
   useSaveConsultEdit,
 } from "../../../queries/hooks/useGiniflowPrescription";
 import TextArea from "../../../components/ui/TextArea.jsx";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
 const hhmm = (iso) =>
   iso
@@ -19,14 +20,7 @@ const hhmm = (iso) =>
 
 const listed = (names) => (names?.length ? names.join(", ") : "");
 
-const shortDay = (iso) =>
-  iso
-    ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "";
+const shortDay = (iso) => formatDate(iso);
 
 export function EditPrescriptionButton({ visitId, onToast, onOpened, station = "doctor" }) {
   const open = useOpenConsultEdit(visitId, station);

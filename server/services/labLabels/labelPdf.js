@@ -1,6 +1,7 @@
 import PDFDocument from "pdfkit";
 import bwipjs from "bwip-js";
 import { LABEL_FIELD } from "../../../shared/labLabels.js";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
 const POINTS_PER_MM = 72 / 25.4;
 const MARGIN_MM = 1.5;
@@ -10,24 +11,10 @@ const LINE_GAP = 1.12;
 const FONT = "Helvetica-Bold";
 const ELLIPSIS = "…";
 
-const twoDigits = (n) => String(n).padStart(2, "0");
-
 function indiaDateTime(value) {
   if (!value) return null;
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Kolkata",
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    })
-      .formatToParts(new Date(value))
-      .map((part) => [part.type, part.value]),
-  );
-  return `${parts.day}/${parts.month}/${parts.year} ${twoDigits(parts.hour)}:${parts.minute} ${parts.dayPeriod.toUpperCase()}`;
+  const [day, time] = formatDateTime(value, { padHour: true }).split(", ");
+  return `${day} ${time.toUpperCase()}`;
 }
 
 function ageSex(patient, fields) {

@@ -18,6 +18,7 @@ import {
 } from "../../shared/rxLetterhead.js";
 import { normalizeRxSectionOrder } from "../../shared/rxSections.js";
 import { DEFAULT_HOSPITAL, normalizeHospital } from "../services/prescriptionFooter.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 const HOSPITAL_NAME = DEFAULT_HOSPITAL.name;
 const HOSPITAL_ADDRESS = DEFAULT_HOSPITAL.address;
@@ -350,12 +351,7 @@ const findLatest = (labResults, key) => {
   );
 };
 
-const dmyDate = (ymd) => {
-  const [y, m, d] = String(ymd || "")
-    .slice(0, 10)
-    .split("-");
-  return y && m && d ? `${d}-${m}-${y}` : String(ymd || "");
-};
+const dmyDate = (ymd) => formatDate(String(ymd || "").slice(0, 10)) || String(ymd || "");
 
 const gapText = (fromYmd, toYmd) => {
   if (!fromYmd || !toYmd) return "";
@@ -368,16 +364,7 @@ const gapText = (fromYmd, toYmd) => {
   return `${weeks} ${weeks === 1 ? "week" : "weeks"}`;
 };
 
-const fmtDateLong = (d) => {
-  if (!d) return "";
-  const date = new Date(d);
-  if (Number.isNaN(date.getTime())) return String(d);
-  return date.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-};
+const fmtDateLong = (d) => (d ? formatDate(d) || String(d) : "");
 
 const holdText = (m, fromYmd) => {
   if (m.change_type !== "paused") return null;

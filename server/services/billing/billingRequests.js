@@ -37,6 +37,7 @@ import {
   refundReasonLabel,
   refundReasonText,
 } from "../../../shared/refundReasons.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const COLUMNS = [
   "id",
@@ -1113,9 +1114,7 @@ function refuseTestCancel(before) {
 
 export function checkPending(before) {
   if (before.status === "pending") return;
-  const when = before.decided_at
-    ? ` on ${new Date(before.decided_at).toISOString().slice(0, 10)}`
-    : "";
+  const when = before.decided_at ? ` on ${formatDate(before.decided_at)}` : "";
   throw httpError(409, `That request was already ${DECIDED[before.status]}${when}`);
 }
 

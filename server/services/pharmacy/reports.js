@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import pool from "../../config/db.js";
 import { httpError } from "../billing/transaction.js";
 import { DUE_SQL } from "./billDue.js";
+import { DATE_STYLE, excelDay } from "../../utils/excelDates.js";
 
 const IST = "Asia/Kolkata";
 export const today = () => new Date().toLocaleDateString("en-CA", { timeZone: IST });
@@ -343,6 +344,8 @@ export async function runReport(key, input = {}, db = pool) {
   };
 }
 
+const COLUMN_STYLE = { money: { numFmt: "#,##0.00" }, date: DATE_STYLE };
+
 export async function reportWorkbook(key, input = {}, db = pool) {
   const result = await runReport(key, input, db);
   const workbook = new ExcelJS.Workbook();
@@ -351,7 +354,7 @@ export async function reportWorkbook(key, input = {}, db = pool) {
     header: c.label,
     key: c.key,
     width: c.type === "text" ? 28 : 14,
-    style: c.type === "money" ? { numFmt: "#,##0.00" } : {},
+    style: COLUMN_STYLE[c.type] ?? {},
   }));
   sheet.getRow(1).font = { bold: true };
   sheet.views = [{ state: "frozen", ySplit: 1 }];
@@ -364,7 +367,9 @@ export async function reportWorkbook(key, input = {}, db = pool) {
             ? row[c.key] === null || row[c.key] === undefined
               ? null
               : Number(row[c.key])
-            : row[c.key],
+            : c.type === "date"
+              ? excelDay(row[c.key])
+              : row[c.key],
         ]),
       ),
     );

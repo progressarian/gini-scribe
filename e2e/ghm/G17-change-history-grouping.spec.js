@@ -56,7 +56,7 @@ test.describe("GHM: change history groups one action and pages older lines", () 
     const booking = history.locator(".hist-item", { hasText: "Jaspreet" });
     await expect(booking).toHaveCount(1);
     await expect(booking).toContainText("Dr. Anil Bhansali");
-    await expect(booking).toContainText("2026-12-01");
+    await expect(booking).toContainText("01/Dec/2026");
     await expect(booking).toContainText("5 PM to 6 PM");
     await expect(booking.getByRole("button", { name: /Delete this .* change/ })).toHaveCount(3);
 

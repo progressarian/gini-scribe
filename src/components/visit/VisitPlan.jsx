@@ -25,6 +25,8 @@ import VisitGoals from "./VisitGoals";
 import { pickNextVisit } from "../../lib/followUp.js";
 import TextArea from "../ui/TextArea.jsx";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatDate } from "../../../shared/dateFormat.js";
+import DatePicker from "../DatePicker.jsx";
 
 function openPrintWindow(html) {
   const win = window.open("", "_blank");
@@ -376,15 +378,15 @@ const VisitPlan = memo(function VisitPlan({
                     <label style={{ fontWeight: 600, color: "var(--t2)", flexShrink: 0 }}>
                       Due date:
                     </label>
-                    <input
-                      type="date"
+                    <DatePicker
+                      className=""
                       value={activeConData?.follow_up?.tests_due_date || ""}
-                      onChange={(e) => {
+                      onChange={(day) => {
                         setConData((prev) => ({
                           ...prev,
                           follow_up: {
                             ...prev.follow_up,
-                            tests_due_date: e.target.value,
+                            tests_due_date: day,
                           },
                         }));
                       }}
@@ -394,17 +396,12 @@ const VisitPlan = memo(function VisitPlan({
                         border: "1px solid var(--border2)",
                         fontSize: 11,
                       }}
+                      ariaLabel="Due date"
+                      yearNav
                     />
                     {activeConData?.follow_up?.tests_due_date && (
                       <span style={{ fontSize: 11, color: "var(--green)", fontWeight: 600 }}>
-                        {new Date(activeConData.follow_up.tests_due_date).toLocaleDateString(
-                          "en-IN",
-                          {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          },
-                        )}
+                        {formatDate(activeConData.follow_up.tests_due_date)}
                       </span>
                     )}
                   </div>

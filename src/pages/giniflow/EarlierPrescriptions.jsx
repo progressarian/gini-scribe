@@ -5,13 +5,9 @@ import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
 import LoadingRows from "../../components/giniflow/LoadingRows";
 import "../../styles/giniflow-station.css";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
-const longDay = (iso) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+const longDay = (iso) => formatDate(iso);
 
 export default function EarlierPrescriptions({ search, activeId, onOpen }) {
   const searching = search.trim().length >= 2;

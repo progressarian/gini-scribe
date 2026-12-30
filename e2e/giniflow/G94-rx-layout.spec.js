@@ -123,7 +123,7 @@ test.describe("G94 prescription layout", () => {
     expect(same).not.toContain("Instructions:");
     expect(same).not.toContain("Follow up with");
     expect(same).toContain("Follow-up appointment");
-    expect(same).toContain("15 January 2099");
+    expect(same).toContain("15/Jan/2099");
     expect(same).toContain("Thursday · in 6 weeks");
     expect(same).toContain("Please bring all the reports above to your next visit.");
 
@@ -173,7 +173,7 @@ test.describe("G94 prescription layout", () => {
     const values = (chunk) => [...chunk.matchAll(/sp-val">([^<]*)</g)].map((m) => m[1]);
     const dates = (chunk) => [...chunk.matchAll(/sp-date[^"]*">([^<]*)</g)].map((m) => m[1]);
     expect(values(card("HbA1c (%)"))).toEqual(["13.4", "10.7", "9.5"]);
-    expect(dates(card("HbA1c (%)")).at(-1)).toBe("15 Jul");
+    expect(dates(card("HbA1c (%)")).at(-1)).toBe("15/Jul");
     expect(values(card("TG (mg/dL)"))).toEqual(["172", "105.4"]);
     expect(html).not.toContain(">17.3<");
   });
@@ -227,8 +227,8 @@ test.describe("G94 prescription layout", () => {
   test("4. the table shows dates in order, dashes for gaps, and hides empty rows", () => {
     const html = base();
     const table = html.slice(at(html, '<table class="rx-ptable">'), html.indexOf("</table>"));
-    expect(table.indexOf("01 Jul 26")).toBeLessThan(table.indexOf("15 Aug 26"));
-    expect(table).toContain("Today (15 Oct 26)");
+    expect(table.indexOf("01/Jul/2026")).toBeLessThan(table.indexOf("15/Aug/2026"));
+    expect(table).toContain("Today (15/Oct/2026)");
     expect(table).toContain('Weight<span class="unit">(kg)</span>');
     expect(table.match(/>—</g).length).toBe(5);
     expect(table).not.toContain(">VPT<");

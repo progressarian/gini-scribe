@@ -12,8 +12,8 @@ import {
 } from "../../../shared/crmVocab.js";
 import { istToday } from "../../components/crm/progress/progressText.js";
 import TextArea from "../../components/ui/TextArea.jsx";
-
-const ddmmyyyy = (day) => (day ? day.split("-").reverse().join("-") : "");
+import { formatDate } from "../../../shared/dateFormat.js";
+import DatePicker from "../../components/DatePicker.jsx";
 
 // Log a visit in under a minute, standing in a corridor (brief §5).
 //
@@ -117,7 +117,7 @@ export default function AddVisitPage() {
     : visitDate > today
       ? "The visit date cannot be in the future."
       : minDate && visitDate < minDate
-        ? `Choose a date from ${ddmmyyyy(minDate)} to today.`
+        ? `Choose a date from ${formatDate(minDate)} to today.`
         : null;
   const nextProblem = !followUp
     ? null
@@ -221,7 +221,7 @@ export default function AddVisitPage() {
       {err && <div className="rep__err">{err}</div>}
       {loggedOnDate && (
         <div className="rep__notice" role="status">
-          Already logged {visitDate === today ? "today" : `for ${ddmmyyyy(visitDate)}`} for{" "}
+          Already logged {visitDate === today ? "today" : `for ${formatDate(visitDate)}`} for{" "}
           {doctor?.full_name || "this doctor"} — one visit per doctor per day.{" "}
           <Link to={`/crm/doctor/${doctorId}?visit=${loggedOnDate.visit_id}`} className="rep__link">
             {visitDate === today ? "Open today’s visit" : "Open that visit"}
@@ -243,22 +243,22 @@ export default function AddVisitPage() {
         </Field>
 
         <Field label="Visit date">
-          <input
+          <DatePicker
             className="rep__input"
-            type="date"
-            aria-label="Visit date"
+            ariaLabel="Visit date"
             value={visitDate}
-            min={minDate}
-            max={today}
-            onChange={(e) => setVisitDate(e.target.value)}
+            minDate={minDate}
+            maxDate={today}
+            onChange={setVisitDate}
             aria-invalid={Boolean(dateProblem)}
             aria-describedby="visit-date-hint"
+            yearNav
           />
           <span id="visit-date-hint" className={dateProblem ? "dfm__err" : "rep__hint"}>
             {dateProblem ||
               (visitDate === today
                 ? "Today. Pick an earlier date to log a missed visit from this week or month."
-                : `Logging a past visit for ${ddmmyyyy(visitDate)}.`)}
+                : `Logging a past visit for ${formatDate(visitDate)}.`)}
           </span>
         </Field>
 
@@ -425,16 +425,16 @@ export default function AddVisitPage() {
                   </span>
                 )}
               </label>
-              <input
+              <DatePicker
                 id="next-visit-date"
                 className="rep__input"
-                type="date"
-                min={visitDate}
+                minDate={visitDate}
                 value={nextVisit}
-                onChange={(e) => setNextVisit(e.target.value)}
+                onChange={setNextVisit}
                 aria-invalid={Boolean(nextProblem)}
                 aria-describedby="next-visit-hint"
                 required
+                yearNav
               />
               <span id="next-visit-hint" className={nextProblem ? "dfm__err" : "rep__hint"}>
                 {nextProblem ||

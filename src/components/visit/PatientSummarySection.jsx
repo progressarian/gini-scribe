@@ -9,36 +9,11 @@ import {
 import useAuthStore from "../../stores/authStore";
 import { toast } from "../../stores/uiStore";
 import TextArea from "../ui/TextArea.jsx";
+import { formatDate, formatDateTime } from "../../../shared/dateFormat.js";
 
-const fmtDateTime = (iso) => {
-  if (!iso) return "—";
-  try {
-    const d = new Date(iso);
-    return d.toLocaleString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return String(iso);
-  }
-};
+const fmtDateTime = (iso) => formatDateTime(iso, { padHour: true }) || "—";
 
-const fmtDate = (iso) => {
-  if (!iso) return "—";
-  try {
-    const d = new Date(iso);
-    return d.toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  } catch {
-    return String(iso);
-  }
-};
+const fmtDate = (iso) => formatDate(iso) || "—";
 
 export default function PatientSummarySection({ patientId, appointmentId, visitPayload }) {
   const conName = useAuthStore((s) => s.conName);

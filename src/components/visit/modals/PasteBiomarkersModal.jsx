@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import api from "../../../services/api";
 import CustomCalendar from "../../ui/CustomCalendar";
 import TextArea from "../../ui/TextArea.jsx";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
 function fmtDisplay(dateStr) {
   if (!dateStr) return "Select date";
-  const d = new Date(dateStr + "T00:00:00");
-  if (Number.isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return formatDate(dateStr) || dateStr;
 }
 
 function PasteBiomarkersModal({ patientId, onClose, onExtracted }) {

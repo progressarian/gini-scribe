@@ -8,6 +8,7 @@ import { toast } from "../../stores/uiStore";
 import { errorOf, rupees } from "./format";
 import useDialog from "./useDialog";
 import BillDialogLayer from "./BillDialogLayer";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 export default function RateHistoryDialog({ item, code, categoryName, onClose }) {
   const {
@@ -28,7 +29,7 @@ export default function RateHistoryDialog({ item, code, categoryName, onClose })
         service_item_id: item.service_item_id,
         valid_from: validFrom,
       });
-      toast(`Cleared the rate from ${validFrom}`, "success");
+      toast(`Cleared the rate from ${formatDate(validFrom)}`, "success");
     } catch (err) {
       toast(errorOf(err), "error");
     }
@@ -83,8 +84,8 @@ export default function RateHistoryDialog({ item, code, categoryName, onClose })
               <tbody>
                 {rates.map((rate) => (
                   <tr key={rate.valid_from}>
-                    <td>{rate.valid_from}</td>
-                    <td>{rate.valid_to ?? "no end"}</td>
+                    <td>{formatDate(rate.valid_from)}</td>
+                    <td>{formatDate(rate.valid_to) || "no end"}</td>
                     <td>{rate.rate === null ? "—" : rupees(rate.rate)}</td>
                     <td>{rate.bill_code ?? "—"}</td>
                     <td className="bill-items__actions">
@@ -93,7 +94,7 @@ export default function RateHistoryDialog({ item, code, categoryName, onClose })
                           <button
                             type="button"
                             className="flow-btn flow-btn-red flow-btn-mini"
-                            aria-label={`Confirm clear the rate from ${rate.valid_from}`}
+                            aria-label={`Confirm clear the rate from ${formatDate(rate.valid_from)}`}
                             disabled={remove.isPending}
                             onClick={() => clear(rate.valid_from)}
                           >
@@ -111,7 +112,7 @@ export default function RateHistoryDialog({ item, code, categoryName, onClose })
                         <button
                           type="button"
                           className="flow-btn flow-btn-ghost flow-btn-mini"
-                          aria-label={`Clear the rate from ${rate.valid_from}`}
+                          aria-label={`Clear the rate from ${formatDate(rate.valid_from)}`}
                           onClick={() => setConfirming(rate.valid_from)}
                         >
                           Clear

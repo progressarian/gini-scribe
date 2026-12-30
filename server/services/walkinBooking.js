@@ -1,5 +1,6 @@
 import pool from "../config/db.js";
 import { checkPatientBlocked, resolvePatientId } from "./patientBlockGuard.js";
+import { formatDateText } from "../../shared/dateFormat.js";
 
 export function buildWalkinWhatsapp({ patient_name, walkin_date, time_slot, visit_type }) {
   const isNew = !visit_type || visit_type.toLowerCase().includes("new");
@@ -7,7 +8,7 @@ export function buildWalkinWhatsapp({ patient_name, walkin_date, time_slot, visi
     `Hello ${patient_name},\n\n` +
     `Greetings from Gini Health!\n\n` +
     `Your visit to Gini Health Mohali has been booked. ` +
-    `Your reporting time at the reception is on ${walkin_date} between ${time_slot}; ` +
+    `Your reporting time at the reception is on ${formatDateText(walkin_date)} between ${time_slot}; ` +
     `Consultation fee is Rs. 1500.\n` +
     (isNew
       ? `As you are visiting us for the first time, please do not have any commitments for the next 3 hours from the reporting time.\n\n`

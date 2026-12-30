@@ -411,7 +411,7 @@ test.describe.serial("P3-18 payment rules on the categories page", () => {
     await form.getByRole("button", { name: "Save payment rule", exact: true }).click();
     const row = ruleRow(page, nameOf(PAID), PAID_RULE);
     await expect(row).toContainText("₹650");
-    await expect(row).toContainText("– 2027-03-31");
+    await expect(row).toContainText("– 31/Mar/2027");
     expect(await saved(PAID.code)).toMatchObject([
       { patient_value: 650, priority: 5, valid_to: "2027-03-31" },
     ]);

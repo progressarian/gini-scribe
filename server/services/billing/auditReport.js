@@ -30,6 +30,8 @@ import { generateBillPdf } from "./billPdf.js";
 import { MONEY_COLUMN, MONEY_COLUMNS } from "./dashboard.js";
 import { httpError } from "./transaction.js";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatDateTime } from "../../../shared/dateFormat.js";
+import { DATE_STYLE, excelDay } from "../../utils/excelDates.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODE_MAX = 40;
@@ -756,7 +758,7 @@ const rupees = (value) => rupeesFromPaise(value ?? 0);
 const BILL_COLUMNS = [
   { header: "Bill numbers", key: "bill_no", width: 24 },
   { header: "Bills", key: "bill_count", width: 8 },
-  { header: "Bill date", key: "bill_date", width: 12 },
+  { header: "Bill date", key: "bill_date", width: 12, style: DATE_STYLE },
   { header: "Bill time (IST)", key: "bill_at", width: 18 },
   { header: "Document", key: "document", width: 12 },
   { header: "Original bill", key: "original_bill_no", width: 20 },
@@ -810,7 +812,7 @@ const BILL_MONEY = [
 
 const ITEM_COLUMNS = [
   { header: "Bill number", key: "bill_no", width: 20 },
-  { header: "Bill date", key: "bill_date", width: 12 },
+  { header: "Bill date", key: "bill_date", width: 12, style: DATE_STYLE },
   { header: "Bill time (IST)", key: "bill_at", width: 18 },
   { header: "Document", key: "document", width: 12 },
   { header: "Bill status", key: "status", width: 12 },
@@ -872,8 +874,8 @@ export async function exportAuditBills(input = {}, db = pool) {
   const data = rows.map(shapeAuditBill).map((bill) => ({
     bill_no: bill.bills.map((b) => b.bill_no ?? "Draft").join(", "),
     bill_count: bill.bill_count,
-    bill_date: bill.bill_date,
-    bill_at: bill.bill_at,
+    bill_date: excelDay(bill.bill_date),
+    bill_at: formatDateTime(bill.bill_at, { hour24: true }),
     document: bill.document
       ? labelOf(AUDIT_DOCUMENTS, bill.document)
       : billKinds(bill, "document", AUDIT_DOCUMENTS),
@@ -902,7 +904,7 @@ export async function exportAuditBills(input = {}, db = pool) {
     finalised_by: bill.finalised_by,
     updated_by: bill.updated_by,
     cancelled_by: bill.cancelled_by,
-    cancelled_at: bill.cancelled_at,
+    cancelled_at: formatDateTime(bill.cancelled_at, { hour24: true }) || null,
     cancel_reason: bill.cancel_reason,
     ...sheetMoney(bill.amounts, BILL_MONEY),
     discount_pct: percentText(bill.amounts.discount, bill.amounts.basic),
@@ -936,8 +938,8 @@ export async function exportAuditItems(input = {}, db = pool) {
   const { rows } = await db.query(`${q.base} ORDER BY ${ITEM_SORT[filters.sort]}`, q.params);
   const data = rows.map(shapeAuditItem).map((line) => ({
     bill_no: line.bill_no ?? "Draft",
-    bill_date: line.bill_date,
-    bill_at: line.bill_at,
+    bill_date: excelDay(line.bill_date),
+    bill_at: formatDateTime(line.bill_at, { hour24: true }),
     document: labelOf(AUDIT_DOCUMENTS, line.document),
     status: labelOf(AUDIT_STATUSES, line.status),
     file_no: line.patient.file_no,

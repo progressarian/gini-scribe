@@ -8,6 +8,7 @@
 export const qk = {
   slotCatalog: ["slot-catalog"],
   clinicHolidays: ["clinic-holidays"],
+  slotBookings: (doctorId, date, start) => ["slot-bookings", doctorId, date, start],
   openSundays: {
     all: ["open-sundays"],
     doctor: (doctorId) => ["open-sundays", doctorId],

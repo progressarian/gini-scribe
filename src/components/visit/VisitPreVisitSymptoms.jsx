@@ -2,6 +2,7 @@ import { NotebookPen } from "lucide-react";
 import Ico from "../giniflow/Ico";
 import { useEffect, useState } from "react";
 import api from "../../services/api";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 // Renders the symptoms + free-text the patient logged from the Genie app
 // before this visit. Sourced from `appointments.pre_visit_symptoms`,
@@ -53,7 +54,7 @@ export default function VisitPreVisitSymptoms({ appointmentId }) {
           d.getDate() === now.getDate();
         const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
         if (sameDay) return `Today ${time}`;
-        const date = d.toLocaleDateString([], { day: "numeric", month: "short" });
+        const date = formatDate(d);
         return `${date} ${time}`;
       })()
     : null;

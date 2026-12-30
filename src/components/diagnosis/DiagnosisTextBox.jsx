@@ -5,16 +5,9 @@ import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
 import { DIAGNOSIS_TEXT_MAX } from "../../../shared/diagnosisText.js";
 import "./DiagnosisTextBox.css";
 import TextArea from "../ui/TextArea.jsx";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
-const savedAt = (iso) =>
-  new Date(iso).toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Kolkata",
-  });
+const savedAt = (iso) => formatDateTime(iso, { padHour: true });
 
 const rowsFor = (text) => Math.min(Math.max(text.split("\n").length + 1, 6), 20);
 

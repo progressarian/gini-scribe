@@ -18,6 +18,7 @@ import { indiaToday } from "./categoryResolver.js";
 import { addTable, MONEY_FORMAT } from "./dashboardExport.js";
 import { shiftCollections } from "./shiftCollections.js";
 import { httpError } from "./transaction.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 export const COLLECTIONS_EXPORT_MAX = 5000;
 
@@ -56,7 +57,6 @@ const TIME = new Intl.DateTimeFormat("en-IN", {
 const rupees = (paise) => paise / 100;
 const moneyText = (paise) =>
   `₹${rupees(paise).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
-const dayText = (day) => day.split("-").reverse().join("-");
 
 function addSheet(workbook, name, columns, rows, { totals = false } = {}) {
   const ws = workbook.addWorksheet(name, { views: [{ state: "frozen", ySplit: 1 }] });
@@ -149,7 +149,7 @@ function addPatients(workbook, { rows, totals }) {
     ],
     [
       ...rows.map((row) => [
-        dayText(row.day),
+        formatDate(row.day),
         row.name ?? NO_PATIENT,
         row.file_no ?? "",
         billNames(row).join(", "),
@@ -197,7 +197,7 @@ function addReceipts(workbook, { rows }) {
     ],
     rows.flatMap((row) =>
       row.receipts.map((receipt) => [
-        dayText(row.day),
+        formatDate(row.day),
         TIME.format(new Date(receipt.at)),
         row.name ?? NO_PATIENT,
         row.file_no ?? "",
@@ -258,8 +258,8 @@ function addAbout(workbook, data) {
   const ws = workbook.addWorksheet("About this file");
   ws.columns = [{ width: 24 }, { width: 60 }];
   const facts = [
-    ["From", dayText(filters.from)],
-    ["To", dayText(filters.to)],
+    ["From", formatDate(filters.from)],
+    ["To", formatDate(filters.to)],
     ["Receptionist", staffShown(data)],
     ["Method", filters.kind ? KIND_LABEL[filters.kind] : "All methods"],
     ["Search", filters.q || "None"],

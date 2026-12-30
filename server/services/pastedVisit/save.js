@@ -11,11 +11,11 @@ import { invalidatePatientSummaries } from "../summaryCache.js";
 import { visitContext } from "./context.js";
 import { updateVisit } from "./updateVisit.js";
 import { insertAppointment, insertConsultation } from "./visitRecord.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const NUMBER_RE = /^-?\d+(\.\d+)?$/;
 const refuse = (status, message) => Object.assign(new Error(message), { status });
-const dayText = (iso) => iso.split("-").reverse().join("/");
-const medicineNote = (visit) => `From the prescription dated ${dayText(visit.visit_date)}`;
+const medicineNote = (visit) => `From the prescription dated ${formatDate(visit.visit_date)}`;
 const REMOVED_REASON = "Removed when the pasted prescription was corrected";
 
 async function createVisit(db, { patient, doctor, visit }) {
@@ -260,7 +260,7 @@ async function writeVisit(db, visit, actorId) {
   if (existing && !target) {
     throw refuse(
       409,
-      `${patient.name} already has a visit on ${dayText(visit.visit_date)}${existing.doctor_name ? ` with ${existing.doctor_name}` : ""}. Nothing was saved.`,
+      `${patient.name} already has a visit on ${formatDate(visit.visit_date)}${existing.doctor_name ? ` with ${existing.doctor_name}` : ""}. Nothing was saved.`,
     );
   }
   if (

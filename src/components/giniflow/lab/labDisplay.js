@@ -23,6 +23,7 @@ import {
   Upload,
 } from "lucide-react";
 import { SENT_OUTSIDE } from "../../../../shared/labStages.js";
+import { formatDate, formatDateTime } from "../../../../shared/dateFormat.js";
 
 export { minutesSince } from "../../../lib/giniflowTime";
 
@@ -96,19 +97,9 @@ export const clock = (iso) =>
       })
     : "—";
 
-export const shortDate = (iso) =>
-  iso
-    ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
-    : null;
+export const shortDate = (iso) => (iso ? formatDate(iso) : null);
 
-export const dayText = (day) =>
-  day
-    ? new Date(`${day}T00:00:00`).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "No date";
+export const dayText = (day) => (day ? formatDate(day) : "No date");
 
 export const waitText = (minutes) => {
   if (minutes < 60) return `${minutes}m`;
@@ -199,9 +190,4 @@ export const reportTitle = (label, { name, fileNo }) =>
   `${label} — ${name}${fileNo ? ` (${fileNo})` : ""}`;
 
 export const uploadedText = ({ uploadedAt, uploadedBy }) =>
-  `${new Date(uploadedAt).toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  })}${uploadedBy ? ` by ${uploadedBy}` : ""}`;
+  `${formatDateTime(uploadedAt)}${uploadedBy ? ` by ${uploadedBy}` : ""}`;

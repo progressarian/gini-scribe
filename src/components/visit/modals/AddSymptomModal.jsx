@@ -1,4 +1,5 @@
 import { memo, useState, useMemo } from "react";
+import DatePicker from "../../DatePicker.jsx";
 
 const SEVERITY_OPTS = ["Mild", "Moderate", "Severe"];
 
@@ -66,11 +67,12 @@ const AddSymptomModal = memo(function AddSymptomModal({
         <div className="g2">
           <div className="mf">
             <label className="ml">Since When</label>
-            <input
+            <DatePicker
               className="mi"
-              type="date"
               value={form.since}
-              onChange={(e) => set("since", e.target.value)}
+              onChange={(day) => set("since", day)}
+              ariaLabel="Since When"
+              yearNav
             />
           </div>
           <div className="mf">

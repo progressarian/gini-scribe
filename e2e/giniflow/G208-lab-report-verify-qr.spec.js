@@ -8,6 +8,7 @@ import { approveTyped } from "../helpers/labResults.mjs";
 import { buildPatient } from "../helpers/builders.mjs";
 import { USERS } from "../fixtures/data.mjs";
 import { pdfText } from "../helpers/pdf.mjs";
+import { formatDate } from "../../shared/dateFormat.js";
 
 process.env.SUPABASE_URL ||= "http://storage.invalid";
 process.env.SUPABASE_SERVICE_KEY ||= "e2e";
@@ -565,16 +566,14 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
     expect(await copies()).toHaveLength(1);
     expect(await pdfText(uploads.at(-1))).toContain("Printed by: E2E Lab Admin");
     const [copy] = await copies();
-    const [year, month, date] = copy.day.split("-");
-    const months = "Jan Feb Mar Apr May Jun Jul Aug Sept Oct Nov Dec".split(" ");
-    const named = `GTWOSIX PATIENT (${patient.file_no}) - Other values - ${date} ${months[month - 1]} ${year}`;
+    const named = `GTWOSIX PATIENT (${patient.file_no}) - Other values - ${formatDate(copy.day)}`;
     expect(copy).toMatchObject({ title: named, file_name: `${named}.pdf` });
     const { printCopyName } = await import("../../server/services/giniflow/labPrintCopy.js");
     const long = printCopyName(
       { patient: { name: "AJIT SINGH", uhid: "P_182959" }, reportDate: "2026-12-26" },
       Array.from({ length: 40 }, (_, i) => `Test ${i}`),
     );
-    expect(long).toMatch(/^AJIT SINGH \(P_182959\) - Test 0, .*\.\.\. - 26 Dec 2026$/);
+    expect(long).toMatch(/^AJIT SINGH \(P_182959\) - Test 0, .*\.\.\. - 26\/Dec\/2026$/);
     expect(long.length).toBeLessThanOrEqual(196);
 
     await main.click();

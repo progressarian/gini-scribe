@@ -269,7 +269,7 @@ test.describe("PH91 stock import from the old system's Excel", () => {
       mimeType: XLSX,
       buffer: await darpanFile(tag),
     });
-    await expect(dialog.getByText("Expired on 2020-01-31")).toBeVisible();
+    await expect(dialog.getByText("Expired on 31/Jan/2020")).toBeVisible();
     const importButton = dialog.getByRole("button", { name: "Import 2 batches" });
     await expect(importButton).toBeDisabled();
     await dialog.getByLabel(/I have checked the summary/).check();

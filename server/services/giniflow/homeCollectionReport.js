@@ -11,6 +11,8 @@ import {
   rungFor,
 } from "../../../shared/labStages.js";
 import { HOME_SITE_LABEL, istClock } from "../../../shared/homeCollection.js";
+import { formatDateRange } from "../../../shared/dateFormat.js";
+import { DATE_STYLE, excelDay } from "../../utils/excelDates.js";
 
 export const HOME_REPORT_SORTS = {
   date_desc: "h.visit_date DESC, h.name",
@@ -195,7 +197,7 @@ export async function homeCollectionsWorkbook(filters, db = pool) {
       { header: "Value", key: "value", width: 24 },
     ],
     [
-      { label: "Dates", value: `${filters.from} to ${filters.to}` },
+      { label: "Dates", value: formatDateRange(filters.from, filters.to) },
       { label: "Collected at home", value: s.home },
       { label: "Came to GHM", value: s.ghm },
       { label: "Not collected yet", value: s.pending },
@@ -206,7 +208,7 @@ export async function homeCollectionsWorkbook(filters, db = pool) {
     workbook,
     "Home collections",
     [
-      { header: "Date", key: "date", width: 12 },
+      { header: "Date", key: "date", width: 14, style: DATE_STYLE },
       { header: "Patient", key: "name", width: 28 },
       { header: "UHID", key: "fileNo", width: 14 },
       { header: "Tests", key: "tests", width: 40 },
@@ -217,6 +219,7 @@ export async function homeCollectionsWorkbook(filters, db = pool) {
     ],
     all.slice(0, EXPORT_ROW_CAP).map((r) => ({
       ...r,
+      date: excelDay(r.date),
       tests: r.tests.join(", "),
       site: SITE_TEXT[r.site] ?? r.site,
       collectedAt: r.collectedAt ? istClock(r.collectedAt) : "",

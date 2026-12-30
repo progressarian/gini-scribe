@@ -9,6 +9,7 @@ import {
   UPI_MODE,
   upiAppText,
 } from "../../../../shared/billingVocab.js";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
 export const ORDER_STATE_LABEL = {
   [ORDER_STATE.CLAIM_AT_RECEPTION]: "Claim at reception",
@@ -154,7 +155,9 @@ export const revertedText = (note, money) => {
 export const CLAIM_BADGE = { pending: "CGHS pending", cleared: "CGHS cleared" };
 
 export const claimBadgeText = (status, clearedOn = null) =>
-  status === "cleared" && clearedOn ? `Cleared on ${clearedOn}` : (CLAIM_BADGE[status] ?? null);
+  status === "cleared" && clearedOn
+    ? `Cleared on ${formatDate(clearedOn)}`
+    : (CLAIM_BADGE[status] ?? null);
 
 export const dueAgeText = (days) => {
   const age = Number(days || 0);

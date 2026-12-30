@@ -33,6 +33,7 @@ import { PatientRow, Tests, WaitLine } from "./LabCards";
 import { countOf } from "./labDisplay";
 import { TEST_PILL } from "../../../../shared/labTestStates.js";
 import TextArea from "../../ui/TextArea.jsx";
+import { formatDateTime, formatDate } from "../../../../shared/dateFormat.js";
 
 const STATUS_TEXT = {
   collected: "Collected — not sent",
@@ -68,22 +69,9 @@ const SECTIONS = {
 
 const STATUS_PILL = { collected: "sp-sample", sent: "sp-process", uploaded: "sp-ready" };
 
-const when = (iso) =>
-  iso
-    ? new Date(iso).toLocaleString("en-IN", {
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : "—";
+const when = (iso) => formatDateTime(iso) || "—";
 
-const day = (iso) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+const day = (iso) => formatDate(iso);
 
 const waitingText = (days) => (days <= 0 ? "Today" : countOf(days, "day"));
 

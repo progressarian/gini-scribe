@@ -6,9 +6,9 @@ import ReleaseNoteDialog from "../ReleaseNoteDialog";
 import useAuthStore from "../../../stores/authStore";
 import { CAPABILITIES as CAP, hasCapability } from "../../../../shared/permissions";
 import { RELEASE_STATUS, RELEASE_STATUS_LABEL } from "../../../../shared/reportRelease.js";
+import { formatDateTime } from "../../../../shared/dateFormat.js";
 
-const clock = (value) =>
-  value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
+const clock = (value) => formatDateTime(value);
 
 const TONE = {
   [RELEASE_STATUS.APPROVED]: "rel-panel--ok",

@@ -1,3 +1,5 @@
+import { formatDate } from "../../shared/dateFormat.js";
+
 export const docCategories = [
   { id: "prescription", label: "💊 Prescription", color: "#2563eb" },
   { id: "blood_test", label: "🩸 Blood Test", color: "#dc2626" },
@@ -18,12 +20,4 @@ export const docCategories = [
   { id: "other", label: "📄 Other", color: "#64748b" },
 ];
 
-export const fDate = (d) => {
-  try {
-    const s = String(d || "");
-    const dt = s.length >= 10 ? new Date(s.slice(0, 10) + "T12:00:00") : new Date(s);
-    return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-  } catch (e) {
-    return "";
-  }
-};
+export const fDate = (d) => formatDate(String(d || "").slice(0, 10));

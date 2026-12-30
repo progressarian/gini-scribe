@@ -7,6 +7,8 @@ import { toast } from "../../stores/uiStore";
 import ConfirmModal from "../ui/ConfirmModal";
 import { countDays } from "../crm/daysOff/dayOffText.js";
 import { CLINIC_HOLIDAY_LIMITS, holidayTitleError } from "../../../shared/clinicHolidays";
+import { formatWeekdayDate } from "../../../shared/dateFormat.js";
+import DatePicker from "../DatePicker.jsx";
 
 const EMPTY = { title: "", from: "", to: "" };
 const VIEWS = [
@@ -14,13 +16,7 @@ const VIEWS = [
   ["past", "Past"],
 ];
 
-const dayLabel = (day) =>
-  new Date(`${day}T00:00:00`).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+const dayLabel = (day) => formatWeekdayDate(day);
 
 const rangeLabel = (from, to) =>
   from === to ? dayLabel(from) : `${dayLabel(from)} – ${dayLabel(to)}`;
@@ -204,26 +200,28 @@ export default function ClinicHolidays() {
               />
             </Field>
             <Field id="holiday-from" label="First day" error={errors.from}>
-              <input
+              <DatePicker
+                className=""
                 id="holiday-from"
-                type="date"
-                min={data?.limits.from}
-                max={data?.limits.to}
+                minDate={data?.limits.from}
+                maxDate={data?.limits.to}
                 value={form.from}
                 required
-                onChange={set("from")}
+                onChange={(day) => set("from")({ target: { value: day } })}
                 {...invalid("from")}
+                yearNav
               />
             </Field>
             <Field id="holiday-to" label="Last day" error={errors.to}>
-              <input
+              <DatePicker
+                className=""
                 id="holiday-to"
-                type="date"
-                min={form.from || data?.limits.from}
-                max={data?.limits.to}
+                minDate={form.from || data?.limits.from}
+                maxDate={data?.limits.to}
                 value={form.to}
-                onChange={set("to")}
+                onChange={(day) => set("to")({ target: { value: day } })}
                 {...invalid("to")}
+                yearNav
               />
             </Field>
           </div>

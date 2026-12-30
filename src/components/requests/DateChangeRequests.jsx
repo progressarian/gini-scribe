@@ -16,28 +16,11 @@ import {
 import { AcceptButton, PatientCell, RejectButton, TableState } from "./RequestRows";
 import TextArea from "../ui/TextArea.jsx";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatWeekdayDate, formatDateTime } from "../../../shared/dateFormat.js";
 
-const longDate = (iso) =>
-  iso
-    ? new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC",
-      })
-    : "Not set";
+const longDate = (iso) => (iso ? formatWeekdayDate(iso) : "Not set");
 
-const stamp = (ts) =>
-  ts
-    ? new Date(ts).toLocaleString("en-IN", {
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-        timeZone: "Asia/Kolkata",
-      })
-    : "";
+const stamp = (ts) => formatDateTime(ts);
 
 // One filter per place the date lives: /ghm for visits, the lab's home plan
 // and the doctor's "Lab tests at Gini" date for hospital draws.

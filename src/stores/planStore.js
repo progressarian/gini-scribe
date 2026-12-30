@@ -2,6 +2,7 @@ import { create } from "zustand";
 import api from "../services/api.js";
 import { sa } from "../config/constants.js";
 import useAuthStore from "./authStore.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 export function resolveLabPlan({ labAtGini, labTestDate }, conData) {
   if (labAtGini !== null && labAtGini !== undefined) return { labAtGini, labTestDate };
@@ -237,7 +238,7 @@ const usePlanStore = create((set, get) => ({
       try {
         const planDoc = {
           doc_type: "prescription",
-          title: `Treatment Plan \u2014 ${conName || "Doctor"} \u2014 ${new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`,
+          title: `Treatment Plan \u2014 ${conName || "Doctor"} \u2014 ${formatDate(new Date())}`,
           file_name: `plan_${dbPatientId}_${Date.now()}.json`,
           extracted_data: {
             patient: {

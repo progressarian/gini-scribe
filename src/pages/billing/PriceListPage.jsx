@@ -24,6 +24,7 @@ import "../flow/FlowSettings.css";
 import "./billing.css";
 import "./billingUi.css";
 import "./priceList.css";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const KIND_LABELS = {
   test: "Tests",
@@ -40,15 +41,7 @@ const ownText = (price) => (price.own_rate === null ? "" : String(price.own_rate
 const isChange = (edit) => edit.value !== "" && Number(edit.value) !== edit.own_rate;
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-const longDate = (isoDate) =>
-  isoDate
-    ? new Date(`${isoDate}T00:00:00Z`).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC",
-      })
-    : "";
+const longDate = (isoDate) => formatDate(isoDate);
 
 const chunks = (list, size) =>
   Array.from({ length: Math.ceil(list.length / size) }, (_, i) =>

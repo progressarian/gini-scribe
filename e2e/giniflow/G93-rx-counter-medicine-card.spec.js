@@ -37,7 +37,7 @@ const html = async (patient, extra = {}) =>
   buildMedicineCardHtml({
     patient,
     card: await buildCard(patient.id, db),
-    printedAt: "15 Oct 2026",
+    printedAt: "15/Oct/2026",
     doctorName: "Dr Test",
     ...extra,
   });
@@ -106,7 +106,7 @@ test.describe.serial("G93 the Rx counter prints the medicine card", () => {
     expect(body).toContain("Metformin + Glimepiride · for Diabetes");
     expect(body).toContain("</svg><span>Take after food</span>");
     expect(body).toContain("Not from Gini · Dr Cardio");
-    expect(body).toContain("Next visit: <b>Sun, 15 Nov, 2026</b>");
+    expect(body).toContain("Next visit: <b>Sun, 15/Nov/2026</b>");
     expect(body).toMatch(/class="mc-count">2</);
     expect(body).not.toMatch(/undefined|>null</);
     const empty = await html({ id: made.empty.patient, name: "Empty" });

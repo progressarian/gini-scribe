@@ -3,6 +3,7 @@ import { runHandler } from "../../utils/runHandler.js";
 import { createGhmAppointment } from "../../routes/ghm-appointments.js";
 import { actorOf } from "../appointmentHistory.js";
 import { fromAppActor } from "./dateRequests.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const VISIT_TYPE = { doctor: "Follow-Up", test: "Investigation", therapy: "OPD" };
 
@@ -10,7 +11,7 @@ const requestSummary = (r) =>
   [
     r.option_name ? `${r.service_name} — ${r.option_name}` : r.service_name,
     r.plan === "package" && r.end_date
-      ? `package ${r.requested_day} → ${String(r.end_date).slice(0, 10)}`
+      ? `package ${formatDate(r.requested_day)} → ${formatDate(r.end_date)}`
       : null,
     r.quoted_price != null ? `₹${Number(r.quoted_price)}` : null,
   ]

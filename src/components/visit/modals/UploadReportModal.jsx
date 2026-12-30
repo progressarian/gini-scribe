@@ -1,5 +1,6 @@
 import { memo, useState, useRef } from "react";
 import TextArea from "../../ui/TextArea.jsx";
+import DatePicker from "../../DatePicker.jsx";
 
 const REPORT_TYPES = [
   { value: "lab_report", label: "🩸 Blood Test (HbA1c, Lipids, TFT, KFT)" },
@@ -71,11 +72,12 @@ const UploadReportModal = memo(function UploadReportModal({ onClose, onSubmit })
         <div className="g2">
           <div className="mf">
             <label className="ml">Lab / Report Date *</label>
-            <input
+            <DatePicker
               className="mi"
-              type="date"
               value={form.doc_date}
-              onChange={(e) => set("doc_date", e.target.value)}
+              onChange={(day) => set("doc_date", day)}
+              ariaLabel="Lab / Report Date"
+              yearNav
             />
           </div>
           <div className="mf">

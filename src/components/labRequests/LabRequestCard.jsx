@@ -6,11 +6,9 @@ import LabRequestBill from "../requests/LabRequestBill";
 import { addressOf } from "../requests/labAppRequestShared";
 import LabRequestDecision from "./LabRequestDecision";
 import { stateOf } from "./labRequestStates";
+import { formatDate } from "../../../shared/dateFormat.js";
 
-const dateText = (iso) =>
-  iso
-    ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
-    : "";
+const dateText = (iso) => formatDate(iso);
 
 export default function LabRequestCard({ request, decidesHome, onDecide, onApproveHome }) {
   const [decision, setDecision] = useState(null);

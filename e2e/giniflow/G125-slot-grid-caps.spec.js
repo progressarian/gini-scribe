@@ -192,4 +192,45 @@ test.describe.serial("G125 hourly slots with four patient-type limits per slot",
       capWithin3: 1,
     });
   });
+
+  test("6. one date's slot lists its patients and who booked them", async ({ page }) => {
+    const url = `/api/doctors/${doctor.id}/slot-bookings/${MONDAY}`;
+    const res = await admin.get(`${url}/10:00`);
+    expect(res.status(), await res.text()).toBe(200);
+    const { bookings } = await res.json();
+    expect(bookings.length).toBeGreaterThan(0);
+    expect(bookings).toHaveLength((await slotOn(MONDAY)).booked);
+    expect(bookings[0]).toMatchObject({ file_no: "G125-a", patient_type: "within3" });
+    expect(bookings[0].booked_by).toBeTruthy();
+    expect((await (await admin.get(`${url}/11:00`)).json()).bookings).toEqual([]);
+    expect((await admin.get(`${url}/03:00`)).status()).toBe(404);
+    expect((await reception.get(`${url}/10:00`)).status()).toBe(403);
+
+    await loginAs(page, "admin");
+    await gotoReady(page, "/settings/slots", () =>
+      page.getByRole("heading", { name: "Slot settings" }),
+    );
+    await page
+      .getByRole("list", { name: "Staff list" })
+      .getByRole("button")
+      .filter({ hasText: doctor.name })
+      .click();
+    await page.getByRole("tab", { name: "Schedule" }).click();
+    const day = page.getByLabel("Preview date");
+    await day.fill(MONDAY);
+    await day.press("Enter");
+    await page.getByRole("button", { name: `Change patients per slot for ${TEN}` }).click();
+    const panel = page.getByRole("dialog", { name: /Patients per slot/ });
+    await expect(
+      panel.getByRole("heading", { name: `Patients booked (${bookings.length})` }),
+    ).toBeVisible();
+    const row = panel.getByRole("row", { name: /G125-a/ });
+    await expect(row).toContainText("Within 3 days");
+    await expect(row).toContainText(bookings[0].booked_by);
+    if (process.env.DM_SHOTS)
+      await page.screenshot({ path: `${process.env.DM_SHOTS}/slot-patients.png` });
+    await page.setViewportSize({ width: 390, height: 800 });
+    if (process.env.DM_SHOTS)
+      await page.screenshot({ path: `${process.env.DM_SHOTS}/slot-patients-phone.png` });
+  });
 });

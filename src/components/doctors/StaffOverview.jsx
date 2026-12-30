@@ -3,6 +3,7 @@ import api from "../../services/api";
 import InfoTip from "../ui/InfoTip.jsx";
 import { formatTime, toMinutes } from "../../../shared/slotTemplates";
 import { SCHEDULED_ROLES, staffRoleLabel } from "../../../shared/staffRoles";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const todayISO = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
@@ -14,12 +15,7 @@ const TIME_OFF_LABEL = {
 };
 const OFF_DAY = ["leave", "holiday", "emergency"];
 
-const shortDate = (iso) =>
-  new Date(`${String(iso).slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
+const shortDate = (iso) => formatDate(String(iso).slice(0, 10));
 
 const clock = (t) => formatTime(toMinutes(String(t).slice(0, 5)));
 

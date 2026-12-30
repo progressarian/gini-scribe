@@ -34,6 +34,7 @@ import {
 } from "./audience";
 import { patientCount, whenText } from "./text";
 import TextArea from "../ui/TextArea.jsx";
+import DatePicker from "../DatePicker.jsx";
 
 const BLANK = {
   category: "general",
@@ -214,12 +215,13 @@ export default function SendMessageCard() {
       {form.timing === "later" ? (
         <div className="bill-form">
           <FormField label="Day" required>
-            <input
-              type="date"
+            <DatePicker
               className="jb-assign"
-              min={todayInIndia()}
+              minDate={todayInIndia()}
               value={form.date}
-              onChange={(e) => change({ date: e.target.value })}
+              onChange={(day) => change({ date: day })}
+              ariaLabel="Day"
+              yearNav
             />
           </FormField>
           <div className="fset__field">

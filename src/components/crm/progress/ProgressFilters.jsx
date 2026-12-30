@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Dropdown from "../../ui/Dropdown.jsx";
 import { GROUPS, PERIODS, istToday } from "./progressText.js";
 import { DOCTOR_PRIORITIES } from "../../../../shared/crmVocab.js";
+import DatePicker from "../../DatePicker.jsx";
 
 const priorityOptions = (current) =>
   DOCTOR_PRIORITIES.filter((p) => !p.retired || p.value === current).map((p) => ({
@@ -70,25 +71,27 @@ export default function ProgressFilters({ filters, data, onChange, onReset, busy
         <>
           <label className="prg__field">
             <span>From</span>
-            <input
+            <DatePicker
               className="rep__input"
-              type="date"
               value={from}
-              max={to || today}
-              onChange={(e) => setFrom(e.target.value)}
+              maxDate={to || today}
+              onChange={setFrom}
               required
+              ariaLabel="From"
+              yearNav
             />
           </label>
           <label className="prg__field">
             <span>To</span>
-            <input
+            <DatePicker
               className="rep__input"
-              type="date"
               value={to}
-              min={from || undefined}
-              max={today}
-              onChange={(e) => setTo(e.target.value)}
+              minDate={from || undefined}
+              maxDate={today}
+              onChange={setTo}
               required
+              ariaLabel="To"
+              yearNav
             />
           </label>
           <button type="submit" className="rep__btn rep__btn--sm prg__apply" disabled={busy}>

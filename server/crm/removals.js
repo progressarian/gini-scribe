@@ -1,6 +1,7 @@
 import { withCrmContext } from "./db.js";
 import { DoctorError, isLead } from "./doctors.js";
 import { DOCTOR_REMOVAL_REASON_VALUES, removalReasonLabel } from "../../shared/crmVocab.js";
+import { formatDateTime } from "../../shared/dateFormat.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAGE_SIZE = 25;
@@ -41,14 +42,7 @@ function readReason({ reason, note }) {
   return { reason, note: text };
 }
 
-const whenText = (at) =>
-  new Date(at).toLocaleString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+const whenText = (at) => formatDateTime(at, { padHour: true });
 
 async function liveDoctor(sql, doctorId) {
   const { rows } = await sql(

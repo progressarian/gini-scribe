@@ -11,6 +11,7 @@ import { createPurchase, postPurchase, updatePurchase } from "./purchases.js";
 import { sheetFile } from "./sheetImport.js";
 import { isoDate, nameKey } from "./sheetValues.js";
 import { STOCK_IMPORT_COLUMNS, packSizeOf, readStockImport } from "./stockImportParse.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const BATCH = 100;
 const NO_VENDOR = /opening\s*stock/i;
@@ -95,7 +96,7 @@ function rowProblem(r) {
   if (r.name.length < 2) return "Medicine name must be at least 2 characters";
   if (!r.batch_no) return "Batch is empty";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(r.expiry_date ?? "")) return "Expiry date could not be read";
-  if (r.expiry_date <= today()) return `Expired on ${r.expiry_date}`;
+  if (r.expiry_date <= today()) return `Expired on ${formatDate(r.expiry_date)}`;
   if (!Number.isInteger(r.qty_packs) || r.qty_packs <= 0)
     return "Qty (packs) must be a whole number above 0";
   const parsed = pharmacyPurchaseLineSchema.safeParse({

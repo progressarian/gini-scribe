@@ -13,6 +13,7 @@ import { docCategories } from "../companion/constants";
 import queryClient from "../queries/client.js";
 import { qk } from "../queries/keys.js";
 import { patientIdsMatch, patientNamesMatch } from "../utils/patientMatch.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 const LAB_CATEGORIES = ["blood_test", "thyroid", "lipid", "kidney", "hba1c", "urine"];
 const IMAGING_CATEGORIES = ["xray", "usg", "mri", "dexa", "ecg", "ncs", "eye"];
@@ -351,7 +352,7 @@ const useCompanionStore = create((set, get) => ({
         docCategories.find((c) => c.id === currentCategory)?.label || currentCategory;
       const title = isRx
         ? `${captureMeta.doctor || "External"} — ${captureMeta.specialty || currentCategory}`
-        : `${catLabel.replace(/^[^\s]+\s/, "")} — ${captureMeta.date || "Today"}`;
+        : `${catLabel.replace(/^[^\s]+\s/, "")} — ${formatDate(captureMeta.date) || "Today"}`;
       const noteParts = [];
       if (captureMeta.hospital) noteParts.push(`Hospital:${captureMeta.hospital}`);
       if (captureMeta.doctor) noteParts.push(`Doctor:${captureMeta.doctor}`);
@@ -990,7 +991,7 @@ const useCompanionStore = create((set, get) => ({
         const docDate = meta.date || today;
         const title = isRx
           ? `${meta.doctor || "External"} — ${meta.specialty || category}`
-          : `${catLabel.replace(/^[^\s]+\s/, "")} — ${docDate}`;
+          : `${catLabel.replace(/^[^\s]+\s/, "")} — ${formatDate(docDate)}`;
 
         const noteParts = [];
         if (activeAppointmentId) noteParts.push(`companion_appt:${activeAppointmentId}`);

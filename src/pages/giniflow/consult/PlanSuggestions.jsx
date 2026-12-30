@@ -3,6 +3,7 @@ import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useState } from "react";
 import { useDoctorSuggestions } from "../../../queries/hooks/useGiniflowDoctor";
 import TextArea from "../../../components/ui/TextArea.jsx";
+import { formatDateText } from "../../../../shared/dateFormat.js";
 
 const LABEL = {
   advice: "Advice",
@@ -18,12 +19,12 @@ const goalText = (g) => [g.test, g.target, g.unit].filter(Boolean).join(" ");
 
 const nextVisitText = (value) =>
   [
-    value.date || value.interval,
+    formatDateText(value.date) || value.interval,
     value.smbg && "with SMBG",
     value.needsAdmission && "· needs admission",
     value.smbg && value.monitoringNote && `· monitoring: ${value.monitoringNote}`,
     value.onlineConsultDate &&
-      `· online consultation ${value.onlineConsultDate}${value.onlineConsultNote ? ` (${value.onlineConsultNote})` : ""}`,
+      `· online consultation ${formatDateText(value.onlineConsultDate)}${value.onlineConsultNote ? ` (${value.onlineConsultNote})` : ""}`,
   ]
     .filter(Boolean)
     .join(" ");
@@ -37,7 +38,7 @@ function valueText(field, value) {
 
 const editable = (field, value) => {
   if (field === "goals") return value.map(goalText).join("\n");
-  if (field === "next_visit") return value.date || value.interval || "";
+  if (field === "next_visit") return formatDateText(value.date) || value.interval || "";
   return value;
 };
 

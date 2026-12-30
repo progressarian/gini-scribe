@@ -10,6 +10,7 @@ import {
   Thermometer,
   Utensils,
 } from "lucide-react";
+import { formatDate, formatDateTime } from "../../../shared/dateFormat.js";
 
 export const DATA_KINDS = [
   { key: "chats", icon: MessageSquare, label: "chats" },
@@ -26,14 +27,11 @@ export const DATA_KINDS = [
 
 export const LOG_KINDS = DATA_KINDS.filter((kind) => kind.title);
 
-const DATE = { day: "2-digit", month: "short", year: "numeric" };
-const TIME = { hour: "2-digit", minute: "2-digit", hour12: true };
-
-export const dateText = (iso) => (iso ? new Date(iso).toLocaleDateString("en-IN", DATE) : "—");
+export const dateText = (iso) => formatDate(iso) || "—";
 export const dateTimeText = (iso) => {
   if (!iso) return "—";
   if (!String(iso).includes("T")) return dateText(iso);
-  return new Date(iso).toLocaleString("en-IN", { ...DATE, ...TIME });
+  return formatDateTime(iso, { padHour: true });
 };
 
 export const logWhen = (log) =>

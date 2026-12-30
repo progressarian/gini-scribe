@@ -4,6 +4,7 @@ import { WHEN_TO_TAKE_PILLS, toWhenToTakeArray } from "../../../config/medicatio
 import DoseTimesField, { cleanTimes, fitTimes, timesOfItem } from "../../giniflow/DoseTimesField";
 import { slotsForPills } from "../../../../shared/giniflowMedTiming.js";
 import TextArea from "../../ui/TextArea.jsx";
+import DatePicker from "../../DatePicker.jsx";
 
 const TIMINGS = WHEN_TO_TAKE_PILLS;
 
@@ -501,12 +502,13 @@ const EditMedicationModal = memo(function EditMedicationModal({
 
         <div className="mf">
           <label className="ml">Started on</label>
-          <input
-            type="date"
+          <DatePicker
             className="mi"
             value={startedDate}
-            onChange={(e) => setStartedDate(e.target.value)}
+            onChange={setStartedDate}
             disabled={loading}
+            ariaLabel="Started on"
+            yearNav
           />
         </div>
 

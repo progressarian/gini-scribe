@@ -6,6 +6,7 @@ import { qk } from "../../queries/keys";
 import { PATIENT_TYPE_LABELS } from "../../../shared/slotCapacity";
 import "./DecidedRequests.css";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatWeekdayDate, formatDateTime } from "../../../shared/dateFormat.js";
 
 const storageKey = (doctorId) => `ghm-dismissed-approvals:${doctorId}`;
 
@@ -25,22 +26,9 @@ const saveDismissed = (doctorId, ids) => {
   }
 };
 
-const shortDate = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
+const shortDate = (iso) => formatWeekdayDate(iso);
 
-const stamp = (ts) =>
-  new Date(ts).toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "Asia/Kolkata",
-  });
+const stamp = (ts) => formatDateTime(ts);
 
 export default function DecidedRequests({ doctorId, onShow }) {
   const [dismissed, setDismissed] = useState(() => readDismissed(doctorId));

@@ -227,7 +227,7 @@ test.describe.serial("G219 the triage board", () => {
           fileNo: "P_180764",
           isNewPatient: false,
           visitNumber: 6,
-          lastVisitLabel: "19 Nov",
+          lastVisitLabel: "19/Nov/2026",
         });
       }
       await route.fulfill({ response, json: body });

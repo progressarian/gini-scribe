@@ -15,17 +15,9 @@ import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES as CAP, hasCapability } from "../../../shared/permissions";
 import TextArea from "../ui/TextArea.jsx";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
-const stamp = (ts) =>
-  ts
-    ? new Date(ts).toLocaleString("en-IN", {
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-        timeZone: "Asia/Kolkata",
-      })
-    : "";
+const stamp = (ts) => formatDateTime(ts);
 
 const STATUSES = [
   { value: "pending", label: "New requests" },

@@ -8,15 +8,13 @@ import {
   useLinkAnalyzerTube,
 } from "../../../queries/hooks/useLabAnalyzers";
 import "./LinkTubeDialog.css";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
 const SEARCH_DELAY_MS = 300;
 
 const errorOf = (e, fallback) => e?.response?.data?.error || fallback;
 
-const dateText = (iso) =>
-  iso
-    ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
-    : "—";
+const dateText = (iso) => formatDate(iso) || "—";
 
 const choiceKey = (patient, order) => `${patient.id}:${order.kind}:${order.ref}`;
 

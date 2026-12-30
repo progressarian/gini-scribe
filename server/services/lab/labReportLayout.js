@@ -19,6 +19,7 @@ import {
   widthOf,
   write,
 } from "./labReportDraw.js";
+import { formatDate, formatDateTime } from "../../../shared/dateFormat.js";
 
 const POINTS_PER_MM = 72 / 25.4;
 const POINTS_PER_INCH = 72;
@@ -35,24 +36,13 @@ const QR_CAPTION_WIDTH = 150;
 const WATERMARK = { size: 54, width: 560, angle: -50, opacity: 0.12 };
 const DATE_FIELDS = ["registered", "collected", "received", "reported", "saved", "printed"];
 
-const IST_PARTS = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Asia/Kolkata",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-});
-
 export function istDateTime(raw, showTime = true) {
   if (!raw) return "";
   const d = raw instanceof Date ? raw : new Date(raw);
   if (Number.isNaN(d.getTime())) return String(raw).slice(0, showTime ? 16 : 10);
-  const p = Object.fromEntries(IST_PARTS.formatToParts(d).map((x) => [x.type, x.value]));
-  const day = `${p.day}/${p.month}/${p.year}`;
-  if (!showTime) return day;
-  return `${day} ${p.hour}:${p.minute} ${String(p.dayPeriod).toUpperCase()}`;
+  if (!showTime) return formatDate(d);
+  const [day, time] = formatDateTime(d).split(", ");
+  return `${day} ${time.toUpperCase()}`;
 }
 
 function headerLines(header, band) {

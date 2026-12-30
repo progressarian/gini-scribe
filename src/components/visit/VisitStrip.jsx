@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { fmtDate, fmtLabVal } from "./helpers";
+import { formatDateText } from "../../../shared/dateFormat.js";
 
 const VisitStrip = memo(function VisitStrip({
   summary,
@@ -85,7 +86,7 @@ const VisitStrip = memo(function VisitStrip({
               {labChips.map((c, i) => (
                 <span key={i} className={`ss-badge ${c.tone}`}>
                   {c.label}
-                  {c.date ? ` · ${c.date}` : ""}
+                  {c.date ? ` · ${formatDateText(c.date)}` : ""}
                 </span>
               ))}
             </div>

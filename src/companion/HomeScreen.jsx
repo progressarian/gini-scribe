@@ -11,6 +11,7 @@ import CompanionBell from "./CompanionBell";
 import BlockedBadge from "../components/ui/BlockedBadge";
 import { usePatientBlockStatus } from "../queries/hooks/usePatientBlocks";
 import { doctorLabel } from "../../shared/labOnly.js";
+import { formatWeekdayDate } from "../../shared/dateFormat.js";
 
 const STATUS_ORDER = {
   in_visit: 0,
@@ -38,7 +39,6 @@ const shiftDate = (dateStr, days) => {
 };
 
 const formatDateLabel = (dateStr) => {
-  const d = new Date(`${dateStr}T12:00:00`);
   const today = todayStr();
   const tomorrow = shiftDate(today, 1);
   const yesterday = shiftDate(today, -1);
@@ -50,14 +50,7 @@ const formatDateLabel = (dateStr) => {
         : dateStr === yesterday
           ? "Yesterday · "
           : "";
-  return (
-    prefix +
-    d.toLocaleDateString("en-IN", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-    })
-  );
+  return prefix + formatWeekdayDate(dateStr);
 };
 
 export default function HomeScreen() {
@@ -213,12 +206,7 @@ export default function HomeScreen() {
           <div>
             <div className="home__title">Gini Companion</div>
             <div className="home__subtitle">
-              {new Date().toLocaleDateString("en-IN", {
-                weekday: "short",
-                day: "numeric",
-                month: "short",
-              })}{" "}
-              • Gini Advanced Care
+              {formatWeekdayDate(new Date())} • Gini Advanced Care
             </div>
           </div>
           <CompanionBell />

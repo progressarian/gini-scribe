@@ -18,6 +18,7 @@ import {
   referralBill,
   setUpClaims,
 } from "./p5-claims.mjs";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -266,7 +267,7 @@ test.describe.serial("P5-05 CGHS register routes and page", () => {
       page.getByText(ids.pens.bill_no).first(),
     );
     await page.getByRole("button", { name: `Open bill ${ids.pens.bill_no}` }).click();
-    await expect(page.getByText(`Cleared on ${ids.day}`)).toBeVisible();
+    await expect(page.getByText(`Cleared on ${formatDate(ids.day)}`)).toBeVisible();
   });
 
   test("7. the register's print rules hide nothing on other pages printed after it", async ({

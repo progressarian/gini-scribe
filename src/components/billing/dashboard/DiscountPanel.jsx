@@ -15,7 +15,15 @@ import { receptionBillHref } from "../counter/billHref";
 import CardIcon from "./CardIcon";
 import { AXIS_TICK, GRID_COLOR, HOVER_BAND } from "./chartTheme";
 import ReportLink from "./ReportLink";
-import { bucketLabel, count, fullDayLabel, money, niceAxis, PERIOD_LABELS } from "./dashboardText";
+import {
+  bucketAxisLabel,
+  bucketLabel,
+  count,
+  fullDayLabel,
+  money,
+  niceAxis,
+  PERIOD_LABELS,
+} from "./dashboardText";
 
 const pctText = (pct) => (pct === null || pct === undefined ? "—" : `${pct}%`);
 
@@ -96,7 +104,11 @@ export default function DiscountPanel({ data }) {
   const period = data.filters.period;
   const block = data.discounts;
   const methods = block.methods.map((method, index) => ({ ...method, color: SERIES[index] }));
-  const rows = block.rows.map((row) => ({ ...row, label: bucketLabel(row, period) }));
+  const rows = block.rows.map((row) => ({
+    ...row,
+    label: bucketLabel(row, period),
+    axisLabel: bucketAxisLabel(row, period),
+  }));
   const discountAxis = niceAxis(rows.map((row) => row.given));
   const empty = !block.total.given;
   const last = methods.length - 1;
@@ -130,7 +142,7 @@ export default function DiscountPanel({ data }) {
               <BarChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
                 <CartesianGrid stroke={GRID_COLOR} vertical={false} />
                 <XAxis
-                  dataKey="label"
+                  dataKey="axisLabel"
                   tick={AXIS_TICK}
                   tickLine={false}
                   axisLine={{ stroke: "#cbd5e1" }}

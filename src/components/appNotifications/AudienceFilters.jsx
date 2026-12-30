@@ -2,6 +2,7 @@ import FormField from "../ui/FormField";
 import Dropdown from "../ui/Dropdown";
 import { APPOINTMENT_STATES, BOOKING_STATUSES, LAB_STATES, PLATFORMS } from "./audience";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import DatePicker from "../DatePicker.jsx";
 
 const choices = (map, none) => [
   ...(none ? [{ value: "", label: none }] : []),
@@ -11,11 +12,12 @@ const choices = (map, none) => [
 function DateField({ label, value, onChange }) {
   return (
     <FormField label={label}>
-      <input
-        type="date"
+      <DatePicker
         className="jb-assign"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
+        ariaLabel={label}
+        yearNav
       />
     </FormField>
   );

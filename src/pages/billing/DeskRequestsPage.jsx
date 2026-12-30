@@ -12,9 +12,9 @@ import { STATUS_ALL, useRequestFilters } from "../../components/billing/RequestF
 import RequestPanel from "../../components/billing/RequestPanel";
 import { fromPaise } from "../../components/billing/format";
 import { refundLegsText, refundModeText } from "../../components/billing/counter/lineText";
+import { formatDate, formatDateTime } from "../../../shared/dateFormat.js";
 
-const when = (value) =>
-  value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
+const when = (value) => formatDateTime(value);
 
 export const subjectOf = (request) =>
   request.kind === "credit_limit"
@@ -37,7 +37,9 @@ function Patient({ request }) {
       <div className="dreq__muted">
         {[request.patient.file_no, ageSex(request.patient)].filter(Boolean).join(" · ")}
       </div>
-      {request.visit_date ? <div className="dreq__muted">Visit {request.visit_date}</div> : null}
+      {request.visit_date ? (
+        <div className="dreq__muted">Visit {formatDate(request.visit_date)}</div>
+      ) : null}
     </>
   );
 }

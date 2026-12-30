@@ -32,7 +32,9 @@ test.describe.serial("R02 Monthly summary page", () => {
     await expect(tile(page, "Unique patients").locator(".ms-tile__val")).toHaveText("3");
     await expect(tile(page, "Tele").locator(".ms-tile__val")).toHaveText("1");
     await expect(tile(page, "Lab-only").locator(".ms-tile__val")).toHaveText("1");
-    await expect(page.getByText("1 of the visits attended are not yet marked completed")).toBeVisible();
+    await expect(
+      page.getByText("1 of the visits attended are not yet marked completed"),
+    ).toBeVisible();
     await expect(page.getByLabel("Doctor", { exact: true })).toHaveValue(plan.docA);
   });
 
@@ -68,7 +70,8 @@ test.describe.serial("R02 Monthly summary page", () => {
     await expect(visitsCard(page).locator("tbody tr")).toHaveCount(9);
     const searches = [];
     page.on("request", (r) => {
-      if (r.url().includes("/api/reports/opd/visits") && r.url().includes("q=")) searches.push(r.url());
+      if (r.url().includes("/api/reports/opd/visits") && r.url().includes("q="))
+        searches.push(r.url());
     });
     await page.getByLabel("Search", { exact: true }).pressSequentially("E2E Senior", { delay: 40 });
     await expect(visitsCard(page).locator("tbody tr")).toHaveCount(2);
@@ -88,7 +91,7 @@ test.describe.serial("R02 Monthly summary page", () => {
   test("5. picking a day lists only that day, and Reset clears it", async ({ page }) => {
     await open(page, { doctor: plan.docA, type: "all" });
     const byDay = page.getByRole("region", { name: "By day" });
-    await byDay.getByRole("button", { name: /2 Jun/ }).click();
+    await byDay.getByRole("button", { name: /02\/Jun/ }).click();
     await expect(page).toHaveURL(/day=2021-06-02/);
     await expect(visitsCard(page).locator("tbody tr")).toHaveCount(2);
     await page.getByRole("button", { name: "Reset filters" }).first().click();

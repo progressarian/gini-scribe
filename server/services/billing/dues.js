@@ -11,6 +11,7 @@ import {
 import { indiaToday } from "./categoryResolver.js";
 import { cleanDate, cleanMoney, wholeNumber } from "./common.js";
 import { httpError } from "./transaction.js";
+import { DATE_STYLE, excelDay } from "../../utils/excelDates.js";
 
 export const DUE_MONEY = `CROSS JOIN LATERAL (
     SELECT COALESCE((SELECT SUM(c.patient_payable) FROM bills c
@@ -274,7 +275,7 @@ export async function duesToday(db = pool, { all = false, q, show } = {}) {
 
 const COLUMNS = [
   { header: "Bill number", key: "bill_no", width: 20 },
-  { header: "Bill date", key: "bill_date", width: 12 },
+  { header: "Bill date", key: "bill_date", width: 12, style: DATE_STYLE },
   { header: "Days", key: "days", width: 8 },
   { header: "Patient", key: "patient_name", width: 28 },
   { header: "UHID", key: "file_no", width: 14 },
@@ -316,7 +317,7 @@ export async function exportDues(input = {}, db = pool) {
   for (const due of rows.map(shapeDue)) {
     ws.addRow({
       bill_no: due.bill_no,
-      bill_date: due.bill_date,
+      bill_date: excelDay(due.bill_date),
       days: due.days,
       patient_name: due.patient.name,
       file_no: due.patient.file_no,

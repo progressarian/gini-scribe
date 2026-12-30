@@ -8,6 +8,7 @@ import ConfirmModal from "../../components/ui/ConfirmModal.jsx";
 import VisitRowsTable from "../../components/crm/visits/VisitRowsTable.jsx";
 import FixFailedRows from "../../components/crm/visits/FixFailedRows.jsx";
 import { plural } from "../../components/crm/visits/visitText.js";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
 const STEPS = ["Upload", "Preview", "Done"];
 
@@ -366,13 +367,8 @@ function MyUploads({ uploads, onOpen, busy, onRetry }) {
             <div>
               <strong>{u.file_name}</strong>
               <span className="dimp__sub">
-                {new Date(u.created_at).toLocaleString("en-IN", {
-                  day: "2-digit",
-                  month: "short",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}{" "}
-                · {u.status === "cancelled" ? "Undone" : `${plural(u.imported, "visit")} imported`}
+                {formatDateTime(u.created_at, { padHour: true })} ·{" "}
+                {u.status === "cancelled" ? "Undone" : `${plural(u.imported, "visit")} imported`}
                 {u.failed ? ` · ${u.failed} failed` : ""}
               </span>
             </div>

@@ -1,28 +1,15 @@
 import HomeCollectionDatePicker from "../giniflow/HomeCollectionDatePicker.jsx";
 import { collectionDateOf } from "../../../shared/homeCollection.js";
 import "./HomeCollectionDateCell.css";
+import { formatWeekdayDate, formatDateTime } from "../../../shared/dateFormat.js";
 
 const todayIst = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 const day = (value) => String(value || "").slice(0, 10);
 
-const shortDay = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
+const shortDay = (iso) => formatWeekdayDate(iso);
 
-const stamp = (iso) =>
-  new Date(iso).toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "Asia/Kolkata",
-  });
+const stamp = (iso) => formatDateTime(iso, { padHour: true });
 
 function GivenLabDate({ date, dayBefore, passed }) {
   return (

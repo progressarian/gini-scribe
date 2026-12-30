@@ -1,3 +1,5 @@
+import { formatDate } from "../../../shared/dateFormat.js";
+
 export const MAX_RANGE_DAYS = 62;
 const MAX_LIMIT = 10_000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -48,10 +50,4 @@ export const patientParam = (value) => {
   return n;
 };
 
-export const longDay = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+export const longDay = (iso) => formatDate(iso);

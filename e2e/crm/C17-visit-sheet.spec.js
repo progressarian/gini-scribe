@@ -9,7 +9,8 @@ import {
   xlsxBuffer,
 } from "../helpers/crm.mjs";
 import { one, query } from "../helpers/db.mjs";
-import { addDays, ddmmyyyy, istDate, uploadWindow } from "../../server/crm/istPeriods.js";
+import { addDays, istDate, uploadWindow } from "../../server/crm/istPeriods.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 const today = istDate();
 const window = uploadWindow();
@@ -118,7 +119,7 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     expect(sheet.getColumn(1).hidden).toBe(true);
     const asha = list.find((r) => r["Doctor ID"] === mine[0].id);
     expect(asha).toMatchObject({ Today: 1, "This week": 1, "This month": 1 });
-    expect(asha["Last visit"]).toBe(ddmmyyyy(today));
+    expect(asha["Last visit"]).toBe(formatDate(today));
     const summary = rowsOf(book.getWorksheet("Summary"))[0];
     expect(summary).toMatchObject({
       Rep: "Rajesh Sharma",
@@ -133,7 +134,7 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     const sheet = book.getWorksheet("Visits");
     sheet.getRow(2).getCell("J").value = new Date(`${today}T00:00:00Z`);
     sheet.getRow(2).getCell("K").value = "Completed";
-    sheet.getRow(3).getCell("J").value = ddmmyyyy(today);
+    sheet.getRow(3).getCell("J").value = formatDate(today);
     sheet.getRow(3).getCell("K").value = "Doctor unavailable";
     sheet.getRow(3).getCell("M").value = "Positive";
     sheet.getRow(4).getCell("K").value = "Not visited";
@@ -175,9 +176,9 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
       [hospitalId, mine[0].id, users.rajesh.crmId],
     );
     const sheet = await xlsxBuffer([
-      { "Doctor ID": mine[0].id, "Visit date": ddmmyyyy(today), Status: "Completed" },
-      { "Doctor ID": mine[1].id, "Visit date": ddmmyyyy(today), Status: "Completed" },
-      { "Doctor ID": mine[1].id, "Visit date": ddmmyyyy(today), Status: "Doctor unavailable" },
+      { "Doctor ID": mine[0].id, "Visit date": formatDate(today), Status: "Completed" },
+      { "Doctor ID": mine[1].id, "Visit date": formatDate(today), Status: "Completed" },
+      { "Doctor ID": mine[1].id, "Visit date": formatDate(today), Status: "Doctor unavailable" },
     ]);
     const first = await upload(rajesh, sheet);
     expect(first.body.counts).toMatchObject({ ready: 1, already_logged: 2 });
@@ -191,18 +192,22 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     const { body } = await upload(
       rajesh,
       await xlsxBuffer([
-        { "Doctor ID": theirs[0].id, "Visit date": ddmmyyyy(today), Status: "Completed" },
-        { "Doctor ID": mine[0].id, "Visit date": ddmmyyyy(addDays(today, 1)), Status: "Completed" },
+        { "Doctor ID": theirs[0].id, "Visit date": formatDate(today), Status: "Completed" },
+        {
+          "Doctor ID": mine[0].id,
+          "Visit date": formatDate(addDays(today, 1)),
+          Status: "Completed",
+        },
         { "Doctor ID": mine[1].id, "Visit date": "yesterday", Status: "Completed" },
         {
           "Doctor ID": mine[2].id,
-          "Visit date": ddmmyyyy(addDays(window.from, -1)),
+          "Visit date": formatDate(addDays(window.from, -1)),
           Status: "Completed",
         },
-        { "Doctor ID": mine[2].id, "Visit date": ddmmyyyy(today), Status: "Maybe" },
+        { "Doctor ID": mine[2].id, "Visit date": formatDate(today), Status: "Maybe" },
         {
           "Doctor ID": mine[2].id,
-          "Visit date": ddmmyyyy(today),
+          "Visit date": formatDate(today),
           Status: "Completed",
           "Visit type": "Pigeon",
         },
@@ -213,8 +218,8 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     expect(reasons).toEqual([
       "This doctor is not assigned to you, or was removed from the CRM.",
       "Visit date is in the future.",
-      "Visit date must be a date like 21-10-2026.",
-      `Only visits from ${ddmmyyyy(window.from)} to today can be uploaded (this month and this week).`,
+      "Visit date must be a date like 21/Oct/2026.",
+      `Only visits from ${formatDate(window.from)} to today can be uploaded (this month and this week).`,
       "Status must be Completed, Doctor unavailable or Not visited.",
       "Choose a visit type from the list.",
     ]);
@@ -224,19 +229,19 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     const { body } = await upload(
       rajesh,
       await xlsxBuffer([
-        { Doctor: "chetan rao", "Visit date": ddmmyyyy(today), Status: "done" },
-        { Doctor: "Dr Same Name", "Visit date": ddmmyyyy(today), Status: "Completed" },
+        { Doctor: "chetan rao", "Visit date": formatDate(today), Status: "done" },
+        { Doctor: "Dr Same Name", "Visit date": formatDate(today), Status: "Completed" },
         {
           Doctor: "Dr Same Name",
           Area: "Phase 5",
-          "Visit date": ddmmyyyy(today),
+          "Visit date": formatDate(today),
           Status: "Completed",
         },
-        { Doctor: "Dr Nobody", "Visit date": ddmmyyyy(today), Status: "Completed" },
+        { Doctor: "Dr Nobody", "Visit date": formatDate(today), Status: "Completed" },
         {
           Doctor: "",
           Mobile: "+91 98111 00002",
-          "Visit date": ddmmyyyy(today),
+          "Visit date": formatDate(today),
           Status: "Completed",
         },
       ]),
@@ -259,7 +264,7 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     const { body } = await upload(
       rajesh,
       await xlsxBuffer([
-        { Doctor: "Dr Same Name", "Visit date": ddmmyyyy(today), Status: "Completed" },
+        { Doctor: "Dr Same Name", "Visit date": formatDate(today), Status: "Completed" },
         { Doctor: "Dr Chetan Rao", "Visit date": "32-13-2026", Status: "Completed" },
       ]),
     );
@@ -269,7 +274,7 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     const failed = rowsOf(book.worksheets[0]);
     expect(failed.map((r) => r.Reason)).toEqual([
       "More than one of your doctors is called Dr Same Name. Pick the doctor.",
-      "Visit date must be a date like 21-10-2026.",
+      "Visit date must be a date like 21/Oct/2026.",
     ]);
 
     const picker = await (await rajesh.get("/api/crm/visits/doctors?q=same")).json();
@@ -295,7 +300,7 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     const { body } = await upload(
       rajesh,
       await xlsxBuffer([
-        { "Doctor ID": mine[0].id, "Visit date": ddmmyyyy(today), Status: "Completed" },
+        { "Doctor ID": mine[0].id, "Visit date": formatDate(today), Status: "Completed" },
       ]),
     );
     const id = body.batch.id;
@@ -330,8 +335,8 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     const { body } = await upload(
       rajesh,
       await xlsxBuffer([
-        { "Doctor ID": mine[1].id, "Visit date": ddmmyyyy(today), Status: "Completed" },
-        { "Doctor ID": mine[2].id, "Visit date": ddmmyyyy(today), Status: "Completed" },
+        { "Doctor ID": mine[1].id, "Visit date": formatDate(today), Status: "Completed" },
+        { "Doctor ID": mine[2].id, "Visit date": formatDate(today), Status: "Completed" },
       ]),
     );
     await commitAll(rajesh, body.batch.id);
@@ -354,7 +359,7 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     const { body } = await upload(
       rajesh,
       await xlsxBuffer([
-        { "Doctor ID": mine[1].id, "Visit date": ddmmyyyy(today), Status: "Completed" },
+        { "Doctor ID": mine[1].id, "Visit date": formatDate(today), Status: "Completed" },
       ]),
     );
     await commitAll(rajesh, body.batch.id);
@@ -372,7 +377,7 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     const sheet = await xlsxBuffer(
       mine
         .slice(0, 3)
-        .map((d) => ({ "Doctor ID": d.id, "Visit date": ddmmyyyy(today), Status: "Completed" })),
+        .map((d) => ({ "Doctor ID": d.id, "Visit date": formatDate(today), Status: "Completed" })),
     );
     const a = await upload(rajesh, sheet, "a.xlsx");
     const b = await upload(rajesh, sheet, "b.xlsx");
@@ -390,7 +395,7 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     const visits = await upload(
       virender,
       await xlsxBuffer([
-        { Doctor: "Dr Nobody", "Visit date": ddmmyyyy(today), Status: "Completed" },
+        { Doctor: "Dr Nobody", "Visit date": formatDate(today), Status: "Completed" },
       ]),
     );
     expect(
@@ -413,7 +418,7 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     const { body } = await upload(
       rajesh,
       await xlsxBuffer([
-        { "Doctor ID": mine[0].id, "Visit date": ddmmyyyy(today), Status: "Completed" },
+        { "Doctor ID": mine[0].id, "Visit date": formatDate(today), Status: "Completed" },
       ]),
     );
     await commitAll(rajesh, body.batch.id);
@@ -459,7 +464,7 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
   test("16. CSV: blank rows keep row numbers, dates read day-first, Dr.Name matches", async () => {
     const csv = [
       "Doctor,Visit date,Status",
-      `Dr.Asha Kapoor,${ddmmyyyy(today)},Completed`,
+      `Dr.Asha Kapoor,${formatDate(today)},Completed`,
       ",,",
       `Balraj Singh,${today.slice(8)}/${today.slice(5, 7)}/${today.slice(0, 4)},Completed`,
       "Dr Chetan Rao,03/04/2026,Completed",
@@ -483,14 +488,14 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
       errorStyle: "warning",
       formulae: ["AND(ISNUMBER(J2),J2<=TODAY())"],
     });
-    expect(cell.numFmt).toBe("dd-mm-yyyy");
+    expect(cell.numFmt).toBe("dd/mmm/yyyy");
   });
 
   test("18. An upload that did not finish reading is hidden and cannot be imported", async () => {
     const { body } = await upload(
       rajesh,
       await xlsxBuffer([
-        { "Doctor ID": mine[0].id, "Visit date": ddmmyyyy(today), Status: "Completed" },
+        { "Doctor ID": mine[0].id, "Visit date": formatDate(today), Status: "Completed" },
       ]),
     );
     await query(`UPDATE crm.import_batches SET status = 'failed' WHERE id = $1`, [body.batch.id]);
@@ -508,7 +513,7 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     const { body } = await upload(
       rajesh,
       await xlsxBuffer([
-        { Doctor: "Dr Nobody", "Visit date": ddmmyyyy(today), Status: "Completed" },
+        { Doctor: "Dr Nobody", "Visit date": formatDate(today), Status: "Completed" },
       ]),
       encodeURIComponent('bad"name\r\nX-Injected: 1.xlsx'),
     );
@@ -530,7 +535,7 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
       [
         "Status must be Completed, Doctor unavailable or Not visited.",
         "No doctor of yours is called Dr Nobody. Pick the doctor.",
-        "Visit date must be a date like 21-10-2026.",
+        "Visit date must be a date like 21/Oct/2026.",
         "Choose an outcome from the list.",
       ].join(" "),
     );
@@ -541,30 +546,30 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     const { body } = await upload(
       rajesh,
       await xlsxBuffer([
-        { "Doctor ID": mine[0].id, "Visit date": ddmmyyyy(d), Status: "Completed" },
+        { "Doctor ID": mine[0].id, "Visit date": formatDate(d), Status: "Completed" },
         {
           "Doctor ID": mine[1].id,
-          "Visit date": ddmmyyyy(d),
+          "Visit date": formatDate(d),
           Status: "Completed",
-          "Next visit date": ddmmyyyy(addDays(d, 7)),
+          "Next visit date": formatDate(addDays(d, 7)),
         },
         {
           "Doctor ID": mine[2].id,
-          "Visit date": ddmmyyyy(d),
+          "Visit date": formatDate(d),
           Status: "Completed",
           "Next visit date": "whenever",
         },
         {
           "Doctor ID": mine[4].id,
-          "Visit date": ddmmyyyy(d),
+          "Visit date": formatDate(d),
           Status: "Completed",
-          "Next visit date": ddmmyyyy(d),
+          "Next visit date": formatDate(d),
         },
         {
           "Doctor ID": mine[3].id,
-          "Visit date": ddmmyyyy(d),
+          "Visit date": formatDate(d),
           Status: "Completed",
-          "Next visit date": ddmmyyyy(addDays(d, 400)),
+          "Next visit date": formatDate(addDays(d, 400)),
         },
       ]),
     );
@@ -577,7 +582,7 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
       ["failed", false, null],
     ]);
     expect(list.slice(2).map((r) => r.fail_reason)).toEqual([
-      "Next visit date must be a date like 21-10-2026.",
+      "Next visit date must be a date like 21/Oct/2026.",
       "Next visit date must be after the visit date.",
       "Next visit date must be within a year of the visit.",
     ]);
@@ -640,13 +645,13 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
       "Notes",
     ]);
     expect(sheet.getCell("N2").dataValidation.formulae).toEqual(["AND(ISNUMBER(N2),N2>J2)"]);
-    expect(sheet.getCell("N2").numFmt).toBe("dd-mm-yyyy");
+    expect(sheet.getCell("N2").numFmt).toBe("dd/mmm/yyyy");
     expect(book.getWorksheet("Lists").getColumn(4).values.filter(Boolean)).toEqual([]);
   });
 
   test("23. Recent uploads list only uploads that imported a visit", async () => {
     const sheet = await xlsxBuffer([
-      { "Doctor ID": mine[0].id, "Visit date": ddmmyyyy(today), Status: "Completed" },
+      { "Doctor ID": mine[0].id, "Visit date": formatDate(today), Status: "Completed" },
     ]);
     await upload(rajesh, sheet, "previewed-only.xlsx");
     const discarded = await upload(rajesh, sheet, "discarded.xlsx");
@@ -656,7 +661,7 @@ test.describe("CRM visit sheet: download, upload, undo", () => {
     await upload(
       rajesh,
       await xlsxBuffer([
-        { Doctor: "Dr Nobody", "Visit date": ddmmyyyy(today), Status: "Completed" },
+        { Doctor: "Dr Nobody", "Visit date": formatDate(today), Status: "Completed" },
       ]),
       "all-failed.xlsx",
     );

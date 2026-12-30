@@ -9,9 +9,10 @@ import {
 } from "../helpers/crm.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
 import { one, query } from "../helpers/db.mjs";
-import { addDays, ddmmyyyy, istDate } from "../../server/crm/istPeriods.js";
+import { addDays, istDate } from "../../server/crm/istPeriods.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
-const today = ddmmyyyy(istDate());
+const today = formatDate(istDate());
 
 test.describe("CRM visit sheet: the upload page", () => {
   let users;
@@ -256,7 +257,7 @@ test.describe("CRM visit sheet: the upload page", () => {
           "Doctor ID": mine[0].id,
           "Visit date": today,
           Status: "Completed",
-          "Next visit date": ddmmyyyy(addDays(istDate(), 7)),
+          "Next visit date": formatDate(addDays(istDate(), 7)),
         },
         {
           "Doctor ID": mine[1].id,
@@ -266,7 +267,7 @@ test.describe("CRM visit sheet: the upload page", () => {
         },
       ]),
     });
-    await expect(page.getByText(`Follow-up by ${ddmmyyyy(addDays(istDate(), 7))}`)).toBeVisible();
+    await expect(page.getByText(`Follow-up by ${formatDate(addDays(istDate(), 7))}`)).toBeVisible();
     await page.getByRole("button", { name: "Import 1 visit" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Import 1 visit" }).click();
     const fix = page.locator(".vsh__fix");

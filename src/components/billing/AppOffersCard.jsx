@@ -12,6 +12,7 @@ import { AppListEmpty, AppListError, AppListSkeleton } from "./AppListStates";
 import InfoTip from "../ui/InfoTip.jsx";
 import ToggleSwitch from "../ui/ToggleSwitch";
 import { requestErrorOf } from "./format";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const valueText = (o) =>
   o.kind === "percent" ? `${Number(o.value)}% off` : `₹${Number(o.value)} off`;
@@ -25,7 +26,9 @@ function whenText(o) {
 }
 
 const datesText = (o) =>
-  o.valid_from || o.valid_to ? `${o.valid_from ?? "…"} → ${o.valid_to ?? "…"}` : "Any date";
+  o.valid_from || o.valid_to
+    ? `${formatDate(o.valid_from) || "…"} → ${formatDate(o.valid_to) || "…"}`
+    : "Any date";
 
 function OfferRow({ offer, onEdit }) {
   const [confirming, setConfirming] = useState(false);

@@ -6,6 +6,7 @@ import { indiaToday } from "./categoryResolver.js";
 import { refuseRemovedItem } from "./removedDoctors.js";
 import { httpError, inTransaction } from "./transaction.js";
 import { auditFields, cleanFlag, hasField, INT_MAX, MONEY_MAX, readNumber } from "./common.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -76,7 +77,8 @@ const coversRest = (earlier, next) =>
   (next.valid_to === null ||
     (earlier.valid_to === null ? runsToYearEnd(next) : earlier.valid_to <= next.valid_to));
 
-const span = (row) => `${row.valid_from} to ${row.valid_to ?? "open-ended"}`;
+const span = (row) =>
+  `${formatDate(row.valid_from)} to ${formatDate(row.valid_to) || "open-ended"}`;
 
 async function checkCategory(client, code) {
   const { rows } = await client.query(
@@ -259,7 +261,7 @@ export async function deleteRate(input, ctx, db = pool) {
     if (!previous.length) {
       throw httpError(
         409,
-        `No rate ends on the day before ${deleted.valid_from}, so there is nothing to reopen`,
+        `No rate ends on the day before ${formatDate(deleted.valid_from)}, so there is nothing to reopen`,
       );
     }
     const { rows: reopened } = await client.query(

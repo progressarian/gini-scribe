@@ -6,6 +6,7 @@ import { assertTestDatabase } from "../../setup/guard.mjs";
 import { API_URL } from "../../setup/testEnv.mjs";
 import { desk, extraVisit, newTag, setUp, tearDown } from "../phase4/p4-bills-fixture.mjs";
 import { db, dropShifts, openDeskShift, prepareCategory } from "../phase4b/p4b-refunds.mjs";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 const bills = await import("../../../server/services/billing/bills.js");
@@ -17,13 +18,7 @@ const tag = newTag();
 const DAY_MS = 86400000;
 const dayBefore = (day, n) =>
   new Date(Date.parse(`${day}T00:00:00Z`) - n * DAY_MS).toISOString().slice(0, 10);
-const shownDate = (day) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const shownDate = (day) => formatDate(day);
 
 let ids;
 let past;

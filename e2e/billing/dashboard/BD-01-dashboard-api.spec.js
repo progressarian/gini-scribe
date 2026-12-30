@@ -576,7 +576,7 @@ test.describe.serial("BD-01 billing dashboard API", () => {
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(buffer);
     expect(book.worksheets[0].getCell("A3").value).toEqual(new Date(Date.UTC(2025, 1, 3)));
-    expect(book.worksheets[0].getCell("A3").numFmt).toBe("d-mmm-yyyy");
+    expect(book.worksheets[0].getCell("A3").numFmt).toBe("dd/mmm/yyyy");
     const total = mis.find((row) => row[0] === "Grand Total");
     const at = (name) => total[header.indexOf(name)];
     expect(at("Net Revenue")).toBe(data.total.net_revenue / 100);

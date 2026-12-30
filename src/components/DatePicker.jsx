@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import AnchoredPopover from "./ui/AnchoredPopover.jsx";
 import useDismissOnOutside from "../hooks/useDismissOnOutside.js";
 import { parseTypedDate } from "../utils/typedDate.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 // Lightweight custom calendar popover. value/onChange use ISO "YYYY-MM-DD".
 // minDate / maxDate are also "YYYY-MM-DD" (inclusive) and disable everything
@@ -62,12 +63,6 @@ function addMonths(d, n) {
   return new Date(d.getFullYear(), d.getMonth() + n, Math.min(d.getDate(), last));
 }
 
-function fmtDisplay(iso) {
-  const d = parseIso(iso);
-  if (!d) return "";
-  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-}
-
 export default function DatePicker({
   value,
   onChange,
@@ -77,6 +72,9 @@ export default function DatePicker({
   placeholder = "Select date",
   disabled = false,
   clearable = true,
+  className,
+  required = false,
+  autoFocus = false,
   style,
   activeStyle,
   label,
@@ -99,6 +97,7 @@ export default function DatePicker({
   const focusDay = useRef(false);
   const ownId = useId();
   const inputId = id || ownId;
+  const canClear = clearable && !required;
   const errorId = `${inputId}-error`;
 
   useDismissOnOutside(
@@ -119,6 +118,10 @@ export default function DatePicker({
     document.addEventListener("keydown", onEsc);
     return () => document.removeEventListener("keydown", onEsc);
   }, [open]);
+
+  useLayoutEffect(() => {
+    if (focused && draft === null) inputRef.current?.select();
+  }, [focused, value]);
 
   useEffect(() => {
     if (open) setView(startOfMonth(parseIso(value) || new Date()));
@@ -170,8 +173,8 @@ export default function DatePicker({
   };
 
   const outOfRangeMessage = () => {
-    const from = min ? fmtDisplay(toIso(min)) : "";
-    const to = max ? fmtDisplay(toIso(max)) : "";
+    const from = min ? formatDate(toIso(min)) : "";
+    const to = max ? formatDate(toIso(max)) : "";
     if (from && to) return `Choose a date from ${from} to ${to}.`;
     if (from) return `Choose ${from} or later.`;
     if (to) return `Choose ${to} or earlier.`;
@@ -187,9 +190,9 @@ export default function DatePicker({
   };
 
   const check = (text) => {
-    if (!text.trim()) return clearable ? { iso: "" } : { error: "Enter a date like 15/03/2027." };
+    if (!text.trim()) return canClear ? { iso: "" } : { error: "Enter a date like 15/Mar/2027." };
     const iso = parseTypedDate(text);
-    if (!iso) return { error: "Enter a date like 15/03/2027." };
+    if (!iso) return { error: "Enter a date like 15/Mar/2027." };
     const d = parseIso(iso);
     if (isClosed(d)) return { error: "The clinic is closed on that day." };
     if (isDisabled(d)) return { error: outOfRangeMessage() };
@@ -251,8 +254,7 @@ export default function DatePicker({
     }
   };
 
-  const onInputBlur = (e) => {
-    setFocused(false);
+  const onFieldBlur = (e) => {
     const next = e.relatedTarget;
     if (next && (calRef.current?.contains(next) || wrapperRef.current?.contains(next))) return;
     commit();
@@ -295,6 +297,14 @@ export default function DatePicker({
     new Date(view.getFullYear(), view.getMonth() + 1, 1) <=
       new Date(max.getFullYear(), max.getMonth(), 1);
 
+  const fieldStyle = {
+    ...style,
+    width: "100%",
+    boxSizing: "border-box",
+    paddingLeft: 32,
+    paddingRight: value && canClear && !disabled ? 28 : 8,
+  };
+
   const baseStyle = {
     width: "100%",
     padding: "9px 32px 9px 34px",
@@ -320,7 +330,11 @@ export default function DatePicker({
   };
 
   return (
-    <div ref={wrapperRef} style={{ position: "relative" }}>
+    <div
+      ref={wrapperRef}
+      onBlur={onFieldBlur}
+      style={{ position: "relative", minWidth: className === undefined ? undefined : 148 }}
+    >
       {label && (
         <label
           htmlFor={inputId}
@@ -341,10 +355,13 @@ export default function DatePicker({
           ref={inputRef}
           type="text"
           id={inputId}
+          className={className || undefined}
+          required={required}
+          autoFocus={autoFocus}
           autoComplete="off"
           spellCheck={false}
-          value={draft ?? (value ? fmtDisplay(value) : "")}
-          placeholder={focused ? "DD/MM/YYYY" : placeholder}
+          value={draft ?? formatDate(value)}
+          placeholder={focused ? "DD/MMM/YYYY" : placeholder}
           disabled={disabled}
           aria-label={ariaLabel || (!id && !label ? placeholder : undefined)}
           aria-invalid={error ? true : ariaInvalid}
@@ -359,10 +376,10 @@ export default function DatePicker({
             setFocused(true);
             e.target.select();
           }}
-          onBlur={onInputBlur}
+          onBlur={() => setFocused(false)}
           onClick={() => setOpen(true)}
           style={{
-            ...baseStyle,
+            ...(className === undefined ? baseStyle : fieldStyle),
             cursor: disabled ? "not-allowed" : "text",
             ...(error
               ? { borderColor: "#dc2626", boxShadow: "0 0 0 3px rgba(220,38,38,0.15)" }
@@ -406,7 +423,7 @@ export default function DatePicker({
         >
           <CalendarDays size={14} aria-hidden="true" />
         </button>
-        {value && !disabled && clearable && (
+        {value && !disabled && canClear && (
           <button
             type="button"
             onClick={(e) => {

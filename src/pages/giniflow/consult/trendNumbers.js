@@ -1,9 +1,9 @@
 import { dayText } from "../../../components/giniflow/lab/labDisplay";
+import { formatAxisDate } from "../../../../shared/dateFormat.js";
 
 export const timeOf = (day) => new Date(`${day}T00:00:00`).getTime();
 
-export const shortDay = (time) =>
-  new Date(time).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "2-digit" });
+export const shortDay = (time) => formatAxisDate(time);
 
 export const readingText = (point) =>
   point.second == null ? String(point.value) : `${point.value}/${point.second}`;

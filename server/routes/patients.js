@@ -44,6 +44,7 @@ import {
 } from "../services/genieImport.js";
 import { propagateToAllRows } from "./patientAuth.js";
 import { HEALTHRAY_NOTES_SQL } from "../services/healthray/notesRead.js";
+import { formatDate, formatDateText } from "../../shared/dateFormat.js";
 
 // Outbound Genie sync removed (2026-05-01): patients live in exactly one DB
 // (this scribe Postgres OR the Genie Supabase), and the patient app picks the
@@ -124,15 +125,15 @@ router.get("/patients/directory-export", requireCapability(CAP.ADMIN), async (re
       r.file_no || "",
       r.sex || "",
       r.age ?? "",
-      r.dob || "",
+      formatDateText(r.dob),
       r.phone || "",
       r.alt_phones || "",
       r.address || "",
       r.latest_doctor || "",
-      r.last_visit || "",
+      formatDateText(r.last_visit),
       r.most_seen_doctor || "",
       r.most_seen_visits || "",
-      r.registered_on || "",
+      formatDateText(r.registered_on),
       r.is_blocked ? "Yes" : "",
     ]);
 
@@ -371,12 +372,7 @@ router.get("/patients/:id", privateChart("id"), async (req, res) => {
       .filter((c) => c.con_data && (c.con_data.medications_confirmed || []).length > 0)
       .map((c) => {
         const cd = c.con_data;
-        const visitDate = c.visit_date
-          ? new Date(c.visit_date.toString().slice(0, 10) + "T12:00:00").toLocaleDateString(
-              "en-IN",
-              { day: "2-digit", month: "short", year: "numeric" },
-            )
-          : "";
+        const visitDate = c.visit_date ? formatDate(c.visit_date.toString().slice(0, 10)) : "";
         return {
           id: `consult_rx_${c.id}`,
           doc_type: "prescription",

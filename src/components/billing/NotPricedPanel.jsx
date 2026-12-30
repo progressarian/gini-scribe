@@ -12,6 +12,7 @@ import { toast } from "../../stores/uiStore";
 import Pagination from "../ui/Pagination";
 import InfoTip from "../ui/InfoTip.jsx";
 import { errorOf, rupees } from "./format";
+import { formatDateText } from "../../../shared/dateFormat.js";
 
 const REPORT_STATUS = {
   not_in_catalogue: "Not in the test catalogue",
@@ -351,7 +352,7 @@ function HealthrayRows({ rows }) {
             <td data-label="Kind">{r.kind}</td>
             <td data-label="Times billed">{r.times_billed}</td>
             <td data-label="HealthRay's usual amount">{usualAmount(r.amounts)}</td>
-            <td data-label="Last seen">{r.last_seen ?? r.added_on}</td>
+            <td data-label="Last seen">{formatDateText(r.last_seen ?? r.added_on)}</td>
             <td data-label="" className="bill-items__actions">
               <Link
                 className="flow-btn flow-btn-primary flow-btn-mini"

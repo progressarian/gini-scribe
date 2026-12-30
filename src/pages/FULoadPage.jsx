@@ -11,6 +11,7 @@ import useAlertStore from "../stores/alertStore.js";
 import { extractLab, extractImaging } from "../services/extraction.js";
 import AudioInput from "../components/AudioInput.jsx";
 import "./FULoadPage.css";
+import { formatDate } from "../../shared/dateFormat.js";
 
 export default function FULoadPage() {
   const navigate = useNavigate();
@@ -37,13 +38,8 @@ export default function FULoadPage() {
         <div className="fu-load__header-info">
           <div className="fu-load__header-title">Load — {patient.name || "Patient"}</div>
           <div className="fu-load__header-sub">
-            Visit #{(pfd?.consultations?.length || 0) + 1} •{" "}
-            {new Date().toLocaleDateString("en-IN", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            })}{" "}
-            • {conName || "Dr."}
+            Visit #{(pfd?.consultations?.length || 0) + 1} • {formatDate(new Date())} •{" "}
+            {conName || "Dr."}
           </div>
         </div>
         <span className="fu-load__header-step">Step 1/5</span>
@@ -130,12 +126,7 @@ export default function FULoadPage() {
                 <div
                   style={{ fontSize: 11, color: "#b45309", whiteSpace: "nowrap", marginLeft: 8 }}
                 >
-                  {a.created_at
-                    ? new Date(a.created_at).toLocaleDateString("en-IN", {
-                        day: "2-digit",
-                        month: "short",
-                      })
-                    : ""}
+                  {a.created_at ? formatDate(a.created_at) : ""}
                 </div>
               </div>
             ))}
@@ -430,13 +421,7 @@ export default function FULoadPage() {
         const loadedTests =
           labData?.panels?.flatMap((p) => p.tests.map((t) => t.test_name.toLowerCase())) || [];
         const testsDueDate = lastConData.follow_up?.tests_due_date;
-        const dueDateStr = testsDueDate
-          ? new Date(testsDueDate).toLocaleDateString("en-IN", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            })
-          : null;
+        const dueDateStr = testsDueDate ? formatDate(testsDueDate) : null;
         return (
           <div className="fu-load__ordered-tests">
             <div className="fu-load__ordered-tests-title">

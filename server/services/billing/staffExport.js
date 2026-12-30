@@ -3,17 +3,9 @@ import pool from "../../config/db.js";
 import { indiaToday } from "./categoryResolver.js";
 import { addTable, MONEY_FORMAT } from "./dashboardExport.js";
 import { EXPORT_PAYMENTS_MAX, rangePayments, staffDashboard } from "./staffDashboard.js";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
 const rupees = (paise) => (paise === null || paise === undefined ? null : paise / 100);
-const IST = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
-const moment = (value) => (value ? IST.format(new Date(value)) : "");
 
 function shiftStatus(shift) {
   if (shift.is_open) return shift.left_open ? "Left open" : "Open";
@@ -113,8 +105,8 @@ function addShifts(workbook, data) {
     headers,
     data.shifts.map((shift) => [
       shift.user.name ?? "",
-      moment(shift.opened_at),
-      shift.is_open ? "Open" : moment(shift.closed_at),
+      formatDateTime(shift.opened_at),
+      shift.is_open ? "Open" : formatDateTime(shift.closed_at),
       rupees(shift.opening_cash),
       rupees(shift.collected.cash),
       rupees(-shift.refunded.cash),
@@ -179,7 +171,7 @@ function addPayments(workbook, rows) {
     null,
     headers,
     rows.map((row) => [
-      moment(row.received_at),
+      formatDateTime(row.received_at),
       row.staff ?? "",
       row.receipt_no ?? "",
       row.patient_name ?? "",

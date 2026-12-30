@@ -13,14 +13,9 @@ import {
 import useSortableRows from "../../../hooks/useSortableRows";
 import { HOMA_FORMULAS, homaFor } from "../../../../shared/homa.js";
 import "./rxParameters.css";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
-const shortDate = (ymd) =>
-  new Date(`${ymd}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "2-digit",
-    timeZone: "UTC",
-  });
+const shortDate = (ymd) => formatDate(ymd);
 
 const keyFor = (label) =>
   `c-${String(label)

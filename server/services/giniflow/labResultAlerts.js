@@ -3,6 +3,7 @@ import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
 import { raiseNotifications, resolveNotificationsLike } from "../notifications.js";
 import { LAB_RESULT_FOLLOW_UP_DAYS, TESTS_OPTIONAL_SQL } from "./testsHold.js";
 import { IST_TODAY } from "./statusEngine.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 export const LAB_RESULT_ALERT_KIND = "lab_result_ready";
 const KEY_PREFIX = `${LAB_RESULT_ALERT_KIND}:`;
@@ -79,12 +80,7 @@ const testList = (tests) =>
     ? `${tests.slice(0, TESTS_SHOWN).join(", ")} +${tests.length - TESTS_SHOWN} more`
     : tests.join(", ");
 
-const visitDay = (isoDate) =>
-  new Date(`${isoDate}T00:00:00+05:30`).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    timeZone: "Asia/Kolkata",
-  });
+const visitDay = (isoDate) => formatDate(isoDate);
 
 const linkFor = (doctor, visitId) =>
   hasCapability(doctor, CAPABILITIES.GINIFLOW_STATION_DOCTOR)

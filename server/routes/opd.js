@@ -29,6 +29,7 @@ import { markMedicationVisitStatus } from "../services/medication/visitStatus.js
 import { blockWriteGuard } from "../middleware/blockWriteGuard.js";
 import { recordIdGuard } from "../middleware/recordIdGuard.js";
 import { opdRowIsMine, opdScope, scopeParams } from "../services/patientScope.js";
+import { formatDateTime, formatDateText } from "../../shared/dateFormat.js";
 
 // Blocked patients are hidden from working lists — nobody should be calling,
 // booking or preparing for them. They stay findable in /find and on the admin
@@ -1445,7 +1446,7 @@ router.get("/opd/cohort/export", async (req, res) => {
 
     const summary = [
       ["All-Time Patient Outcomes"],
-      ["Generated", new Date(data.generated_at).toLocaleString("en-IN")],
+      ["Generated", formatDateTime(data.generated_at)],
       ["Scope", "Every patient on record — no date filter"],
       [
         "Compared against",
@@ -1498,7 +1499,7 @@ router.get("/opd/cohort/export", async (req, res) => {
       LABEL[p.group] || p.group,
       p.reason || "",
       p.offTarget.map((k) => k.toUpperCase()).join(", "),
-      p.lastSeen || "",
+      formatDateText(p.lastSeen),
       ...MARKERS.flatMap((m) => [p.prev[m.key] ?? "", p.cur[m.key] ?? ""]),
     ]);
 

@@ -214,6 +214,7 @@ const SAME_PATIENT = (o, a) => `(${o}.patient_id = ${a}.patient_id OR ${o}.file_
 
 export const WAS_BOOKED = (a, d) =>
   `(COALESCE(${a}.booking_status, '') = 'booked'
+    OR COALESCE(${a}.booking_status = 'rescheduled' AND ${a}.preferred_date = ${d}, FALSE)
     OR EXISTS (
       SELECT 1 FROM appointments sib
        WHERE ${SAME_PATIENT("sib", a)}

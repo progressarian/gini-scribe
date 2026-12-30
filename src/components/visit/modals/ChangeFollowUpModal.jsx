@@ -2,6 +2,7 @@ import { memo, useState } from "react";
 import LabPlanField from "../../giniflow/LabPlanField.jsx";
 import { labPlanProblem } from "../../../../shared/followUp.js";
 import TextArea from "../../ui/TextArea.jsx";
+import DatePicker from "../../DatePicker.jsx";
 
 const PRESETS = [
   { label: "Tomorrow", days: 1 },
@@ -59,8 +60,8 @@ const ChangeFollowUpModal = memo(function ChangeFollowUpModal({
     setSelectedPreset(preset.label);
   };
 
-  const handleDateChange = (e) => {
-    setDate(e.target.value);
+  const handleDateChange = (day) => {
+    setDate(day);
     setSelectedPreset(null);
   };
 
@@ -104,7 +105,13 @@ const ChangeFollowUpModal = memo(function ChangeFollowUpModal({
         </div>
         <div className="mf">
           <label className="ml">Follow-up Date *</label>
-          <input className="mi" type="date" value={date} onChange={handleDateChange} />
+          <DatePicker
+            className="mi"
+            value={date}
+            onChange={handleDateChange}
+            ariaLabel="Follow-up Date"
+            yearNav
+          />
         </div>
         <div className="mf">
           <LabPlanField

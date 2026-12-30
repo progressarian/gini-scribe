@@ -13,7 +13,7 @@ import {
   unavailabilityFor,
 } from "./slots/dayView.js";
 import { sundayClosed, toMinutes } from "../../shared/slotTemplates.js";
-const ACTIVE_BOOKING_SQL = "status NOT IN ('cancelled','no_show')";
+export const ACTIVE_BOOKING_SQL = "status NOT IN ('cancelled','no_show')";
 
 const DONE_OR_INPROGRESS = ["cancelled", "no_show", "completed", "seen", "in_visit", "checkedin"];
 

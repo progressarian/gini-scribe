@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 // Shared "Blocked" pill. Derives everything from the block object returned by
 // usePatientBlockStatus, which the server has already redacted for the caller's
@@ -136,11 +137,7 @@ export default function BlockedBadge({ block, size = "md", onHistory }) {
 
 function fmtDate(v) {
   try {
-    return new Date(v).toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
+    return formatDate(v);
   } catch {
     return "";
   }

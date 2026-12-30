@@ -1,5 +1,6 @@
 import LoadingRows from "../../components/giniflow/LoadingRows";
 import Pagination from "../../components/ui/Pagination";
+import { formatDateTime, formatDate } from "../../../shared/dateFormat.js";
 
 export default function PrivacyTable({
   query,
@@ -72,12 +73,6 @@ export default function PrivacyTable({
   );
 }
 
-export const whenText = (at) =>
-  new Date(at).toLocaleString("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Kolkata",
-  });
+export const whenText = (at) => formatDateTime(at);
 
-export const dayText = (day) =>
-  new Date(`${day}T12:00:00`).toLocaleDateString("en-IN", { dateStyle: "medium" });
+export const dayText = (day) => formatDate(day);

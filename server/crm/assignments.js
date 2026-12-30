@@ -214,7 +214,7 @@ export async function assignmentsWorkbook(crmUser, filters = {}) {
     { header: "Area", key: "area", width: 18 },
     { header: "Territory", key: "territory", width: 16 },
     { header: "Assigned to", key: "owner", width: 22 },
-    { header: "Assigned on", key: "assigned_at", width: 18, style: { numFmt: "dd-mmm-yyyy" } },
+    { header: "Assigned on", key: "assigned_at", width: 18, style: { numFmt: "dd/mmm/yyyy" } },
     { header: "Assigned by", key: "assigned_by", width: 22 },
     { header: "Priority", key: "priority", width: 14 },
   ];

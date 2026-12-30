@@ -16,6 +16,7 @@ import CardTitle from "../../components/pharmacy/CardTitle";
 import SearchBox from "../../components/ui/SearchBox";
 import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
 import PharmacyTabs from "../../components/pharmacy/PharmacyTabs";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
 const TABS = [
   { key: "requests", icon: CreditCard, label: "Credit requests" },
@@ -38,15 +39,7 @@ const CREDIT_BADGE = {
   withdrawn: "out",
 };
 
-const moment = (value) =>
-  value
-    ? new Date(value).toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "";
+const moment = (value) => formatDateTime(value, { padHour: true });
 
 function TableState({ query, empty, children }) {
   if (query.isError) {

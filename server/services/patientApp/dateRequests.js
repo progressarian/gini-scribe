@@ -14,6 +14,7 @@ import { offDaysFor } from "../slots/profileRules.js";
 import { indiaToday } from "../billing/categoryResolver.js";
 import { nextVisitFor } from "./nextVisit.js";
 import { confirmationFor } from "./visitConfirmations.js";
+import { formatWeekdayDate } from "../../../shared/dateFormat.js";
 
 export const KINDS = ["visit", "lab"];
 export const STATUSES = ["pending", "approved", "rejected", "cancelled"];
@@ -32,13 +33,7 @@ const addDays = (iso, days) => {
 const isDay = (value) =>
   DAY.test(value || "") && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
 
-const longDay = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
+const longDay = (iso) => formatWeekdayDate(iso, { long: true });
 
 // The marker staff see in the change log and on /ghm, so a date moved for the
 // patient is never mistaken for one the desk chose on its own.

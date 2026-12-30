@@ -4,6 +4,7 @@ import { NEEDED_REASON_LABEL, RX_NOT_GIVEN_REASON_LABEL } from "../../../shared/
 import { medicineKey } from "./stockMatch.js";
 import { applyRows, previewRows, problemRows, readSheet, sheetFile } from "./sheetImport.js";
 import { asNumber, asText, isoDate, nameKey } from "./sheetValues.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 export const NEEDED_COLUMNS = [
   { field: "medicine_name", header: "Medicine name", width: 36, required: true },
@@ -80,7 +81,7 @@ const spec = {
         {
           id: r.id,
           values: { qty_units: r.qty_units, note: r.note },
-          label: `Added earlier for ${r.needed_on}`,
+          label: `Added earlier for ${formatDate(r.needed_on)}`,
           addable: true,
         },
       ]),
@@ -209,8 +210,8 @@ export async function neededReportFile(filters, list) {
       patients: item.patients,
       ...Object.fromEntries(reasonCodes.map((code) => [code, item.reasons[code] ?? null])),
       qty: item.qtyUnits,
-      notes: item.notes.map((n) => `${n.date}: ${n.text}`).join("\n"),
-      last: item.lastPrescribed,
+      notes: item.notes.map((n) => `${formatDate(n.date)}: ${n.text}`).join("\n"),
+      last: formatDate(item.lastPrescribed),
       ordered: item.ordered ? `${item.ordered.by ?? "Yes"}` : "",
     })),
   });

@@ -241,7 +241,7 @@ test.describe.serial("G166 prescription layout settings reach every prescription
       }),
     );
     expect(html).toContain("As issued");
-    expect(html).toContain("5 January 2026");
+    expect(html).toContain("05/Jan/2026");
     expect(html).toContain("E2E Layout Hospital");
   });
 

@@ -2,16 +2,9 @@ import BlockedBadge from "../ui/BlockedBadge";
 import { PatientRow } from "../giniflow/lab/LabCards";
 import { countOf } from "../giniflow/lab/labDisplay";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
-const showDate = (date) =>
-  date.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "Asia/Kolkata",
-  });
-
-const visitDay = (value) => showDate(new Date(`${String(value).slice(0, 10)}T12:00:00+05:30`));
+const visitDay = (value) => formatDate(String(value).slice(0, 10));
 
 export default function FindPatientRow({ patient, block, canBlock, onOpen, onBlock, onFamily }) {
   const age = patient.current_age ?? patient.age;
@@ -29,7 +22,7 @@ export default function FindPatientRow({ patient, block, canBlock, onOpen, onBlo
       meta={[
         [age != null && `${age}Y`, patient.sex?.charAt(0)].filter(Boolean).join("/"),
         patient.phone,
-        patient.created_at && `Registered ${showDate(new Date(patient.created_at))}`,
+        patient.created_at && `Registered ${formatDate(new Date(patient.created_at))}`,
       ]}
       side={
         <>

@@ -1,15 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import ConfirmModal from "../../ui/ConfirmModal.jsx";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
 const dayText = (item) => {
   const day =
     item.meta?.visit_date || item.visit.visit_date || item.visit.occurred_at?.slice(0, 10);
   if (!day) return "";
-  return new Date(`${day.slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-  });
+  return formatDate(day.slice(0, 10));
 };
 
 const reasonText = (item) => {

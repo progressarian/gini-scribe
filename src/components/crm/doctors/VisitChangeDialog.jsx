@@ -9,8 +9,8 @@ import {
   VISIT_TYPES,
 } from "../../../../shared/crmVocab.js";
 import TextArea from "../../ui/TextArea.jsx";
-
-const ddmmyyyy = (day) => (day ? day.split("-").reverse().join("-") : "");
+import { formatDate } from "../../../../shared/dateFormat.js";
+import DatePicker from "../../DatePicker.jsx";
 
 export default function VisitChangeDialog({ mode, visit, doctor, viewerId, onClose, onDone }) {
   const open = Boolean(mode && visit);
@@ -76,7 +76,7 @@ export default function VisitChangeDialog({ mode, visit, doctor, viewerId, onClo
 
   if (!open || !form) return null;
 
-  const dateLabel = ddmmyyyy(visit.visit_day);
+  const dateLabel = formatDate(visit.visit_day);
   const reasonField = needsReason && (
     <label className="dfm__field">
       <span className="dfm__label">Reason for the change</span>
@@ -142,13 +142,14 @@ export default function VisitChangeDialog({ mode, visit, doctor, viewerId, onClo
           </label>
           <label className="dfm__field">
             <span className="dfm__label">Visit date</span>
-            <input
+            <DatePicker
               className="rep__input"
-              type="date"
               value={form.visit_date}
-              min={range?.from}
-              max={range?.to}
-              onChange={set("visit_date")}
+              minDate={range?.from}
+              maxDate={range?.to}
+              onChange={(day) => set("visit_date")({ target: { value: day } })}
+              ariaLabel="Visit date"
+              yearNav
             />
           </label>
           <label className="dfm__field">
@@ -197,12 +198,13 @@ export default function VisitChangeDialog({ mode, visit, doctor, viewerId, onClo
           </label>
           <label className="dfm__field">
             <span className="dfm__label">Next visit date</span>
-            <input
+            <DatePicker
               className="rep__input"
-              type="date"
               value={form.next_visit_date}
-              min={form.visit_date}
-              onChange={set("next_visit_date")}
+              minDate={form.visit_date}
+              onChange={(day) => set("next_visit_date")({ target: { value: day } })}
+              ariaLabel="Next visit date"
+              yearNav
             />
           </label>
           {reasonField}

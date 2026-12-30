@@ -41,6 +41,7 @@ import { useAppDateRequests } from "../../../queries/hooks/useDateRequests";
 import "./HomePlanPanel.css";
 import TextArea from "../../ui/TextArea.jsx";
 import { doctorLabel } from "../../../../shared/labOnly.js";
+import { formatDateTime, formatWeekdayDate } from "../../../../shared/dateFormat.js";
 
 const errorText = (e, fallback) => e?.response?.data?.error || fallback;
 
@@ -52,14 +53,7 @@ const shiftDay = (iso, days) => {
   return at.toISOString().slice(0, 10);
 };
 
-const SHORT_DAY = new Intl.DateTimeFormat("en-IN", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
-
-const shortDay = (iso) => SHORT_DAY.format(new Date(`${iso}T00:00:00Z`));
+const shortDay = (iso) => formatWeekdayDate(iso);
 
 const STATES = [
   {
@@ -93,17 +87,7 @@ const ALL_TILE = { key: "all", label: "All", sub: "on this list", icon: Layers, 
 const stateOf = (row) =>
   row.home_collection_refused_at ? "refused" : row.sample?.site ? "collected" : "pending";
 
-const stamp = (iso) =>
-  iso
-    ? new Date(iso).toLocaleString("en-IN", {
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
-        timeZone: "Asia/Kolkata",
-      })
-    : "";
+const stamp = (iso) => formatDateTime(iso, { padHour: true });
 
 function EditableText({ label, who, value, emptyText, addText, onSave }) {
   const [editing, setEditing] = useState(false);

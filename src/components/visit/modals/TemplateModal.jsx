@@ -1,4 +1,5 @@
 import { memo, useCallback, useState } from "react";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
 const TEMPLATES = {
   insulin_titration: {
@@ -255,11 +256,7 @@ const TEMPLATES = {
 };
 
 function buildTemplatePrintHTML(template, patient) {
-  const today = new Date().toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  const today = formatDate(new Date());
   let sectionsHTML = "";
   for (const section of template.content) {
     sectionsHTML += `<div style="margin-bottom:16px">

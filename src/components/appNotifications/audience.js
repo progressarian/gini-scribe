@@ -1,3 +1,5 @@
+import { formatDate } from "../../../shared/dateFormat.js";
+
 export const AUDIENCE_MODES = [
   { value: "all", label: "All app patients", description: "Everyone who can open the app" },
   {
@@ -123,8 +125,11 @@ export function filtersOf(a) {
   return filters;
 }
 
-const rangeText = ({ from, to }) =>
-  from && to ? `${from} to ${to}` : from ? `from ${from}` : to ? `until ${to}` : "";
+const rangeText = ({ from, to }) => {
+  if (from && to) return `${formatDate(from)} to ${formatDate(to)}`;
+  if (from) return `from ${formatDate(from)}`;
+  return to ? `until ${formatDate(to)}` : "";
+};
 const join = (...parts) => parts.filter(Boolean).join(", ");
 
 export function audienceText(filters = {}, options) {

@@ -206,7 +206,7 @@ test.describe.serial("V07 visit notes tab — list and per-visit prescription pr
     await expect(page.getByText("Imported from HealthRay")).toHaveCount(0);
 
     const older = notes.nth(1);
-    const toggle = older.getByRole("button", { name: /^12 Jan 2026/ });
+    const toggle = older.getByRole("button", { name: /^12\/Jan\/2026/ });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(older.getByText("HealthRay visit note")).toBeHidden();
     await toggle.click();

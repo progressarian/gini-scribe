@@ -16,6 +16,7 @@ import { paise } from "../../../shared/labPayment.js";
 import { HEALTHRAY_MODE, NEFT_MODE, PREPAID_MODE } from "../../../shared/billingVocab.js";
 import { clearedInWindow } from "./clearedMoney.js";
 import { indiaToday } from "./categoryResolver.js";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
 export const PAYMENT_MODES = ["cash", "card", "upi"];
 export const TAKE_MODES = [...PAYMENT_MODES, NEFT_MODE];
@@ -29,14 +30,6 @@ const LIST_LIMIT = 200;
 export const STATUSES = ["open", "closed"];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const IST_MOMENT = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
-const istMoment = (value) => IST_MOMENT.format(value instanceof Date ? value : new Date(value));
 
 export function cleanUuid(value, label) {
   const text = typeof value === "string" ? value.trim() : "";
@@ -338,7 +331,7 @@ async function alreadyOpenError(client, userId) {
     `SELECT opened_at FROM cash_shifts WHERE user_id = $1 AND closed_at IS NULL`,
     [userId],
   );
-  const started = rows[0] ? ` It started on ${istMoment(rows[0].opened_at)}.` : "";
+  const started = rows[0] ? ` It started on ${formatDateTime(rows[0].opened_at)}.` : "";
   return httpError(409, `A shift is already open for this desk.${started} Close it first.`);
 }
 
@@ -629,7 +622,7 @@ export async function closeShift(id, input = {}, ctx, db = pool) {
     if (!rows.length) throw httpError(404, "That shift no longer exists");
     const current = rows[0];
     if (current.closed_at) {
-      throw httpError(409, `That shift was already closed on ${istMoment(current.closed_at)}`);
+      throw httpError(409, `That shift was already closed on ${formatDateTime(current.closed_at)}`);
     }
     if (current.user_id !== actorId && !closesAnyDesk(ctx)) {
       throw httpError(403, "That shift belongs to another desk");

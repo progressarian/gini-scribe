@@ -2,6 +2,7 @@ import { MessageCircle, NotebookPen, Pill } from "lucide-react";
 import Ico from "../giniflow/Ico";
 import { useEffect, useState } from "react";
 import api from "../../services/api";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 // Renders the medication-compliance summary shown on /visit. ONE shared
 // box — patient (mobile) and coordinator (web OPD) both read & write
@@ -19,7 +20,7 @@ function fmtSubmitted(iso) {
     d.getDate() === now.getDate();
   const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   if (sameDay) return `Today ${time}`;
-  const date = d.toLocaleDateString([], { day: "numeric", month: "short" });
+  const date = formatDate(d);
   return `${date} ${time}`;
 }
 

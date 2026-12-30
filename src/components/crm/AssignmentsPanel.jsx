@@ -10,11 +10,9 @@ import Dropdown from "../ui/Dropdown.jsx";
 import { FilterSelect } from "./home/ListToolbar.jsx";
 import { PRIORITY_OPTIONS } from "./home/options.js";
 import { doctorPriorityMeta } from "../../../shared/crmVocab.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
-const dateText = (v) =>
-  v
-    ? new Date(v).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
-    : "";
+const dateText = (v) => formatDate(v);
 
 export default function AssignmentsPanel() {
   const navigate = useNavigate();

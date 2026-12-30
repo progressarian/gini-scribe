@@ -10,6 +10,7 @@ import { useSendReply } from "../queries/hooks/useSendReply";
 import { qk } from "../queries/keys";
 import "./MessagesPage.css";
 import TextArea from "../components/ui/TextArea.jsx";
+import { formatDate } from "../../shared/dateFormat.js";
 
 // Doctor inbox. Lists only conversations where the current logged-in doctor
 // is the participant. Each row is a distinct (patient, this-doctor) thread
@@ -255,12 +256,7 @@ export default function MessagesPage() {
                     <div className="messages__thread-meta">
                       {unread > 0 && <div className="messages__thread-badge">{unread} new</div>}
                       {c.last_message_at && (
-                        <div className="messages__thread-date">
-                          {new Date(c.last_message_at).toLocaleDateString("en-IN", {
-                            day: "2-digit",
-                            month: "short",
-                          })}
-                        </div>
+                        <div className="messages__thread-date">{formatDate(c.last_message_at)}</div>
                       )}
                     </div>
                   </div>

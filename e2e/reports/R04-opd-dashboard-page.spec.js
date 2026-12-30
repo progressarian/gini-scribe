@@ -227,8 +227,8 @@ test.describe.serial("R04 OPD dashboard page", () => {
     await open(page, custom("&group=day"));
     await page.getByRole("region", { name: "Visits by day" }).getByText("Show as table").click();
     const table = page.getByRole("table", { name: "Visits by period" });
-    await expect(table.getByRole("row", { name: /^1 Mar/ }).getByRole("link")).toHaveCount(0);
-    await expect(table.getByRole("row", { name: /^2 Mar/ }).getByRole("link")).toHaveCount(1);
+    await expect(table.getByRole("row", { name: /^01\/Mar/ }).getByRole("link")).toHaveCount(0);
+    await expect(table.getByRole("row", { name: /^02\/Mar/ }).getByRole("link")).toHaveCount(1);
     const box = await page
       .getByRole("region", { name: "Visits by day" })
       .locator(".recharts-wrapper")

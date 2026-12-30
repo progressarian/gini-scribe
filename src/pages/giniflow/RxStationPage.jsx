@@ -71,6 +71,7 @@ import ListResizer, { useListWidth } from "../../components/ui/ListResizer";
 import "../../components/giniflow/lab/labRoom.css";
 import "./RxStationPage.css";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatWeekdayDate, formatDateTime } from "../../../shared/dateFormat.js";
 
 const QUEUE_WIDTH = { min: 320, max: 720, initial: 440, key: "giniflow.rx.queueWidth" };
 const DONE_WIDTH = { min: 320, max: 720, initial: 420, key: "giniflow.rx.doneWidth" };
@@ -89,20 +90,10 @@ const visitLabel = (visitDate, today) => {
   if (!visitDate) return "";
   if (visitDate === today) return "Today";
   if (today && visitDate === shiftDay(today, -1)) return "Yesterday";
-  return new Date(`${visitDate}T00:00:00`).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
+  return formatWeekdayDate(visitDate);
 };
 
-const clock = (iso) =>
-  new Date(iso).toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+const clock = (iso) => formatDateTime(iso);
 
 const whatsappHref = (phone, name) => {
   const local = toLocal10(phone);

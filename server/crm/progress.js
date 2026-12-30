@@ -25,13 +25,13 @@ import {
   addDays,
   addMonths,
   daysBetween,
-  ddmmyyyy,
   istDate,
   istDayOf,
   mondayOf,
   monthEndOf,
   monthStartOf,
 } from "./istPeriods.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 const PAGE_SIZE = 50;
 const MONTHS_DEFAULT = 6;
@@ -141,7 +141,7 @@ async function resolveIn(sql, crmUser, query = {}) {
     const from = String(query.from ?? "");
     const to = String(query.to ?? "");
     if (!realDay(from) || !realDay(to)) {
-      throw new ProgressError("Choose a From and To date, like 01-10-2026.");
+      throw new ProgressError("Choose a From and To date, like 01/Oct/2026.");
     }
     if (from > to) throw new ProgressError("The From date must be on or before the To date.");
     if (to > today) throw new ProgressError("The To date cannot be in the future.");
@@ -378,12 +378,12 @@ function buckets(from, to, group) {
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-function bucketLabel(start, group, withYear) {
-  const [y, m, d] = start.split("-").map(Number);
-  const year = withYear ? ` ${y}` : "";
-  if (group === "month") return `${MONTHS[m - 1]} ${y}`;
-  if (group === "week") return `Week of ${d} ${MONTHS[m - 1]}${year}`;
-  return `${d} ${MONTHS[m - 1]}${year}`;
+function bucketLabel(start, group) {
+  if (group === "month") {
+    const [y, m] = start.split("-").map(Number);
+    return `${MONTHS[m - 1]} ${y}`;
+  }
+  return group === "week" ? `Week of ${formatDate(start)}` : formatDate(start);
 }
 
 const trendSql = `SELECT x.start, x.executive_id,
@@ -419,14 +419,13 @@ function trendFrom(rows, f, index) {
     (start) =>
       f.group !== "day" || !isSunday(start) || rows.some((r) => r.start === start && r.visits),
   );
-  const withYear = (all[0] ?? f.from).slice(0, 4) !== f.to.slice(0, 4);
   return all.map((start) => {
     const here = rows.filter((r) => r.start === start);
     const total = here.find((r) => r.executive_id == null);
     const from = start < f.from ? f.from : start;
     return {
       start,
-      label: bucketLabel(start, f.group, withYear),
+      label: bucketLabel(start, f.group),
       working_days: workingDays(index, f.repIds, from, bucketEnd(start, f.group, f.to)).total
         .working,
       off: f.group === "day" ? dayOff(index, f.repIds, start) : null,
@@ -805,7 +804,7 @@ const offText = (off) =>
             : "Leave";
 
 const outcomeLabel = (v) => VISIT_OUTCOMES.find((o) => o.value === v)?.label ?? "";
-const istDateOf = (ts) => (ts ? ddmmyyyy(istDate(new Date(ts))) : "");
+const istDateOf = (ts) => (ts ? formatDate(istDate(new Date(ts))) : "");
 
 export async function progressWorkbook(crmUser, query) {
   const report = await progressReport(crmUser, query);
@@ -845,9 +844,9 @@ export async function progressWorkbook(crmUser, query) {
   const summary = book.addWorksheet("Summary");
   summary.columns = [
     { header: "Measure", key: "label", width: 34 },
-    { header: `${ddmmyyyy(filters.from)} to ${ddmmyyyy(filters.to)}`, key: "now", width: 24 },
+    { header: `${formatDate(filters.from)} to ${formatDate(filters.to)}`, key: "now", width: 24 },
     {
-      header: `Previous: ${ddmmyyyy(filters.previous.from)} to ${ddmmyyyy(filters.previous.to)}`,
+      header: `Previous: ${formatDate(filters.previous.from)} to ${formatDate(filters.previous.to)}`,
       key: "before",
       width: 30,
     },

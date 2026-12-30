@@ -20,15 +20,9 @@ import RemoveReportPdfDialog from "./RemoveReportPdfDialog";
 import { FinishWithoutRest } from "./ResultProgress";
 import "./labDialogs.css";
 import "./LabResultsFooter.css";
+import { formatDateTime } from "../../../../shared/dateFormat.js";
 
-const timeText = (at) =>
-  new Date(at).toLocaleString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+const timeText = (at) => formatDateTime(at);
 
 const statusText = (report, toApprove, clearing) => {
   if (toApprove.length || clearing.length)

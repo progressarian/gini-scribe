@@ -102,6 +102,7 @@ import { isTwoDoctorRefusal, refusalOr } from "../lib/twoDoctorRefusal";
 import { useVisitMutations } from "../hooks/useVisitMutations";
 import { resolveLabPlan } from "../stores/planStore";
 import { printMedCard } from "../components/visit/medCardPrint";
+import { formatDateText } from "../../shared/dateFormat.js";
 
 // ── Tab definitions ──
 const SY_STATUS_OPTS = [
@@ -631,7 +632,10 @@ function VisitSymptomsSection({ symptoms = [], onAddSymptom, onStatusChange }) {
             <div className="subsec">Active / Historical — Update Status</div>
             <div className="syg">
               {symptoms.map((sy) => {
-                const meta = [sy.related_to, sy.since_date ? `Since ${sy.since_date}` : ""]
+                const meta = [
+                  sy.related_to,
+                  sy.since_date ? `Since ${formatDateText(sy.since_date)}` : "",
+                ]
                   .filter(Boolean)
                   .join(" · ");
                 return (
@@ -2582,7 +2586,7 @@ export default function VisitPage() {
                     name: d.name,
                     status: d.status === "Absent" ? "Resolved" : "Active",
                     category: "primary",
-                    notes: [d.details, d.since ? `Since ${d.since}` : null]
+                    notes: [d.details, d.since ? `Since ${formatDateText(d.since)}` : null]
                       .filter(Boolean)
                       .join(" · "),
                   })),

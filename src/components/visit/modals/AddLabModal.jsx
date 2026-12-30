@@ -1,4 +1,5 @@
 import { memo, useState } from "react";
+import DatePicker from "../../DatePicker.jsx";
 
 const AddLabModal = memo(function AddLabModal({ onClose, onSubmit, existingLab = null }) {
   const isEdit = !!existingLab?.id;
@@ -48,11 +49,12 @@ const AddLabModal = memo(function AddLabModal({ onClose, onSubmit, existingLab =
           </div>
           <div className="mf">
             <label className="ml">Date of test</label>
-            <input
+            <DatePicker
               className="mi"
-              type="date"
               value={form.test_date}
-              onChange={(e) => set("test_date", e.target.value)}
+              onChange={(day) => set("test_date", day)}
+              ariaLabel="Date of test"
+              yearNav
             />
           </div>
         </div>

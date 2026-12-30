@@ -33,6 +33,7 @@ export default function SlotLimitsPanel({
   onApply,
   onReset,
   onCancel,
+  children,
 }) {
   const [values, setValues] = useState(toText(caps));
   const [scope, setScope] = useState(scopes?.[0]?.[0] ?? null);
@@ -167,6 +168,8 @@ export default function SlotLimitsPanel({
             })}
           </div>
         </section>
+
+        {children}
 
         {scopes && (
           <fieldset className="docmgmt-limitsection docmgmt-scopes">

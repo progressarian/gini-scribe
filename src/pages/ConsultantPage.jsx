@@ -18,6 +18,8 @@ import Err from "../components/Err.jsx";
 import ScribeLabPlan from "../components/ScribeLabPlan.jsx";
 import { sa, ts } from "../config/constants.js";
 import TextArea from "../components/ui/TextArea.jsx";
+import { formatWeekdayDate } from "../../shared/dateFormat.js";
+import DatePicker from "../components/DatePicker.jsx";
 
 export default function ConsultantPage() {
   const navigate = useNavigate();
@@ -680,10 +682,10 @@ export default function ConsultantPage() {
         }}
       >
         <span style={{ fontSize: 10, fontWeight: 700, color: "#1e40af" }}>📅 Next Visit:</span>
-        <input
-          type="date"
+        <DatePicker
+          className=""
           value={nextVisitDate}
-          onChange={(e) => setNextVisitDate(e.target.value)}
+          onChange={setNextVisitDate}
           style={{
             padding: "4px 8px",
             border: "1px solid #bfdbfe",
@@ -691,15 +693,12 @@ export default function ConsultantPage() {
             fontSize: 11,
             fontWeight: 600,
           }}
+          ariaLabel="Next Visit"
+          yearNav
         />
         {nextVisitDate && (
           <span style={{ fontSize: 10, color: "#059669", fontWeight: 600 }}>
-            {new Date(nextVisitDate).toLocaleDateString("en-IN", {
-              weekday: "short",
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            })}
+            {formatWeekdayDate(nextVisitDate)}
           </span>
         )}
       </div>

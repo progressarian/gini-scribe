@@ -3,12 +3,13 @@ import { createPortal } from "react-dom";
 import { claimSubtotals } from "../../../../shared/claimsRegister";
 import { fromPaise } from "../format";
 import { billsText, indiaToday } from "./claimText";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
 export default function PrintableClaims({ rows, totals, filters }) {
   const groups = useMemo(() => claimSubtotals(rows), [rows]);
   const scope = [
-    filters.from ? `from ${filters.from}` : null,
-    filters.to ? `to ${filters.to}` : null,
+    filters.from ? `from ${formatDate(filters.from)}` : null,
+    filters.to ? `to ${formatDate(filters.to)}` : null,
     filters.payer || null,
   ]
     .filter(Boolean)
@@ -38,7 +39,7 @@ export default function PrintableClaims({ rows, totals, filters }) {
                 {doctor.rows.map((row) => (
                   <tr key={row.bill_id}>
                     <td>{row.bill_no}</td>
-                    <td>{row.bill_date}</td>
+                    <td>{formatDate(row.bill_date)}</td>
                     <td>{row.patient_name}</td>
                     <td>{row.uhid}</td>
                     <td>{row.bill_codes.join(", ")}</td>

@@ -1,4 +1,5 @@
 import { METHOD_LABEL, paise } from "./discountText";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const signed = (amount) =>
   amount < 0 ? `−${paise(-amount)}` : amount > 0 ? `+${paise(amount)}` : paise(0);
@@ -61,7 +62,7 @@ export default function RuleTestResult({ result, stale = false }) {
     >
       <p className="disc-result__head">
         Priced as <strong>{categoryName}</strong>
-        {result.payer_name ? ` · claim to ${result.payer_name}` : ""} · {result.date}
+        {result.payer_name ? ` · claim to ${result.payer_name}` : ""} · {formatDate(result.date)}
       </p>
       {result.warnings?.length ? (
         <ul className="disc-result__warnings" aria-label="Warnings">

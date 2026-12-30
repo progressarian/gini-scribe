@@ -152,7 +152,7 @@ test.describe("CRM progress: numbers, scope and validation", () => {
     expect(week.buckets[0]).toMatchObject({
       start: "2026-08-31",
       visits: 2,
-      label: "Week of 31 Aug",
+      label: "Week of 31/Aug/2026",
     });
     expect(week.buckets[1]).toMatchObject({ start: "2026-09-07", visits: 1 });
     const month = (await report(virender, { ...SEP, group: "month" })).body.trend;
@@ -248,8 +248,8 @@ test.describe("CRM progress: numbers, scope and validation", () => {
       [{ from: "2026-09-30", to: "2026-09-01" }, "The From date must be on or before the To date."],
       [{ from: "2026-09-01", to: addDays(istDate(), 1) }, "The To date cannot be in the future."],
       [{ from: "2025-01-01", to: "2026-09-01" }, "Choose a range of one year or less."],
-      [{ from: "2026-02-30", to: "2026-03-01" }, "Choose a From and To date, like 01-10-2026."],
-      [{ period: "custom" }, "Choose a From and To date, like 01-10-2026."],
+      [{ from: "2026-02-30", to: "2026-03-01" }, "Choose a From and To date, like 01/Oct/2026."],
+      [{ period: "custom" }, "Choose a From and To date, like 01/Oct/2026."],
       [{ ...SEP, territory: "nope" }, "Choose a territory from the list."],
     ];
     for (const [params, message] of cases) {
@@ -315,7 +315,7 @@ test.describe("CRM progress: numbers, scope and validation", () => {
     ]) {
       const res = await report(rajesh, params);
       expect(res.status, JSON.stringify(params)).toBe(400);
-      expect(res.body.error).toBe("Choose a From and To date, like 01-10-2026.");
+      expect(res.body.error).toBe("Choose a From and To date, like 01/Oct/2026.");
     }
     const repeated = await rajesh.get(
       `/api/crm/progress?from=2026-09-01&from=2026-09-02&to=2026-09-30`,
@@ -350,12 +350,12 @@ test.describe("CRM progress: numbers, scope and validation", () => {
   test("13. Trend labels carry the year when the range spans two years", async () => {
     const { body } = await report(virender, { from: "2025-12-30", to: "2026-01-02", group: "day" });
     expect(body.trend.buckets.map((b) => b.label)).toEqual([
-      "30 Dec 2025",
-      "31 Dec 2025",
-      "1 Jan 2026",
-      "2 Jan 2026",
+      "30/Dec/2025",
+      "31/Dec/2025",
+      "01/Jan/2026",
+      "02/Jan/2026",
     ]);
     const plain = (await report(virender, SEP)).body.trend.buckets[0].label;
-    expect(plain).toBe("1 Sep");
+    expect(plain).toBe("01/Sep/2026");
   });
 });

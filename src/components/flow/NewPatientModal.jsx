@@ -450,7 +450,7 @@ function PatientForm({ patient = null, onClose, onSaved, initial = {} }) {
               value={f.dob}
               maxDate={todayIso()}
               yearNav
-              placeholder="DD/MM/YYYY"
+              placeholder="DD/MMM/YYYY"
               onChange={setDob}
             />
           </FormField>

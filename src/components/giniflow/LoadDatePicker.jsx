@@ -5,16 +5,11 @@ import FollowUpCalendar, { monthOf, monthRange } from "./FollowUpCalendar.jsx";
 import useDismissOnOutside from "../../hooks/useDismissOnOutside.js";
 import { toast } from "../../stores/uiStore";
 import "./LoadDatePicker.css";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const todayIst = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
-const shortDate = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const shortDate = (iso) => formatDate(iso);
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 

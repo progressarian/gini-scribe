@@ -14,15 +14,9 @@ import useUrlState, { asNumber } from "../../hooks/useUrlState";
 import PharmacyShell from "../../components/pharmacy/PharmacyShell";
 import CardTitle from "../../components/pharmacy/CardTitle";
 import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
-const when = (value) =>
-  new Date(value).toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+const when = (value) => formatDateTime(value, { padHour: true });
 
 function NewTransfer({ locations }) {
   const create = useCreateTransfer();

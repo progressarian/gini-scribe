@@ -12,6 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import { SERIES, daysText, offLabel } from "./progressText.js";
+import { formatAxisDate } from "../../../../shared/dateFormat.js";
 
 const AXIS = { fontSize: 12, fill: "#475569" };
 const OFF_FILL = "#cbd5e1";
@@ -32,6 +33,7 @@ export default function ProgressTrend({ trend, colorOf }) {
   const rows = trend.buckets.map((b) => ({
     start: b.start,
     label: b.label,
+    axisLabel: trend.group === "month" ? b.label : formatAxisDate(b.start),
     visits: b.visits,
     unique_doctors: b.unique_doctors,
     working_days: b.working_days,
@@ -70,7 +72,7 @@ export default function ProgressTrend({ trend, colorOf }) {
             <ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
               <CartesianGrid stroke="#e2e8f0" vertical={false} />
               <XAxis
-                dataKey="label"
+                dataKey="axisLabel"
                 tick={AXIS}
                 tickLine={false}
                 axisLine={{ stroke: "#cbd5e1" }}

@@ -5,9 +5,9 @@ import ConsentDialog from "./ConsentDialog.jsx";
 import { usePatientConsents, useSaveConsents } from "../../queries/hooks/usePatientConsents.js";
 import { CONSENT_PURPOSES, CONSENT_STATUS_LABEL } from "../../../shared/privacyConsent.js";
 import "./Consents.css";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
-const when = (at) =>
-  new Date(at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+const when = (at) => formatDateTime(at);
 
 const madeBy = (row) =>
   [

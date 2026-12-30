@@ -159,6 +159,7 @@ import JourneyStops, {
 } from "../../components/giniflow/reception/JourneyStops";
 import "../../components/giniflow/lab/labRoom.css";
 import "../../components/giniflow/reception/reception.css";
+import { formatWeekdayDate } from "../../../shared/dateFormat.js";
 
 // Arrived and done. They stay on the floor list — the desk is asked about them
 // — but they are not in the building.
@@ -2369,12 +2370,7 @@ export default function ReceptionStationPage() {
       <StationBar
         icon={<Ico as={ConciergeBell} size={16} />}
         title="Reception"
-        sub={new Date().toLocaleDateString("en-IN", {
-          weekday: "short",
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        })}
+        sub={formatWeekdayDate(new Date())}
         failed={tab === TAB.arrivals && arrivalsFailed}
         tools={
           tab === TAB.arrivals && (

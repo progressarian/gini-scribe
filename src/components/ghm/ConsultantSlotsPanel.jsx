@@ -11,15 +11,9 @@ import Dropdown from "../ui/Dropdown.jsx";
 import FormField from "../ui/FormField.jsx";
 import "./ConsultantSlotsPanel.css";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatDate, formatWeekdayDate } from "../../../shared/dateFormat.js";
 
-const longDate = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const longDate = (iso) => formatWeekdayDate(iso);
 
 const SIDE_KEY = "ghm-slots-panel-side";
 
@@ -338,7 +332,7 @@ export default function ConsultantSlotsPanel({ doctors, defaultDoctor, defaultDa
               <div className="cslots__table-wrap">
                 <table
                   className="cslots__table"
-                  aria-label={`${doctorLabel(doctor)} slots on ${date}`}
+                  aria-label={`${doctorLabel(doctor)} slots on ${formatDate(date)}`}
                 >
                   <thead>
                     <tr>

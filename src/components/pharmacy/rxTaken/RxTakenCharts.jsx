@@ -18,6 +18,7 @@ import ChartCard from "./ChartCard";
 import PatientTypeTable from "./PatientTypeTable";
 import { PercentLine, RankedBars, TimeColumns } from "./Plots";
 import { count, decided, errorText, percent, share } from "./rxTakenText";
+import { formatDateRange, formatAxisDate } from "../../../../shared/dateFormat.js";
 
 const NOT_TAKEN_COLOR = "#ea580c";
 const CONTEXT_COLOR = "#94a3b8";
@@ -38,18 +39,13 @@ const PRESCRIPTIONS = { label: "Prescriptions", value: (row) => count(row.prescr
 const BILLED = { label: "Billed", value: (row) => inr(row.amount) };
 const RESULT_COLUMNS = [...countColumns(RESULT_SERIES), PRESCRIPTIONS, TOOK_SHARE];
 
-const shortDate = (day) =>
-  new Date(`${day}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-
 const trendRows = (trend) =>
   trend.map((row) => ({
     ...row,
     key: row.start,
-    name: shortDate(row.start),
-    fullName:
-      row.start === row.end
-        ? showDate(row.start)
-        : `${shortDate(row.start)} to ${showDate(row.end)}`,
+    name: showDate(row.start),
+    axisName: formatAxisDate(row.start),
+    fullName: formatDateRange(row.start, row.end),
     amount: Number(row.amount),
     took_share: percent(row.taken, decided(row)),
   }));

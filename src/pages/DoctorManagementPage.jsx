@@ -20,6 +20,8 @@ import { SCHEDULED_ROLES, staffRoleLabel } from "../../shared/staffRoles";
 import { CAPABILITIES as CAP, hasAnyCapability, hasCapability } from "../../shared/permissions";
 import "./DoctorManagementPage.css";
 import { doctorLabel } from "../../shared/labOnly.js";
+import { formatDate } from "../../shared/dateFormat.js";
+import DatePicker from "../components/DatePicker.jsx";
 
 const todayISO = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
@@ -828,7 +830,8 @@ export default function DoctorManagementPage() {
   const [showBulk, setShowBulk] = useState(false);
   const [showHolidays, setShowHolidays] = useState(false);
   const [addTimeOff, setAddTimeOff] = useState(0);
-  const [editSchedule, setEditSchedule] = useState(0);
+  const [editRequested, setEditRequested] = useState(false);
+  const clearEditRequest = useCallback(() => setEditRequested(false), []);
   const [refresh, setRefresh] = useState(0);
   const onChange = () => setRefresh((n) => n + 1);
   const [deleting, setDeleting] = useState(false);
@@ -906,7 +909,7 @@ export default function DoctorManagementPage() {
 
   const openEditSchedule = () => {
     setTab("schedule");
-    setEditSchedule((n) => n + 1);
+    setEditRequested(true);
   };
 
   return (
@@ -1097,7 +1100,8 @@ export default function DoctorManagementPage() {
                     doctor={doctor}
                     onChange={onChange}
                     refresh={refresh}
-                    editSignal={editSchedule}
+                    editRequested={editRequested}
+                    onEditOpened={clearEditRequest}
                   />
                 )}
                 {activeTab === "timeoff" && (
@@ -1217,7 +1221,7 @@ function RemovedDoctors({ refresh, onRestored }) {
           {(list || []).map((d) => (
             <tr key={d.id}>
               <td>{doctorLabel(d.name)}</td>
-              <td>{d.removed_at ? new Date(d.removed_at).toLocaleDateString("en-IN") : "—"}</td>
+              <td>{d.removed_at ? formatDate(d.removed_at) : "—"}</td>
               <td>{d.removed_by_name || "—"}</td>
               <td>{d.removed_reason || "—"}</td>
               <td>
@@ -1245,14 +1249,7 @@ const TIME_OFF_TYPES = {
   break: "Break",
 };
 
-const prettyDate = (d) =>
-  d
-    ? new Date(`${String(d).slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "—";
+const prettyDate = (d) => (d ? formatDate(String(d).slice(0, 10)) : "—");
 
 const TIME_OFF_VIEWS = [
   ["upcoming", "Upcoming"],
@@ -1486,25 +1483,29 @@ function TimeOffTab({ doctorId, doctor, refresh, onChange, openSignal }) {
             </div>
             <label>
               {isBreak ? "Date" : "From"}
-              <input
-                type="date"
-                min={todayISO()}
+              <DatePicker
+                className=""
+                minDate={todayISO()}
                 value={start}
-                onChange={(e) => {
-                  const v = e.target.value;
+                onChange={(day) => {
+                  const v = day;
                   setStart(v);
                   if (end && end < v) setEnd(v);
                 }}
+                ariaLabel={isBreak ? "Date" : "From"}
+                yearNav
               />
             </label>
             {!isBreak && (
               <label>
                 To
-                <input
-                  type="date"
-                  min={start || todayISO()}
+                <DatePicker
+                  className=""
+                  minDate={start || todayISO()}
                   value={end}
-                  onChange={(e) => setEnd(e.target.value)}
+                  onChange={setEnd}
+                  ariaLabel="To"
+                  yearNav
                 />
               </label>
             )}

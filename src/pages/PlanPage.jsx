@@ -23,6 +23,8 @@ import RemoveBtn from "../components/RemoveBtn.jsx";
 import ScribeLabPlan from "../components/ScribeLabPlan.jsx";
 import TextArea from "../components/ui/TextArea.jsx";
 import { doctorLabel } from "../../shared/labOnly.js";
+import { formatDate, formatWeekdayDate } from "../../shared/dateFormat.js";
+import DatePicker from "../components/DatePicker.jsx";
 
 export default function PlanPage() {
   const navigate = useNavigate();
@@ -756,19 +758,9 @@ export default function PlanPage() {
                 {(() => {
                   const ld = pfd?.consultations?.[0]?.visit_date;
                   if (ld) {
-                    const s = String(ld);
-                    const d = s.length >= 10 ? new Date(s.slice(0, 10) + "T12:00:00") : new Date(s);
-                    return d.toLocaleDateString("en-IN", {
-                      day: "2-digit",
-                      month: "short",
-                      year: "numeric",
-                    });
+                    return formatDate(String(ld).slice(0, 10));
                   }
-                  return new Date().toLocaleDateString("en-IN", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                  });
+                  return formatDate(new Date());
                 })()}
               </span>
             </div>
@@ -1575,13 +1567,7 @@ export default function PlanPage() {
                         </div>
                         {group.date && (
                           <div style={{ fontSize: 10, color: "#64748b", marginTop: 1 }}>
-                            {new Date(
-                              String(group.date).slice(0, 10) + "T12:00:00",
-                            ).toLocaleDateString("en-IN", {
-                              day: "2-digit",
-                              month: "short",
-                              year: "numeric",
-                            })}
+                            {formatDate(String(group.date).slice(0, 10))}
                           </div>
                         )}
                       </div>
@@ -1879,11 +1865,7 @@ export default function PlanPage() {
                             </div>
                             <div style={{ fontSize: 10, opacity: 0.7 }}>
                               {patient.name} | {patient.fileNo || ""} | Updated:{" "}
-                              {new Date().toLocaleDateString("en-IN", {
-                                day: "2-digit",
-                                month: "short",
-                                year: "numeric",
-                              })}
+                              {formatDate(new Date())}
                             </div>
                           </div>
                           <div style={{ textAlign: "right" }}>
@@ -2132,12 +2114,7 @@ export default function PlanPage() {
                             </div>
                             {nextVisitDate ? (
                               <div style={{ fontSize: 16, fontWeight: 800, color: "#2563eb" }}>
-                                {new Date(nextVisitDate + "T12:00:00").toLocaleDateString("en-IN", {
-                                  weekday: "long",
-                                  day: "2-digit",
-                                  month: "short",
-                                  year: "numeric",
-                                })}
+                                {formatWeekdayDate(nextVisitDate, { long: true })}
                               </div>
                             ) : (
                               <div style={{ fontSize: 16, fontWeight: 800 }}>
@@ -2805,11 +2782,7 @@ export default function PlanPage() {
                     <div style={{ fontSize: 8, color: "#64748b" }}>NEXT VISIT</div>
                     {nextVisitDate ? (
                       <div style={{ fontSize: 14, fontWeight: 800, color: "#059669" }}>
-                        {new Date(nextVisitDate + "T12:00:00").toLocaleDateString("en-IN", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })}
+                        {formatDate(nextVisitDate)}
                       </div>
                     ) : (
                       <div style={{ fontSize: 18, fontWeight: 800 }}>
@@ -2831,10 +2804,10 @@ export default function PlanPage() {
                       <span style={{ fontSize: 10, fontWeight: 700, color: "#1e40af" }}>
                         📅 Date:
                       </span>
-                      <input
-                        type="date"
+                      <DatePicker
+                        className=""
                         value={nextVisitDate}
-                        onChange={(e) => setNextVisitDate(e.target.value)}
+                        onChange={setNextVisitDate}
                         style={{
                           padding: "4px 8px",
                           border: "1px solid #bfdbfe",
@@ -2842,15 +2815,12 @@ export default function PlanPage() {
                           fontSize: 11,
                           fontWeight: 600,
                         }}
+                        ariaLabel="Date"
+                        yearNav
                       />
                       {nextVisitDate && (
                         <span style={{ fontSize: 11, fontWeight: 700, color: "#059669" }}>
-                          {new Date(nextVisitDate).toLocaleDateString("en-IN", {
-                            weekday: "short",
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })}
+                          {formatWeekdayDate(nextVisitDate)}
                         </span>
                       )}
                     </div>

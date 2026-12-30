@@ -6,6 +6,7 @@ import { LAB_ROUTE_OUTSIDE_SQL } from "./route.js";
 import { REPORTED_LAB_STATUSES } from "../../../shared/labStages.js";
 import { LAB_TAT_ALL, labTatScopeLabel, tatDurationText } from "../../../shared/labTat.js";
 import { PHONE_DIGITS } from "../../../shared/phone.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const PHONE_SEARCH_MIN = 4;
 const DONE = [...REPORTED_LAB_STATUSES, "reported"].map((status) => `'${status}'`).join(", ");
@@ -18,11 +19,6 @@ const IST_CLOCK = new Intl.DateTimeFormat("en-IN", {
   hour12: true,
 });
 const IST_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: IST });
-const IST_SHORT_DAY = new Intl.DateTimeFormat("en-IN", {
-  timeZone: IST,
-  day: "numeric",
-  month: "short",
-});
 const MOMENTS = ["invoice_at", "collected_at", "ready_at"];
 
 const STATUS = {
@@ -128,7 +124,6 @@ const statusOf = (row) => {
   return row.ready_at ? STATUS.ready : STATUS.pending;
 };
 
-const shownDay = (day) => day.split("-").reverse().join("/");
 const countOf = (count, noun) =>
   `${count.toLocaleString("en-IN")} ${noun}${count === 1 ? "" : "s"}`;
 
@@ -161,7 +156,7 @@ function clockText(value, day) {
   if (!value) return null;
   const at = new Date(value);
   const clock = IST_CLOCK.format(at);
-  return IST_DAY.format(at) === day ? clock : `${IST_SHORT_DAY.format(at)}, ${clock}`;
+  return IST_DAY.format(at) === day ? clock : `${formatDate(at)}, ${clock}`;
 }
 
 const withClocks = (row) => ({
@@ -177,7 +172,7 @@ function dayGroups(rows) {
     return [
       {
         depth: 1,
-        label: `${shownDay(day)} · ${countOf(total.patients, "patient")}`,
+        label: `${formatDate(day)} · ${countOf(total.patients, "patient")}`,
         waiting: total.waiting.value,
         reporting: total.reporting.value,
       },

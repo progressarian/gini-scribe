@@ -11,6 +11,7 @@ import { exportStatusChangesWorkbook } from "../../lib/ghmWatiExport";
 import { STATUS_CHANGE_KINDS, changeKindLabel } from "../../../shared/statusChanges.js";
 import { toast } from "../../stores/uiStore";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatWeekdayDate, formatDateTime } from "../../../shared/dateFormat.js";
 
 const MAX_DAYS = 90;
 const COLS = 9;
@@ -21,23 +22,8 @@ const shiftDay = (iso, days) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
-const prettyDate = (s) =>
-  s
-    ? new Date(`${String(s).slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-      })
-    : "";
-const changedAt = (ts) =>
-  new Date(ts).toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "Asia/Kolkata",
-  });
+const prettyDate = (s) => (s ? formatWeekdayDate(String(s).slice(0, 10)) : "");
+const changedAt = (ts) => formatDateTime(ts, { padHour: true });
 
 const kindMeta = (v) => STATUS_CHANGE_KINDS.find((k) => k.value === v) || {};
 

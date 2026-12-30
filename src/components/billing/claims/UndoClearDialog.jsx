@@ -5,6 +5,7 @@ import { fromPaise, requestErrorOf } from "../format";
 import useDialog from "../useDialog";
 import { billsText } from "./claimText";
 import TextArea from "../../ui/TextArea.jsx";
+import { formatDate } from "../../../../shared/dateFormat.js";
 
 export default function UndoClearDialog({ row, onClose, onDone }) {
   const undo = useUndoClear();
@@ -45,7 +46,8 @@ export default function UndoClearDialog({ row, onClose, onDone }) {
           </h2>
           <p className="cghs-dialog__summary cghs-dialog__summary--warn">
             Every bill this payment cleared ({fromPaise(settlement.total)} received on{" "}
-            {settlement.received_on}) goes back to Pending. Use this only for a wrong entry.
+            {formatDate(settlement.received_on)}) goes back to Pending. Use this only for a wrong
+            entry.
           </p>
           <div className="fset__field">
             <label htmlFor={reasonId}>Reason</label>

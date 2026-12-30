@@ -110,6 +110,7 @@ import {
   isBrokenSignedId,
   signedRecordIdGuard,
 } from "../middleware/recordIdGuard.js";
+import { formatDateTime, formatWeekdayDate, formatDateText } from "../../shared/dateFormat.js";
 
 const router = Router();
 
@@ -145,7 +146,7 @@ export function buildWhatsappMessage({
   visit_type,
 }) {
   const reporting = REPORTING_MAP[time_slot] || time_slot;
-  const dateStr = appointment_date;
+  const dateStr = formatDateText(appointment_date);
   const isNew = !visit_type || visit_type.toLowerCase().includes("new");
   const isFree = isFreeVisitType(visit_type);
   const feeLines = Object.entries(FEES)
@@ -409,7 +410,7 @@ router.post("/ghm-appointments/:id/calling", async (req, res) => {
       `SELECT a.id, a.patient_name, a.file_no,
               (a.patient_id IS NOT DISTINCT FROM t.patient_id
                AND a.file_no IS NOT DISTINCT FROM t.file_no) AS same_patient,
-              to_char(a.calling_since AT TIME ZONE 'Asia/Kolkata', 'DD Mon, HH12:MI AM') AS since_label
+              to_char(a.calling_since AT TIME ZONE 'Asia/Kolkata', 'DD/Mon/YYYY, HH12:MI AM') AS since_label
          FROM appointments a
          CROSS JOIN (SELECT patient_id, file_no FROM appointments WHERE id = $1) t
         WHERE a.calling_since IS NOT NULL
@@ -732,7 +733,7 @@ router.delete("/call-attempts/:id", async (req, res) => {
       oldValue: [
         callLabel(gone.outcome),
         gone.called_by && `called by ${gone.called_by}`,
-        new Date(gone.called_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+        formatDateTime(gone.called_at),
         gone.notes,
       ]
         .filter(Boolean)
@@ -2489,12 +2490,7 @@ export async function patchGhmAppointment(req, res) {
       const doctorId = doctorName === booked[0]?.doctor_name ? booked[0]?.doctor_id : null;
       const { offWeekdays, openDates } = await offDaysFor({ doctorId, doctorName }, pool);
       if (isOffDay(req.body.preferred_date, offWeekdays, openDates)) {
-        const day = new Date(`${req.body.preferred_date}T00:00:00Z`).toLocaleDateString("en-IN", {
-          weekday: "long",
-          day: "numeric",
-          month: "short",
-          timeZone: "UTC",
-        });
+        const day = formatWeekdayDate(req.body.preferred_date, { long: true });
         return res.status(400).json({
           error: `${doctorName} does not see patients on ${day}. Pick another preferred date.`,
         });

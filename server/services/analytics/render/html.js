@@ -11,6 +11,7 @@ import {
 } from "./svg.js";
 import { MARKERS } from "../constants.js";
 import { CONDITION_LABELS } from "../conditions.js";
+import { formatDate, formatDateTime, formatDateText } from "../../../../shared/dateFormat.js";
 
 const num = (v) => (v == null || v === "" || Number.isNaN(v) ? "—" : Number(v).toLocaleString());
 const pctText = (v) => (v == null ? "—" : `${v}%`);
@@ -31,7 +32,7 @@ function table(columns, rows) {
           .map((c) => {
             const raw = c.get ? c.get(r) : r[c.key];
             const cls = c.className ? ` class="${c.className(r)}"` : "";
-            return `<td${cls}>${raw == null ? "—" : raw}</td>`;
+            return `<td${cls}>${raw == null ? "—" : typeof raw === "string" ? formatDateText(raw) : raw}</td>`;
           })
           .join("")}</tr>`,
     )
@@ -869,8 +870,8 @@ function renderWorklists(s) {
 function renderMethodology(report) {
   const m = report.meta;
   const items = [
-    ["Report date", m.as_of],
-    ["Generated at", m.generated_at],
+    ["Report date", formatDate(m.as_of)],
+    ["Generated at", formatDateTime(m.generated_at)],
     ["Engine version", m.engine_version],
     ["Build time", `${(m.build_ms / 1000).toFixed(1)} seconds`],
     ["Continuing definition", `a visit within ${m.continuity_days} days of the report date`],
@@ -974,13 +975,13 @@ export function renderHtmlReport(report, { cohort = null } = {}) {
 
   const toc = sections.map((s) => `<li><a href="#${s.id}">${esc(s.title)}</a></li>`).join("");
 
-  return `<title>Gini Clinical Outcomes Report — ${esc(report.meta.as_of)}</title>
+  return `<title>Gini Clinical Outcomes Report — ${esc(formatDate(report.meta.as_of))}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>${buildCss()}</style>
 <div class="wrap">
   <header class="report">
     <h1>Gini clinical outcomes report</h1>
-    <p class="sub">Gini Advanced Care Hospital · position as at ${esc(report.meta.as_of)} · generated ${esc(report.meta.generated_at.slice(0, 16).replace("T", " "))} UTC · engine ${esc(report.meta.engine_version)}</p>
+    <p class="sub">Gini Advanced Care Hospital · position as at ${esc(formatDate(report.meta.as_of))} · generated ${esc(formatDateTime(report.meta.generated_at))} · engine ${esc(report.meta.engine_version)}</p>
     ${
       cohort
         ? `<p class="sub"><strong>Filtered report — ${esc(cohort.label)} (${num(cohort.patients)} patients).</strong> ${esc(cohort.note)} Sections 2, 4 and 5 cover only these patients; the rest of the report is panel-wide.</p>`

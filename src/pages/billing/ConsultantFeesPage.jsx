@@ -33,6 +33,7 @@ import "./billing.css";
 import "./billingUi.css";
 import "./consultantFees.css";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const RESERVED = "general";
 
@@ -86,7 +87,7 @@ function FeeCell({ row, column, cell, parentLabel, onEdit }) {
       <button
         type="button"
         className={`cf-cell__btn${note ? " cf-cell__btn--inherited" : ""}`}
-        aria-label={`${column.display_label} for ${who}: ${summary}${cell.next_valid_from ? `, changes on ${cell.next_valid_from}` : ""}`}
+        aria-label={`${column.display_label} for ${who}: ${summary}${cell.next_valid_from ? `, changes on ${formatDate(cell.next_valid_from)}` : ""}`}
         title={summary}
         onClick={onEdit}
       >
@@ -98,7 +99,7 @@ function FeeCell({ row, column, cell, parentLabel, onEdit }) {
         </span>
         {note ? <span className="cf-cell__note">{note}</span> : null}
         {cell.next_valid_from ? (
-          <span className="cf-cell__note">changes {cell.next_valid_from}</span>
+          <span className="cf-cell__note">changes {formatDate(cell.next_valid_from)}</span>
         ) : null}
       </button>
     </td>
@@ -436,7 +437,7 @@ export default function ConsultantFeesPage() {
               Fees
             </h2>
             <span className="fset__count">{grid.total}</span>
-            <span className="flow-muted bill-rates__on">as of {grid.date}</span>
+            <span className="flow-muted bill-rates__on">as of {formatDate(grid.date)}</span>
             <SearchBox
               label="Search doctor or item code"
               value={feeSearch}

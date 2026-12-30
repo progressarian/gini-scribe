@@ -166,7 +166,7 @@ test.describe.serial("P3-19 discounts page", () => {
 
     const r = row(page, CC50.name);
     await expect(r).toContainText("50% up to ₹200");
-    await expect(r).toContainText("2026-01-01 → 2027-03-31");
+    await expect(r).toContainText("01/Jan/2026 – 31/Mar/2027");
     await expect(r).toContainText("0 / 500 in all");
     await expect(r).toContainText("2 per patient");
     await expect(r).toContainText("0 / 10 today");

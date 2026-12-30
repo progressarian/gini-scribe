@@ -6,6 +6,8 @@ import useDialog from "./useDialog";
 import BillDialogLayer from "./BillDialogLayer";
 import InfoTip from "../ui/InfoTip.jsx";
 import Dropdown from "../ui/Dropdown.jsx";
+import { formatDate } from "../../../shared/dateFormat.js";
+import DatePicker from "../DatePicker.jsx";
 
 function Field({ label, children }) {
   const id = useId();
@@ -118,11 +120,12 @@ export default function ConsultantFeeCopy({ tree, from: initialFrom, date, onClo
               />
             </Field>
             <Field label="Starting (optional)">
-              <input
-                type="date"
+              <DatePicker
                 className="jb-assign"
                 value={form.valid_from}
-                onChange={set("valid_from")}
+                onChange={(day) => set("valid_from")({ target: { value: day } })}
+                ariaLabel="Starting (optional)"
+                yearNav
               />
             </Field>
           </div>
@@ -139,7 +142,7 @@ export default function ConsultantFeeCopy({ tree, from: initialFrom, date, onClo
             >
               <span>
                 Copy {labels.get(form.from)} to {labels.get(form.to)}? Each doctor's own fee there
-                is replaced{form.valid_from ? ` from ${form.valid_from}` : ""}.
+                is replaced{form.valid_from ? ` from ${formatDate(form.valid_from)}` : ""}.
               </span>
               <button
                 type="button"

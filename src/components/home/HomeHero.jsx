@@ -1,16 +1,12 @@
 import Ico from "../giniflow/Ico";
+import { formatWeekdayDate } from "../../../shared/dateFormat.js";
 
 const greetingAt = (hour) =>
   hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
 export default function HomeHero({ name, scope, actions }) {
   const now = new Date();
-  const today = now.toLocaleDateString("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const today = formatWeekdayDate(now, { long: true });
   return (
     <section className="hm-hero" aria-label="Welcome">
       <div className="hm-hero__text">

@@ -1,3 +1,5 @@
+import { formatDate, formatDateRange } from "../../../../shared/dateFormat.js";
+
 export const PERIODS = [
   { value: "today", label: "Today" },
   { value: "yesterday", label: "Yesterday" },
@@ -28,11 +30,7 @@ export const SERIES = [
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export function dayText(iso) {
-  if (!iso) return "";
-  const [y, m, d] = iso.split("-").map(Number);
-  return `${d} ${MONTHS[m - 1]} ${y}`;
-}
+export const dayText = (iso) => formatDate(iso);
 
 export function monthText(month) {
   if (!month) return "";
@@ -40,9 +38,7 @@ export function monthText(month) {
   return `${MONTHS[m - 1]} ${y}`;
 }
 
-export function rangeText(from, to) {
-  return from === to ? dayText(from) : `${dayText(from)} – ${dayText(to)}`;
-}
+export const rangeText = formatDateRange;
 
 export function deltaText(now, before) {
   if (now == null || before == null) return null;
@@ -70,13 +66,6 @@ export function offLabel(off) {
   return off.half ? "Half-day leave" : "Leave";
 }
 
-export function shortDateTime(ts) {
-  if (!ts) return "—";
-  return new Date(ts).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    timeZone: "Asia/Kolkata",
-  });
-}
+export const shortDateTime = (ts) => formatDate(ts) || "—";
 
 export const istToday = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);

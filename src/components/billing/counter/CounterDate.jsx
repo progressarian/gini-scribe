@@ -2,29 +2,15 @@ import { useId } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import CounterDateInput from "./CounterDateInput";
 import "../../giniflow/stationDate.css";
+import { formatWeekdayDate } from "../../../../shared/dateFormat.js";
 
 const DAY_MS = 86400000;
 export const shiftDay = (day, days) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
-const LONG_DAY = new Intl.DateTimeFormat("en-IN", {
-  weekday: "long",
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const shortDay = (day) => formatWeekdayDate(day);
 
-const SHORT_DAY = new Intl.DateTimeFormat("en-IN", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
-
-const shortDay = (day) => SHORT_DAY.format(new Date(`${day}T00:00:00Z`));
-
-export const longDay = (day) => LONG_DAY.format(new Date(`${day}T00:00:00Z`));
+export const longDay = (day) => formatWeekdayDate(day, { long: true });
 
 const IST_TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
 

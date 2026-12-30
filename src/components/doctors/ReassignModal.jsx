@@ -4,6 +4,7 @@ import api from "../../services/api";
 import { toast } from "../../stores/uiStore";
 import Dropdown from "../ui/Dropdown.jsx";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 export async function enrichAffected(affected, doctorId, doctor) {
   return Promise.all(
@@ -146,7 +147,7 @@ export default function ReassignModal({
                   {r.patient_name}
                   {r.file_no ? <small> ({r.file_no})</small> : null}
                 </td>
-                <td>{r.appointment_date?.slice(0, 10)}</td>
+                <td>{formatDate(r.appointment_date?.slice(0, 10))}</td>
                 <td>{r.time_slot}</td>
                 <td>
                   {r.in_progress ? (

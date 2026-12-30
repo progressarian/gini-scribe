@@ -7,6 +7,7 @@ import "./PatientRecordModal.css";
 import BlockedBadge from "../ui/BlockedBadge.jsx";
 import { usePatientBlock } from "../../queries/hooks/usePatientBlocks.js";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatDateText } from "../../../shared/dateFormat.js";
 
 const TABS = [
   { id: "documents", label: "Documents", Icon: Paperclip },
@@ -22,13 +23,7 @@ const DOC_TYPE_LABEL = {
   other: "Other",
 };
 
-const fmtDate = (v) => {
-  if (!v) return "—";
-  const s = String(v).slice(0, 10);
-  const d = new Date(`${s}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return s;
-  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-};
+const fmtDate = (v) => formatDateText(String(v ?? "").slice(0, 10)) || "—";
 
 const docLabel = (t) => DOC_TYPE_LABEL[t] || (t ? t.replace(/_/g, " ") : "Document");
 

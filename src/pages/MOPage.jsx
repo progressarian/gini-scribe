@@ -10,6 +10,7 @@ import AudioInput from "../components/AudioInput.jsx";
 import Err from "../components/Err.jsx";
 import { DC, sa } from "../config/constants.js";
 import { doctorLabel } from "../../shared/labOnly.js";
+import { formatDateText } from "../../shared/dateFormat.js";
 
 export default function MOPage() {
   const navigate = useNavigate();
@@ -685,7 +686,7 @@ export default function MOPage() {
                       {inv.test}
                       {inv.date && (
                         <span style={{ fontSize: 9, color: "#64748b", marginLeft: 4 }}>
-                          ({inv.date})
+                          ({formatDateText(inv.date)})
                         </span>
                       )}
                     </span>

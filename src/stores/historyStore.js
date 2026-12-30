@@ -4,6 +4,7 @@ import { RX_EXTRACT_PROMPT, REPORT_EXTRACT_PROMPT } from "../config/prompts.js";
 import { emptyHistory } from "../config/history.js";
 import { compressBase64Image } from "../services/imageCompress.js";
 import { compressBase64Pdf } from "../services/pdfCompress.js";
+import { formatDate } from "../../shared/dateFormat.js";
 
 const useHistoryStore = create((set, get) => ({
   // ── state ──
@@ -306,7 +307,7 @@ TEXT TO PARSE:
     for (const visit of bulkVisits) {
       try {
         set({
-          bulkProgress: `Saving visit ${saved + 1}/${bulkVisits.length}: ${visit.visit_date}...`,
+          bulkProgress: `Saving visit ${saved + 1}/${bulkVisits.length}: ${formatDate(visit.visit_date)}...`,
         });
         const payload = {
           visit_date: visit.visit_date,

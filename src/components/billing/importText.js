@@ -1,3 +1,5 @@
+import { formatDateTime } from "../../../shared/dateFormat.js";
+
 export const STATUS_TEXT = {
   ready: "Ready",
   override: "Needs override",
@@ -27,8 +29,7 @@ export const TONE = {
   unchanged: "unchanged",
 };
 
-export const when = (value) =>
-  new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+export const when = (value) => formatDateTime(value);
 
 export const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 

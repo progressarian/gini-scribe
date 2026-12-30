@@ -1,7 +1,12 @@
 import { TriangleAlert } from "lucide-react";
 import Ico from "./Ico";
+import { formatDate } from "../../../shared/dateFormat.js";
 export const todayLabel = (today) =>
-  today ? (today.billedOn ? `Billed today · ${today.billedOn}` : "Ordered today") : null;
+  today
+    ? today.billedOn
+      ? `Billed today · ${formatDate(today.billedOn)}`
+      : "Ordered today"
+    : null;
 
 export function TodayTag({ today }) {
   const label = todayLabel(today);
@@ -25,7 +30,7 @@ export default function RepeatOrderWarning({ names, catalog, urgency }) {
           <li key={test.name}>
             {test.name} —{" "}
             {test.today.billedOn
-              ? `already billed on ${test.today.billedOn}`
+              ? `already billed on ${formatDate(test.today.billedOn)}`
               : "already ordered today"}
           </li>
         ))}

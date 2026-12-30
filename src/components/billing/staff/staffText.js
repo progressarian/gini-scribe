@@ -1,10 +1,4 @@
-const IST_CLOCK = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
-  day: "numeric",
-  month: "short",
-  hour: "numeric",
-  minute: "2-digit",
-});
+import { formatDateTime } from "../../../../shared/dateFormat.js";
 
 const IST_TIME = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
@@ -12,7 +6,7 @@ const IST_TIME = new Intl.DateTimeFormat("en-IN", {
   minute: "2-digit",
 });
 
-export const clock = (value) => (value ? IST_CLOCK.format(new Date(value)) : "—");
+export const clock = (value) => formatDateTime(value) || "—";
 export const timeOnly = (value) => (value ? IST_TIME.format(new Date(value)) : "—");
 
 export function hoursOpen(shift, now = Date.now()) {

@@ -8,7 +8,10 @@ import InfoTip from "../ui/InfoTip.jsx";
 import ReassignModal, { enrichAffected } from "./ReassignModal";
 import { CAP_KEYS, CAP_TYPES, capacityNote } from "../../../shared/slotCapacity";
 import SlotLimitsPanel from "./SlotLimitsPanel";
+import SlotBookings from "./SlotBookings.jsx";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatDate, formatWeekdayDate } from "../../../shared/dateFormat.js";
+import DatePicker from "../DatePicker.jsx";
 
 const todayISO = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
@@ -27,14 +30,7 @@ const nowClock = () =>
     hourCycle: "h23",
   });
 
-const longDay = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const longDay = (iso) => formatWeekdayDate(iso);
 
 export default function BookingAvailability({ doctorId, doctor, refresh, onChange }) {
   const [date, setDate] = useState(todayISO());
@@ -95,7 +91,7 @@ export default function BookingAvailability({ doctorId, doctor, refresh, onChang
         ],
       });
       setDay(data);
-      toast(`${limiting.slot_label} changed for ${date} only`, "success");
+      toast(`${limiting.slot_label} changed for ${formatDate(date)} only`, "success");
       setLimiting(null);
       onChange?.();
     } catch (e) {
@@ -202,10 +198,12 @@ export default function BookingAvailability({ doctorId, doctor, refresh, onChang
           </button>
           <label>
             <span className="docmgmt-visually-hidden">Preview date</span>
-            <input
-              type="date"
+            <DatePicker
+              className=""
               value={date}
-              onChange={(e) => e.target.value && setDate(e.target.value)}
+              onChange={(day) => day && setDate(day)}
+              ariaLabel="Preview date"
+              yearNav
             />
           </label>
           <button type="button" aria-label="Next day" onClick={() => setDate(shiftDay(date, 1))}>
@@ -334,7 +332,9 @@ export default function BookingAvailability({ doctorId, doctor, refresh, onChang
           onReset={limiting.cap_source === "date" ? resetLimits : undefined}
           onApply={saveLimits}
           onCancel={() => setLimiting(null)}
-        />
+        >
+          <SlotBookings doctorId={doctorId} date={date} start={limiting.start_time.slice(0, 5)} />
+        </SlotLimitsPanel>
       )}
 
       {selecting && (
@@ -393,7 +393,7 @@ export default function BookingAvailability({ doctorId, doctor, refresh, onChang
           unblocking && (
             <div className="docmgmt-confirmbody">
               <p>
-                {doctorLabel(doctor?.name)} · {date} · {unblocking.reason || "Break"}
+                {doctorLabel(doctor?.name)} · {formatDate(date)} · {unblocking.reason || "Break"}
               </p>
               <p>Slots: {unblocking.labels.join(", ")}</p>
               <p>

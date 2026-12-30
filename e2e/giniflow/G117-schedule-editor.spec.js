@@ -5,6 +5,7 @@ import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
 import { choiceOf, chooseOption, pickOption } from "../helpers/pickers.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
+import { formatWeekdayDate } from "../../shared/dateFormat.js";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -21,14 +22,7 @@ const mondayAhead = () => {
   }
 };
 const MONDAY = mondayAhead();
-const longDate = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+const longDate = (iso) => formatWeekdayDate(iso);
 
 const cleanUp = async () => {
   await query(`DELETE FROM doctor_unavailability WHERE doctor_id = $1`, [doctor.id]);
@@ -88,7 +82,7 @@ test.describe
   test("1. the tab shows the schedule in use and the preview follows every edit", async ({
     page,
   }) => {
-    await expect(page.getByText("In use since 1 Jan 2026")).toBeVisible();
+    await expect(page.getByText("In use since 01/Jan/2026")).toBeVisible();
     const week = page.getByRole("table", { name: "Working hours by day" });
     await expect(week.getByRole("row", { name: /Sun/ })).toContainText("Not working");
     await expect(week.getByRole("row", { name: /Mon/ })).toContainText("9 AM–5 PM · 30 min slots");
@@ -144,7 +138,7 @@ test.describe
       [doctor.id, MONDAY],
     );
     expect(saved.n).toBe(1);
-    await expect(page.getByText(/In use since 1 Jan 2026/)).toBeVisible();
+    await expect(page.getByText(/In use since 01\/Jan\/2026/)).toBeVisible();
   });
 
   test("4. the upcoming schedule can be withdrawn and stays in the history", async ({ page }) => {

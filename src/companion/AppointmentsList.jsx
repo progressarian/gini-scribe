@@ -1,5 +1,6 @@
 import "./AppointmentsList.css";
 import { doctorLabel } from "../../shared/labOnly.js";
+import { formatWeekdayDate } from "../../shared/dateFormat.js";
 
 const STATUS_LABELS = {
   scheduled: "Scheduled",
@@ -109,13 +110,8 @@ function AppointmentSkeleton() {
 function formatEmptyDate(dateStr) {
   if (!dateStr) return "";
   try {
-    const d = new Date(`${dateStr}T12:00:00`);
     const today = new Date().toISOString().slice(0, 10);
-    const label = d.toLocaleDateString("en-IN", {
-      weekday: "long",
-      day: "numeric",
-      month: "short",
-    });
+    const label = formatWeekdayDate(dateStr, { long: true });
     return dateStr === today ? `today (${label})` : `on ${label}`;
   } catch {
     return "";

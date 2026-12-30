@@ -116,7 +116,7 @@ function addMisSheet(workbook, data) {
     columns.forEach((column, index) => {
       const cell = added.getCell(index + 1);
       if (column.money) cell.numFmt = MONEY_FORMAT;
-      if (column.date && !total) cell.numFmt = "d-mmm-yyyy";
+      if (column.date && !total) cell.numFmt = "dd/mmm/yyyy";
     });
     return added;
   };
@@ -242,7 +242,7 @@ function addDiscounts(workbook, data) {
       ],
     ],
     [
-      period === "day" ? "d-mmm-yyyy" : null,
+      period === "day" ? "dd/mmm/yyyy" : null,
       ...methods.map(() => MONEY_FORMAT),
       MONEY_FORMAT,
       MONEY_FORMAT,
@@ -297,7 +297,7 @@ function addDiscounts(workbook, data) {
       b.pct,
       b.applied_by ?? "",
     ]),
-    [null, "d-mmm-yyyy", null, null, MONEY_FORMAT, MONEY_FORMAT, PCT_FORMAT],
+    [null, "dd/mmm/yyyy", null, null, MONEY_FORMAT, MONEY_FORMAT, PCT_FORMAT],
   );
 }
 
@@ -348,7 +348,7 @@ function addNotFinal(workbook, data) {
       bill.category || "",
       rupees(bill.paid),
     ]),
-    ["d-mmm-yyyy", null, null, null, MONEY_FORMAT],
+    ["dd/mmm/yyyy", null, null, null, MONEY_FORMAT],
   );
 }
 

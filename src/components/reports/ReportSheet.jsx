@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import "./ReportSheet.css";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
 const FLAG_TEXT = {
   HIGH: "High",
@@ -15,16 +16,7 @@ export const flagText = (flag) => FLAG_TEXT[String(flag || "").toUpperCase()] ||
 
 const isLowFlag = (flag) => /^L/i.test(String(flag || ""));
 
-const dateText = (raw) =>
-  raw
-    ? new Date(raw.length === 10 ? `${raw}T00:00:00+05:30` : raw).toLocaleString("en-IN", {
-        timeZone: "Asia/Kolkata",
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        ...(raw.length > 10 && { hour: "numeric", minute: "2-digit" }),
-      })
-    : null;
+const dateText = (raw) => formatDateTime(raw) || null;
 
 function Letterhead({ hospital }) {
   return (

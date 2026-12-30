@@ -8,8 +8,7 @@ import { callLabel } from "../../shared/callStatuses.js";
 import { visitStatus } from "./visitStatus.js";
 import { isInvestigationVisit, doctorLabel } from "../../shared/labOnly.js";
 import { STATUS_CHANGE_KINDS, changeKindLabel } from "../../shared/statusChanges.js";
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+import { formatDate } from "../../shared/dateFormat.js";
 
 const COL_WIDTHS = [
   22, 12, 14, 14, 12, 14, 12, 12, 14, 12, 6, 6, 16, 20, 14, 14, 14, 14, 14, 14, 26, 22, 18, 16, 12,
@@ -47,15 +46,8 @@ const HEADERS = [
   "Notes / Reason",
 ];
 
-export const fmtSheetDate = (value) => {
-  if (!value) return "";
-  const iso = String(value).slice(0, 10);
-  const [y, m, d] = iso.split("-");
-  if (!y || !m || !d) return String(value);
-  const month = MONTHS[Number(m) - 1];
-  if (!month) return String(value);
-  return `${String(Number(d)).padStart(2, "0")}/${month}/${y}`;
-};
+export const fmtSheetDate = (value) =>
+  value ? formatDate(String(value).slice(0, 10)) || String(value) : "";
 
 export const splitCountryCode = (phone) => {
   const digits = String(phone || "").replace(/\D/g, "");

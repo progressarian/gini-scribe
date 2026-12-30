@@ -9,18 +9,11 @@ import {
   CANCELLABLE_ORDER_STATUSES,
   ORDERING_CANCEL_REASONS,
 } from "../../../shared/testCancelReasons.js";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
 const spaced = (value) => String(value || "").replace(/_/g, " ");
 
-const orderedAt = (iso) =>
-  iso
-    ? new Date(iso).toLocaleString("en-IN", {
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : "";
+const orderedAt = (iso) => formatDateTime(iso);
 
 const cancellable = (order) =>
   order.payment_status === "pending" && CANCELLABLE_ORDER_STATUSES.includes(order.sample_status);

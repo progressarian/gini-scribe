@@ -25,6 +25,7 @@ import { httpError } from "./transaction.js";
 
 import { BILL_CONSULTANT_SQL } from "./billConsultant.js";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { formatDate, formatDateTime } from "../../../shared/dateFormat.js";
 const RUPEES = new Intl.NumberFormat("en-IN", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -47,30 +48,6 @@ export const percentText = (rate) => {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Asia/Kolkata",
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-});
-
-const MOMENT_FORMAT = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Asia/Kolkata",
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: true,
-});
-
-const NUMERIC_DAY_FORMAT = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Asia/Kolkata",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
-
 const TIME_FORMAT = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Kolkata",
   hour: "2-digit",
@@ -87,28 +64,16 @@ const asDate = (value) => {
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
-export const dateText = (value) => {
-  const date = asDate(value);
-  return date ? DAY_FORMAT.format(date) : "";
-};
+export const dateText = (value) => formatDate(value);
 
-export const momentText = (value) => {
-  const date = asDate(value);
-  return date ? MOMENT_FORMAT.format(date).replace(",", "") : "";
-};
-
-export const numericDateText = (value) => {
-  const date = asDate(value);
-  return date ? NUMERIC_DAY_FORMAT.format(date) : "";
-};
+export const momentText = (value) => formatDateTime(value, { padHour: true });
 
 export const timeText = (value) => {
   const date = asDate(value);
   return date ? TIME_FORMAT.format(date).toUpperCase() : "";
 };
 
-export const stampText = (value) =>
-  [numericDateText(value), timeText(value)].filter(Boolean).join(" ");
+export const stampText = (value) => [dateText(value), timeText(value)].filter(Boolean).join(" ");
 
 export const SLUG_MAX = 40;
 
@@ -588,7 +553,7 @@ export function creditBannerHtml(view) {
   if (!isCreditNote(view?.bill)) return "";
   const against = [
     `Credit note against bill ${view.original_bill_no || ""}`.trim(),
-    view.original_bill_date ? `dated ${numericDateText(view.original_bill_date)}` : "",
+    view.original_bill_date ? `dated ${dateText(view.original_bill_date)}` : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -647,7 +612,7 @@ function infoHtml(view) {
   if (hasValue(patient?.address)) left.push(field("Address", patient.address));
   const right = [
     field(credit ? "Credit Note No" : "Bill No", bill.bill_no || "Not issued yet", true),
-    field(credit ? "Date" : "Bill Date", numericDateText(bill.bill_date), true),
+    field(credit ? "Date" : "Bill Date", dateText(bill.bill_date), true),
     field("Department", BILL_DEPARTMENT),
   ];
   if (credit && view.original_bill_no) right.push(field("Against Bill", view.original_bill_no));

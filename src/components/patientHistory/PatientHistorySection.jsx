@@ -9,6 +9,7 @@ import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
 import { MO_HISTORY_MAX } from "../../../shared/moHistory.js";
 import "./PatientHistorySection.css";
 import TextArea from "../ui/TextArea.jsx";
+import { formatDateTime } from "../../../shared/dateFormat.js";
 
 const TITLE = "Patient history";
 
@@ -38,15 +39,7 @@ const LOOKS = {
   },
 };
 
-const savedAt = (iso) =>
-  new Date(iso).toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Kolkata",
-  });
+const savedAt = (iso) => formatDateTime(iso, { padHour: true });
 
 function VersionText({ version }) {
   return (

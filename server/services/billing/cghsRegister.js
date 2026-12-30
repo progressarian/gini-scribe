@@ -10,6 +10,8 @@ import { settleTestOrders } from "./payments.js";
 import { httpError, inTransaction } from "./transaction.js";
 import { doctorLabel } from "../../../shared/labOnly.js";
 import { lockVisitsOfBills } from "../giniflow/visitGate.js";
+import { formatDate } from "../../../shared/dateFormat.js";
+import { DATE_STYLE, excelDay } from "../../utils/excelDates.js";
 
 export const REGISTER_TABS = ["pending", "cleared"];
 export const ROW_LIMIT = 2000;
@@ -296,7 +298,7 @@ async function refuseUnclearable(client, bills) {
       const paid = await settlementOf(client, bill.claim_settlement_id);
       throw httpError(
         409,
-        `${billName(bill)} is already cleared${paid ? ` (reference ${paid.reference}, received ${paid.received_on})` : ""}`,
+        `${billName(bill)} is already cleared${paid ? ` (reference ${paid.reference}, received ${formatDate(paid.received_on)})` : ""}`,
         { bill_id: bill.id, bill_no: bill.bill_no },
       );
     }
@@ -339,7 +341,7 @@ function refuseEarlyReceipt(bills, receivedOn) {
   if (late) {
     throw httpError(
       409,
-      `${billName(late)} is dated ${late.bill_date}, so its money can't have been received on ${receivedOn}`,
+      `${billName(late)} is dated ${formatDate(late.bill_date)}, so its money can't have been received on ${formatDate(receivedOn)}`,
     );
   }
 }
@@ -565,7 +567,7 @@ const rupeeCell = (amount) => rupeesFromPaise(amount);
 
 const PENDING_COLUMNS = [
   { header: "Bill number", key: "bill_no", width: 20 },
-  { header: "Bill date", key: "bill_date", width: 12 },
+  { header: "Bill date", key: "bill_date", width: 12, style: DATE_STYLE },
   { header: "Patient", key: "patient_name", width: 28 },
   { header: "UHID", key: "uhid", width: 14 },
   { header: "Sub-category", key: "category_label", width: 26 },
@@ -580,7 +582,7 @@ const PENDING_COLUMNS = [
 const CLEARED_COLUMNS = [
   ...PENDING_COLUMNS.slice(0, -1),
   { header: "Days to clear", key: "days_pending", width: 13 },
-  { header: "Date received", key: "received_on", width: 14 },
+  { header: "Date received", key: "received_on", width: 14, style: DATE_STYLE },
   { header: "Reference", key: "reference", width: 24 },
   { header: "Cleared by", key: "cleared_by_name", width: 22 },
 ];
@@ -589,7 +591,8 @@ const sheetRow = (row) => ({
   ...row,
   bill_codes: row.bill_codes.join(", "),
   claim: rupeeCell(row.claim),
-  received_on: row.settlement?.received_on ?? null,
+  bill_date: excelDay(row.bill_date),
+  received_on: excelDay(row.settlement?.received_on),
   reference: row.settlement?.reference ?? null,
   cleared_by_name: row.settlement?.cleared_by_name ?? null,
 });

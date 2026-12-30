@@ -188,7 +188,7 @@ test.describe.serial("P5-03 clear one or many bills", () => {
     expect(future.body.error).toMatch(/can't be in the future/);
     const early = await clear([cghs], 700, { label: "mix", body: { received_on: "2020-01-01" } });
     expect(early.status).toBe(409);
-    expect(early.body.error).toMatch(/money can't have been received on 2020-01-01/);
+    expect(early.body.error).toMatch(/money can't have been received on 01\/Jan\/2020/);
 
     const twice = await api.call("POST", "/clear", {
       body: { bill_ids: [cghs.id, cghs.id], received_on: ids.day, reference: "X", amount: 1400 },

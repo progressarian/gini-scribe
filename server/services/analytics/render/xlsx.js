@@ -1,9 +1,11 @@
 import { MARKERS } from "../constants.js";
 import { CONDITION_LABELS } from "../conditions.js";
+import { formatDate, formatDateTime, formatDateText } from "../../../../shared/dateFormat.js";
 
 function sheetFrom(rows, columns) {
   const header = columns.map((c) => c.label);
-  const body = rows.map((r) => columns.map((c) => (c.get ? c.get(r) : r[c.key]) ?? null));
+  const cell = (value) => (typeof value === "string" ? formatDateText(value) : (value ?? null));
+  const body = rows.map((r) => columns.map((c) => cell(c.get ? c.get(r) : r[c.key])));
   return [header, ...body];
 }
 
@@ -39,8 +41,8 @@ export async function buildWorkbook(report, { cohort = null } = {}) {
   const k = report.s1_registry.kpis;
   add("Summary", [
     ["Gini clinical outcomes report"],
-    ["Position as at", report.meta.as_of],
-    ["Generated at (UTC)", report.meta.generated_at],
+    ["Position as at", formatDate(report.meta.as_of)],
+    ["Generated at", formatDateTime(report.meta.generated_at)],
     ["Engine version", report.meta.engine_version],
     ["Patient filter", cohort ? cohort.label : "All patients"],
     ["Patients in filter", cohort ? cohort.patients : k.patients_with_visit],

@@ -5,6 +5,7 @@ import { one, query } from "../../helpers/db.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
 import { pickDate, pickOption } from "../../helpers/pickers.mjs";
 import { financialYearEnd } from "../../../shared/financialYear.js";
+import { formatDate } from "../../../shared/dateFormat.js";
 
 const tag = crypto.randomBytes(3).toString("hex");
 const TOP = { code: `p132_${tag}`, label: `P132 CGHS ${tag}` };
@@ -223,13 +224,15 @@ test.describe.serial("P1-32 category rates page", () => {
     ).toHaveAttribute("maxlength", "200");
     await rates(page).getByLabel(`From for ${CONSULT}`, { exact: true }).fill("2030-05-02");
     await rates(page).getByLabel(`To for ${CONSULT}`, { exact: true }).fill("2030-05-01");
+    await rates(page).getByLabel(`To for ${CONSULT}`, { exact: true }).press("Enter");
     const save = row(page, CONSULT).getByRole("button", { name: "Save", exact: true });
-    await save.click();
-    await expect(row(page, CONSULT).getByRole("alert")).toHaveText(
-      "To date can't be before the From date",
-    );
+    await expect(row(page, CONSULT).getByRole("alert")).toHaveText(/^Choose .*02\/May\/2030/);
     await rates(page).getByLabel(`From for ${CONSULT}`, { exact: true }).fill("");
-    await expect(save).toBeDisabled();
+    await rates(page).getByLabel(`From for ${CONSULT}`, { exact: true }).press("Enter");
+    await expect(row(page, CONSULT).getByRole("alert").first()).toHaveText(
+      "Enter a date like 15/Mar/2027.",
+    );
+    await expect(save).toBeVisible();
     await row(page, CONSULT).getByRole("button", { name: "Cancel", exact: true }).click();
     expect((await rateOf(SUBS[0].code))[0]).toMatchObject({ rate: null, bill_code: "CC03" });
   });
@@ -242,14 +245,31 @@ test.describe.serial("P1-32 category rates page", () => {
     const from = rates(page).getByLabel(`From for ${CONSULT}`, { exact: true });
     const to = rates(page).getByLabel(`To for ${CONSULT}`, { exact: true });
     await openEditor(page, CONSULT, to);
-    await expect(to).toHaveValue(financialYearEnd(seed.today));
+    await expect(to).toHaveValue(formatDate(financialYearEnd(seed.today)));
     await from.fill("2030-05-02");
-    await expect(to).toHaveValue("2031-03-31");
+    await from.press("Tab");
+    await expect(to).toHaveValue("31/Mar/2031");
     await from.fill("2031-02-10");
-    await expect(to).toHaveValue("2031-03-31");
+    await from.press("Tab");
+    await expect(to).toHaveValue("31/Mar/2031");
     await to.fill("2031-01-31");
+    await to.press("Tab");
     await from.fill("2030-06-01");
-    await expect(to).toHaveValue("2031-01-31");
+    await from.press("Tab");
+    await expect(to).toHaveValue("31/Jan/2031");
+    await row(page, CONSULT).getByRole("button", { name: "Cancel", exact: true }).click();
+  });
+
+  test("4e. a typed date is kept when Tab passes over the clear button", async ({ page }) => {
+    await openRates(page);
+    await pickCategory(page, SUBS[0].code);
+    const to = rates(page).getByLabel(`To for ${CONSULT}`, { exact: true });
+    await openEditor(page, CONSULT, to);
+    await to.fill("2031-01-31");
+    await to.press("Tab");
+    await expect(page.getByRole("button", { name: "Clear date" }).last()).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(to).toHaveValue("31/Jan/2031");
     await row(page, CONSULT).getByRole("button", { name: "Cancel", exact: true }).click();
   });
 
@@ -269,7 +289,7 @@ test.describe.serial("P1-32 category rates page", () => {
     await pickCategory(page, TOP.code);
     await editRate(page, CONSULT, { Rate: "900", From: seed.tomorrow });
     await expect(row(page, CONSULT)).toContainText("₹800");
-    await expect(row(page, CONSULT)).toContainText(`Changes on ${seed.tomorrow}`);
+    await expect(row(page, CONSULT)).toContainText(`Changes on ${formatDate(seed.tomorrow)}`);
     await pickDate(page, "As of", seed.tomorrow);
     await expect(row(page, CONSULT)).toContainText("₹900");
     expect(await rateOf(TOP.code)).toEqual([
@@ -339,7 +359,7 @@ test.describe.serial("P1-32 category rates page", () => {
       .getByRole("button", { name: `Edit rate for ${CONSULT}`, exact: true })
       .click();
     await expect(rates(page).getByLabel(`From for ${CONSULT}`, { exact: true })).toHaveValue(
-      seed.today,
+      formatDate(seed.today),
     );
     await row(page, CONSULT).getByRole("button", { name: "Cancel", exact: true }).click();
   });
@@ -352,7 +372,7 @@ test.describe.serial("P1-32 category rates page", () => {
       .getByRole("button", { name: `Edit rate for ${CONSULT}`, exact: true })
       .click();
     await expect(rates(page).getByLabel(`From for ${CONSULT}`, { exact: true })).toHaveValue(
-      seed.tomorrow,
+      formatDate(seed.tomorrow),
     );
     await row(page, CONSULT).getByRole("button", { name: "Cancel", exact: true }).click();
   });
@@ -375,7 +395,7 @@ test.describe.serial("P1-32 category rates page", () => {
 
     await openRates(page);
     await pickCategory(page, TOP.code);
-    await expect(row(page, CONSULT)).toContainText(`Changes on ${seed.tomorrow}`);
+    await expect(row(page, CONSULT)).toContainText(`Changes on ${formatDate(seed.tomorrow)}`);
     await rates(page)
       .getByRole("button", { name: `Every rate for ${CONSULT}`, exact: true })
       .click();
@@ -383,10 +403,16 @@ test.describe.serial("P1-32 category rates page", () => {
     const rows = drawer.getByRole("table", { name: "Every rate" }).getByRole("row");
     await expect(rows).toHaveCount(3);
     await drawer
-      .getByRole("button", { name: `Clear the rate from ${seed.tomorrow}`, exact: true })
+      .getByRole("button", {
+        name: `Clear the rate from ${formatDate(seed.tomorrow)}`,
+        exact: true,
+      })
       .click();
     await drawer
-      .getByRole("button", { name: `Confirm clear the rate from ${seed.tomorrow}`, exact: true })
+      .getByRole("button", {
+        name: `Confirm clear the rate from ${formatDate(seed.tomorrow)}`,
+        exact: true,
+      })
       .click();
     await expect(rows).toHaveCount(2);
     await drawer.getByRole("button", { name: "Close", exact: true }).click();

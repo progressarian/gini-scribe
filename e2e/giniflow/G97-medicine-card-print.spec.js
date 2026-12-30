@@ -63,7 +63,7 @@ const html = () =>
   buildMedicineCardHtml({
     patient: { name: "Card Patient", file_no: "P_CARD", age: 60, sex: "F" },
     card,
-    printedAt: "16 Oct 2026",
+    printedAt: "16/Oct/2026",
     doctorName: "Dr Card",
   });
 
@@ -106,7 +106,7 @@ test.describe("G97 the printed medicine card", () => {
     const out = buildMedicineCardHtml({
       patient: { name: "Card Patient", file_no: "P_CARD" },
       card,
-      printedAt: "16 Oct 2026",
+      printedAt: "16/Oct/2026",
       footer,
     });
     expect(out).toContain('<div class="mc-close"><div class="rx-promo"');
