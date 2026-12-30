@@ -287,10 +287,10 @@ test.describe.serial("P4C-09 billing counter patient list", () => {
   });
 
   test("11. the desk roles read the list; roles without the billing desk are refused", async () => {
-    for (const role of ["reception", "reception_admin", "admin"]) {
+    for (const role of ["reception", "reception_admin", "admin", "coordinator", "lab"]) {
       expect((await list(role)).status, role).toBe(200);
     }
-    for (const role of ["coordinator", "lab", "banshali"]) {
+    for (const role of ["banshali"]) {
       expect((await list(role)).status, role).toBe(403);
     }
     const anonymous = await anonymousApi();

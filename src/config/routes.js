@@ -128,6 +128,7 @@ export const PAGE_CAPABILITIES = {
   "/find": [CAP.RECEPTION_OPS, CAP.OBT_OPS],
   "/patient-history": CAP.GINIFLOW_STATION_RECEPTION,
   "/lab-reports": CAP.LAB_REPORTS,
+  "/lab-tat": CAP.LAB_REPORTS,
   // Patient Flow Management
   "/flow/my-patients": CAP.FLOW_MY_PATIENTS,
   "/flow/consultants": CAP.FLOW_CONSULTANTS,

@@ -359,7 +359,7 @@ test.describe.serial("P4-26 billing routes", () => {
 
   test("12. every desk endpoint is refused without BILLING_DESK", async () => {
     for (const [method, url, data] of DESK_CALLS()) {
-      const response = await call("coordinator", method, url, data === undefined ? {} : { data });
+      const response = await call("banshali", method, url, data === undefined ? {} : { data });
       expect(response.status, `${method.toUpperCase()} ${url}`).toBe(403);
       expect(response.body.error, `${method.toUpperCase()} ${url}`).toMatch(/permission|account/i);
     }
@@ -429,8 +429,8 @@ test.describe.serial("P4-26 billing routes", () => {
   test("15. a printout URL is refused for a token without the capability, and for a bad one", async () => {
     const guest = await anonymousApi();
     try {
-      const coordinator = (await tokensFor("coordinator")).access;
-      const refused = await guest.get(`${API}/bills/${ids.bill}/bill.pdf?token=${coordinator}`);
+      const consultant = (await tokensFor("banshali")).access;
+      const refused = await guest.get(`${API}/bills/${ids.bill}/bill.pdf?token=${consultant}`);
       expect(refused.status()).toBe(403);
       expect((await refused.json()).error).toMatch(/permission/i);
 

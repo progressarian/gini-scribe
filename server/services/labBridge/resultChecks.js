@@ -1,15 +1,21 @@
 import { BLOCKING_INSTRUMENT_FLAGS, MASKED_VALUE, unitsDiffer } from "../../../shared/labBridge.js";
 
+export const TYPED_BY_HAND_SQL = `EXISTS (
+    SELECT 1 FROM lab_catalog_audit e
+     WHERE e.entity = 'analyzer_result' AND e.entity_id = r.id::text AND e.action = 'edit_value')`;
+
 const noValue = (row) =>
   !String(row.value_text ?? "").trim() &&
   (row.qualitative === null || row.qualitative === undefined);
+
+const errorReported = (row) => BLOCKING_INSTRUMENT_FLAGS.includes(row.instrument_flag);
 
 export const blockedReason = (row) => {
   if (MASKED_VALUE.test(row.value_text ?? "")) {
     return `The analyzer gave no value (${row.value_text}) — rerun the tube or reject this result`;
   }
   if (noValue(row)) return "The analyzer sent no value — rerun the tube or reject this result";
-  if (BLOCKING_INSTRUMENT_FLAGS.includes(row.instrument_flag)) {
+  if (errorReported(row) && !row.typed_by_hand) {
     return "The analyzer reported an error on this result — rerun the tube or reject it";
   }
   if (unitsDiffer(row.analyzer_unit, row.unit, row.value_factor)) {
@@ -18,7 +24,12 @@ export const blockedReason = (row) => {
   return null;
 };
 
-export const alarmReason = (row) =>
-  row.alarms?.length
-    ? `Analyzer alarm ${row.alarms.join(", ")} — rerun the tube, reject it, or verify anyway with a reason`
-    : null;
+export const alarmReason = (row) => {
+  if (row.alarms?.length) {
+    return `Analyzer alarm ${row.alarms.join(", ")} — rerun the tube, reject it, or verify anyway with a reason`;
+  }
+  if (errorReported(row) && row.typed_by_hand) {
+    return "The analyzer reported an error and this value was typed by hand — verify anyway with a reason";
+  }
+  return null;
+};

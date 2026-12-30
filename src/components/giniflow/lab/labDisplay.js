@@ -1,5 +1,6 @@
 import {
   Ban,
+  Calculator,
   CalendarClock,
   Check,
   CircleCheck,
@@ -15,6 +16,7 @@ import {
   Microscope,
   PackageCheck,
   PhoneCall,
+  Pill,
   Play,
   Send,
   TestTube,
@@ -54,6 +56,8 @@ export const actionIcon = (action) => ACTION_ICONS[action] || Check;
 export const VIEW_ICONS = {
   queue: ListTodo,
   home: House,
+  calculator: Calculator,
+  pharmacy: Pill,
   requests: CalendarClock,
   outside: Mail,
   cancelled: Ban,
@@ -64,6 +68,8 @@ export const VIEW_ICONS = {
 export const VIEW_INFO = {
   queue:
     "Uploading a report sets the patient to Results ready on the MO and SD dashboards straight away.",
+  calculator:
+    "Work out what lab tests will cost, with coupons and a discount. Nothing is saved and no bill is made.",
   outside:
     "Outsourced tests from every day whose report has not been uploaded yet, and the ones uploaded today. Mark the sample sent when it leaves, and upload the report when it comes back.",
   cancelled:

@@ -471,21 +471,19 @@ test.describe.serial("P4B-20 reception Refunds tab", () => {
     expect(reloaded).toBe(false);
   });
 
-  test("9. a role without the billing desk gets 403 and no Refunds tab", async ({ page }) => {
-    for (const role of ["lab", "coordinator"]) {
-      expect((await get("/api/billing/refunds", {}, role)).status).toBe(403);
+  test("9. a role without the billing desk gets 403; the lab and a coordinator can use refunds", async ({
+    page,
+  }) => {
+    expect((await get("/api/billing/refunds", {}, "banshali")).status).toBe(403);
+    for (const role of ["lab", "coordinator", "reception_admin"]) {
+      expect((await get("/api/billing/refunds", {}, role)).status, role).toBe(200);
     }
-    expect((await get("/api/billing/refunds", {}, "reception_admin")).status).toBe(200);
 
     await loginAs(page, "coordinator");
     await gotoReady(page, `${RECEPTION}?tab=refunds`, () =>
       page.getByRole("tablist", { name: "Reception" }),
     );
-    await expect(page.getByRole("tablist", { name: "Reception" }).getByRole("tab")).toHaveText([
-      /^Arrivals/,
-    ]);
-    await expect(tab(page, "Arrivals")).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("searchbox", { name: "Search refunds" })).toHaveCount(0);
+    await expect(page.getByRole("searchbox", { name: "Search refunds" })).toBeVisible();
   });
 
   test("10. at phone width the Refunds tab fits with no sideways scroll", async ({ page }) => {

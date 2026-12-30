@@ -98,7 +98,10 @@ async function visitFor(client, visitId) {
                                  AND s.status NOT IN ('skipped', 'cancelled')))
             ) AS journey_doctor_id,
             CASE WHEN vt.id IS NULL THEN NULL
-                 WHEN vt.for_followup THEN 'Follow Up' ELSE 'New' END AS journey_visit_type
+                 WHEN vt.for_followup THEN 'Follow Up' ELSE 'New' END AS journey_visit_type,
+            EXISTS (SELECT 1 FROM bills cb
+                     WHERE cb.visit_id = v.id AND cb.status = 'draft'
+                       AND cb.consultant_id IS NOT NULL) AS consultant_chosen
        FROM giniflow_visits v
        LEFT JOIN appointments a ON a.id = v.appointment_id
        LEFT JOIN flow_visit_types vt ON vt.id = v.visit_type_id
@@ -141,15 +144,6 @@ async function alreadyOnVisit(client, visitId, serviceItemId) {
   const { rows } = await client.query(
     `SELECT id FROM bill_lines WHERE visit_id = $1 AND service_item_id = $2 AND is_live LIMIT 1`,
     [visitId, serviceItemId],
-  );
-  return rows.length > 0;
-}
-
-async function consultantChosen(db, visitId) {
-  const { rows } = await db.query(
-    `SELECT 1 FROM bills
-      WHERE visit_id = $1 AND status = 'draft' AND consultant_id IS NOT NULL LIMIT 1`,
-    [visitId],
   );
   return rows.length > 0;
 }
@@ -252,7 +246,7 @@ export async function consultationForDesk(visitId, ctx, db = pool) {
     return await inTransaction(async (client) => {
       const visit = await visitFor(client, cleanUuid(visitId, "visit"));
       if (!(await addsConsultation(client))) return { ok: true, added: [] };
-      if (await consultantChosen(client, visit.id)) return { ok: true, added: [] };
+      if (visit.consultant_chosen) return { ok: true, added: [] };
       await holdConsultation(client, visit.id);
       const item = await consultationItem(client, visit);
       if (item?.removed) return { ok: true, added: [], removed_doctor: item.removed };
@@ -379,9 +373,12 @@ export async function consultationSuggestion(billId, ctx, db = pool) {
   ) {
     return NO_SUGGESTION;
   }
-  const visit = await visitFor(db, bill.visit_id);
+  const [visit, onVisit] = await Promise.all([
+    visitFor(db, bill.visit_id),
+    consultationOnVisit(db, bill.visit_id),
+  ]);
   const visitType = consultationVisitType(visit);
-  if (!visitType || (await consultationOnVisit(db, visit.id))) return NO_SUGGESTION;
+  if (!visitType || onVisit) return NO_SUGGESTION;
   if (visit.appointment_id && !(await consultationDue(db, visit))) {
     return NO_SUGGESTION;
   }

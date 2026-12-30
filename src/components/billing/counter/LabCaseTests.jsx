@@ -6,6 +6,7 @@ import {
 } from "../../../queries/hooks/useBilling";
 import { errorOf, fromPaise } from "../format";
 import LoadingCard from "./LoadingCard";
+import { useGoneLine } from "./useGoneLine";
 
 function serviceText(test, needsCategory) {
   const price = needsCategory || test.price === null ? "" : ` · ${fromPaise(test.price)}`;
@@ -19,6 +20,7 @@ export default function LabCaseTests({ bill, onBill, needsCategory }) {
   const { data, isLoading } = useLabCaseTests(bill.id, bill.version, { enabled: draft });
   const add = useAddLabCaseTests();
   const remove = useRemoveBillLine();
+  const reloadIfGone = useGoneLine({ billId: bill.id, onBill });
   const [error, setError] = useState(null);
 
   if (draft && isLoading) {
@@ -41,6 +43,7 @@ export default function LabCaseTests({ bill, onBill, needsCategory }) {
         }),
       );
     } catch (e) {
+      if (await reloadIfGone(e)) return;
       setError(errorOf(e, `${line.bill_name} could not be removed`));
     }
   };

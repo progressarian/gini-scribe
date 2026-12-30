@@ -325,3 +325,51 @@
   font-size: 12px;
   color: var(--fink3);
 }
+.gf .hp-plan,
+.gf .hp-bill,
+body:has(.hp-bill) > :is(.gf, [role="dialog"]) {
+  --tl: var(--gini);
+  --tl-l: var(--gini-l);
+  --tl-b: var(--gini-b);
+  --blu: var(--gini);
+  --blu-l: var(--gini-l);
+  --blu-b: var(--gini-b);
+}
+.gf .hp-bill :is(.bc-cat--cons, .bc-badge--samples) {
+  --blu: #2563eb;
+  --blu-l: #eff6ff;
+}
+.gf .hp-bill .bc-badge--claim {
+  --tl: #0f766e;
+  --tl-l: #f0fdfa;
+}
+.gf .hp-bill .st-btn:focus-visible {
+  outline: 2px solid var(--gini);
+  outline-offset: 2px;
+}
+body:has(.hp-bill) > .gf .st-btn-grn:not(:disabled) {
+  border-color: var(--gini);
+  background: var(--gini);
+}
+body:has(.hp-bill) > .gf .st-btn-grn:hover:not(:disabled) {
+  border-color: var(--gini-d);
+  background: var(--gini-d);
+  opacity: 1;
+}
+
+.gf.lab-room .hp-plan .phs-table {
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  background: var(--white);
+}
+.gf.lab-room .hp-plan .phs-table th {
+  border-bottom: 1px solid var(--bd);
+  background: #f8fafc;
+  color: var(--ink3);
+}
+.gf.lab-room .hp-plan .phs-table td {
+  border-bottom: 1px solid var(--bd);
+}
+.gf.lab-room .hp-plan .phs-table tbody tr:last-child td {
+  border-bottom: 0;
+}

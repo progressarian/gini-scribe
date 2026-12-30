@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { fromPaise } from "../format";
 import { when } from "../importText";
 import { paidBackText } from "./lineText";
@@ -79,21 +80,30 @@ export default function CreditHistory({ history, actionsOf }) {
             </tr>
             {history.events.map((event, index) => {
               const title = whatHappened(event);
+              const actions = actionsOf?.(event);
               return (
-                <tr key={`${event.credit_note_no}-${event.kind}-${index}`}>
-                  <td>
-                    <span className="info-tip-row">
-                      {title}
-                      <InfoTip label={`${title} on ${event.credit_note_no}`}>
-                        <Facts facts={factsOf(event)} />
-                      </InfoTip>
-                    </span>
-                    {actionsOf?.(event)}
-                  </td>
-                  <td>{event.by ?? "—"}</td>
-                  <td className="bc-deposits__num">{changeText(event.change)}</td>
-                  <td className="bc-deposits__num">{fromPaise(event.net)}</td>
-                </tr>
+                <Fragment key={`${event.credit_note_no}-${event.kind}-${index}`}>
+                  <tr className={actions ? "bc-credits__event" : undefined}>
+                    <td>
+                      <span className="info-tip-row">
+                        {title}
+                        <InfoTip label={`${title} on ${event.credit_note_no}`}>
+                          <Facts facts={factsOf(event)} />
+                        </InfoTip>
+                      </span>
+                    </td>
+                    <td>{event.by ?? "—"}</td>
+                    <td className="bc-deposits__num">{changeText(event.change)}</td>
+                    <td className="bc-deposits__num">{fromPaise(event.net)}</td>
+                  </tr>
+                  {actions && (
+                    <tr>
+                      <td colSpan={4} className="bc-credits__acts">
+                        {actions}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
           </tbody>

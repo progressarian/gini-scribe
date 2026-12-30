@@ -539,7 +539,7 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
   );
 
   return (
-    <section className="lab-queue" aria-label="Home collections">
+    <section className="lab-queue hp-plan" aria-label="Home collections">
       <FilterTiles
         label="Filter home collections by status"
         ready={!waiting && Boolean(data)}

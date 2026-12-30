@@ -432,31 +432,68 @@ const issuedOf = (row) =>
         issued_legal_name: row.issued_legal_name,
       };
 
+const BILL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const isBillId = (value) => typeof value === "string" && BILL_ID.test(value.trim());
+
+async function billKeys(billId, db) {
+  if (!isBillId(billId)) return null;
+  const { rows } = await db.query(
+    `SELECT id, patient_id, scheme_code, visit_id, original_bill_id, membership_card_id
+       FROM bills WHERE id = $1`,
+    [billId.trim()],
+  );
+  return rows[0] ?? null;
+}
+
+const keysOfBill = (bill) => ({
+  id: bill.id,
+  patient_id: bill.patient_id,
+  scheme_code: bill.category,
+  visit_id: bill.visit_id,
+  original_bill_id: bill.original_bill_id,
+  membership_card_id: bill.membership_card_id,
+});
+
+async function membershipOnBill(db, cardId) {
+  if (!cardId) return null;
+  const { rows } = await db.query(
+    `SELECT card_no, consult_left, dietitian_left, dietitian_total FROM membership_cards
+      WHERE id = $1`,
+    [cardId],
+  );
+  return rows[0];
+}
+
 export async function billView(billId, db = pool) {
-  const bill = await readBill(billId, db);
-  const [settings, patients, categories, taxes, marks, issued, visits, paidModes, depositEntry] =
-    await Promise.all([
-      getSettings(db),
-      db.query(PATIENT_SQL, [bill.patient_id]),
-      bill.category ? db.query(CATEGORY_SQL, [bill.category]) : Promise.resolve({ rows: [] }),
-      db.query(`SELECT id, sac_hsn, tax_rate_pct FROM bill_lines WHERE bill_id = $1`, [bill.id]),
-      letterhead(),
-      db.query(`SELECT to_jsonb(b) AS row FROM bills b WHERE b.id = $1`, [bill.id]),
-      db.query(VISIT_SQL, [bill.id, bill.visit_id, bill.original_bill_id ?? null]),
-      db.query(PAID_MODES_SQL, [bill.id]),
-      db.query(DEPOSIT_ENTRY_SQL, [bill.id]),
-    ]);
+  const keys = (await billKeys(billId, db)) ?? keysOfBill(await readBill(billId, db));
+  const [
+    bill,
+    settings,
+    patients,
+    categories,
+    taxes,
+    marks,
+    issued,
+    visits,
+    paidModes,
+    depositEntry,
+    membership,
+  ] = await Promise.all([
+    readBill(keys.id, db),
+    getSettings(db),
+    db.query(PATIENT_SQL, [keys.patient_id]),
+    keys.scheme_code ? db.query(CATEGORY_SQL, [keys.scheme_code]) : Promise.resolve({ rows: [] }),
+    db.query(`SELECT id, sac_hsn, tax_rate_pct FROM bill_lines WHERE bill_id = $1`, [keys.id]),
+    letterhead(),
+    db.query(`SELECT to_jsonb(b) AS row FROM bills b WHERE b.id = $1`, [keys.id]),
+    db.query(VISIT_SQL, [keys.id, keys.visit_id, keys.original_bill_id ?? null]),
+    db.query(PAID_MODES_SQL, [keys.id]),
+    db.query(DEPOSIT_ENTRY_SQL, [keys.id]),
+    membershipOnBill(db, keys.membership_card_id),
+  ]);
   const byLine = new Map(taxes.rows.map((row) => [row.id, row]));
   const visit = visits.rows[0] ?? {};
-  const membership = bill.membership_card_id
-    ? (
-        await db.query(
-          `SELECT card_no, consult_left, dietitian_left, dietitian_total FROM membership_cards
-            WHERE id = $1`,
-          [bill.membership_card_id],
-        )
-      ).rows[0]
-    : null;
   return {
     bill: {
       ...bill,

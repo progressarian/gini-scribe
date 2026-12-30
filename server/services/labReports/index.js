@@ -11,7 +11,13 @@ import {
   revenueTiles,
   testsReport,
 } from "./revenue.js";
+import { tatReport } from "./tat.js";
 import { WORK_COLUMNS, workByPeriod, workloadReport, workTiles } from "./workload.js";
+import {
+  LAB_TAT_DEFAULT_SCOPE,
+  LAB_TAT_REPORT,
+  LAB_TAT_SCOPE_KEYS,
+} from "../../../shared/labTat.js";
 
 const REVENUE_FILTERS = ["group", "subgroup", "category", "sub_category", "consultant"];
 const PERIOD_TITLES = { none: "Whole range", day: "Day", week: "Week of", month: "Month of" };
@@ -64,6 +70,14 @@ export const LAB_REPORTS = {
   workload: { title: "Workload", filters: ["consultant"], run: workloadReport },
   categories: { title: "By category", filters: REVENUE_FILTERS, run: categoriesReport },
   consultants: { title: "By consultant", filters: REVENUE_FILTERS, run: consultantsReport },
+  [LAB_TAT_REPORT]: {
+    title: "Turnaround time",
+    filters: ["scope"],
+    choices: { scope: { values: LAB_TAT_SCOPE_KEYS, fallback: LAB_TAT_DEFAULT_SCOPE } },
+    search: true,
+    standalone: true,
+    run: tatReport,
+  },
 };
 
 const reportFor = (key) => {
@@ -80,10 +94,15 @@ function filtersFor(report, { q, ...input }) {
   return { ...filters, q: search };
 }
 
-export async function runLabReport(key, input = {}, db = pool, { cap = ROW_CAP } = {}) {
+export async function runLabReport(
+  key,
+  input = {},
+  db = pool,
+  { cap = ROW_CAP, flat = false } = {},
+) {
   const report = reportFor(key);
   const filters = filtersFor(report, input);
-  const { tiles, sections } = await report.run(filters, db);
+  const { tiles, sections } = await report.run(filters, db, { flat });
   return {
     key,
     title: report.title,
@@ -121,6 +140,7 @@ export async function labReportCatalog(db = pool) {
       period: report.period ?? null,
       open_start: false,
       search: Boolean(report.search),
+      standalone: Boolean(report.standalone),
     })),
     filter_labels: FILTER_LABELS,
     periods: catalog.periods,

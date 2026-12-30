@@ -12,9 +12,10 @@
   padding: 8px 6px;
   vertical-align: top;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .gf .bc-credits .ltable .bc-deposits__num {
+  text-align: right;
   white-space: nowrap;
   overflow-wrap: normal;
 }
@@ -286,4 +287,18 @@
 }
 .gf .bc-credits .info-tip-row {
   flex-wrap: wrap;
+}
+.gf .bc-credits .ltable .bc-credits__event > td {
+  padding-bottom: 2px;
+  border-bottom: 0;
+}
+.gf .bc-credits .ltable .bc-credits__acts {
+  padding-top: 2px;
+}
+.gf .bc-credits .bc-credits__acts > .bc-head__row {
+  justify-content: flex-end;
+  margin-top: 0;
+}
+.gf .bc-main .bc-credits .bc-credits__acts > .bc-head__row > .st-btn {
+  flex: 0 0 auto;
 }

@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { visitFollowedText } from "../../components/billing/counter/visitFollowed";
 import { toast } from "../../stores/uiStore";
 import api, { API_URL } from "../../services/api";
@@ -301,6 +307,50 @@ export function useItemSearch(q, category, { enabled = true, doctorId } = {}) {
       previousQuery?.queryKey[2] === q && previousQuery.queryKey[3] === (category ?? null)
         ? previous
         : undefined,
+  });
+}
+
+const estimated = async (path, body) => (await api.post(`${DESK}/${path}`, body)).data;
+
+export function useEstimateItems(q, category, { enabled = true } = {}) {
+  return useInfiniteQuery({
+    queryKey: [...billingKeys.estimate(), "items", q, category || null],
+    queryFn: ({ pageParam }) =>
+      read(`${DESK}/estimate/items`, {
+        q,
+        offset: pageParam,
+        ...(category ? { category } : {}),
+      }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) =>
+      last.more ? pages.reduce((count, page) => count + page.items.length, 0) : undefined,
+    enabled,
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useEstimate(body) {
+  return useQuery({
+    queryKey: [...billingKeys.estimate(), "price", body],
+    queryFn: async () => {
+      const priced = await estimated("estimate", body);
+      return {
+        ...priced,
+        lines: priced.lines.map((line) => ({ ...line, test_id: body.lines[line.entry].item_id })),
+      };
+    },
+    enabled: body.lines.length > 0,
+    staleTime: 60 * 1000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useEstimateCodes(body) {
+  return useQuery({
+    queryKey: [...billingKeys.estimate(), "codes", body],
+    queryFn: () => estimated("estimate/codes", body),
+    enabled: body.lines.length > 0,
+    staleTime: 60 * 1000,
   });
 }
 

@@ -7,6 +7,7 @@ const FILE_NAMES = {
   workload: "workload",
   categories: "by-category",
   consultants: "by-consultant",
+  tat: "turnaround",
 };
 
 export const labReportFileName = (key, { from, to }) =>

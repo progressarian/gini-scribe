@@ -55,6 +55,7 @@ import {
   Store,
   Table,
   Ticket,
+  Timer,
   TrendingUp,
   TriangleAlert,
   Upload,
@@ -507,6 +508,14 @@ const NAV_ITEMS = [
     label: "Lab Report",
     icon: FileBarChart,
     cap: C["/lab-reports"],
+    show: () => true,
+  },
+  {
+    path: "/lab-tat",
+    group: "billing",
+    label: "Lab TAT",
+    icon: Timer,
+    cap: C["/lab-tat"],
     show: () => true,
   },
   {

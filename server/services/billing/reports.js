@@ -101,6 +101,7 @@ const READ = {
   quantity: (value) => Number(value ?? 0),
   days: (value) => (value === null || value === undefined ? null : Number(value)),
   limit: (value) => (value === null || value === undefined ? null : Number(value)),
+  duration: (value) => (value === null || value === undefined ? null : Number(value)),
   percent: (value) => (value === null || value === undefined ? null : Number(value)),
   text: (value) => value ?? null,
   date: (value) => value ?? null,

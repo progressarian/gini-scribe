@@ -164,13 +164,13 @@ test.describe.serial("BC-03 find any patient at the counter and open their bills
     await expect(page.getByRole("region", { name: "All bills" })).toContainText(billNo);
   });
 
-  test("6. the lab opens a home collection bill but has no refund, on screen or on the server", async ({
+  test("6. the lab opens a home collection bill and can refund it, on screen and on the server", async ({
     page,
   }) => {
     for (const role of ["lab", "lab_admin"]) {
       const api = await apiAs(role);
-      expect((await api.get(`/api/billing/bills/${old.bill.id}/creditable`)).status()).toBe(403);
-      expect((await api.get("/api/billing/refunds")).status()).toBe(403);
+      expect((await api.get(`/api/billing/bills/${old.bill.id}/creditable`)).status()).toBe(200);
+      expect((await api.get("/api/billing/refunds")).status()).toBe(200);
       expect((await api.get(`/api/billing/visits/${old.visit}/bills`)).status()).toBe(200);
     }
     const url = (path) => `${path}visit=${old.visit}&bill=${old.bill.id}`;
@@ -178,6 +178,6 @@ test.describe.serial("BC-03 find any patient at the counter and open their bills
     await loginAs(page, "lab");
     await page.goto(url("/giniflow/station/lab/collection?"));
     await expect(actions.getByRole("button", { name: /Print/ }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Refund/ })).toHaveCount(0);
+    await expect(actions.getByRole("button", { name: /^Refund/ })).toBeVisible();
   });
 });

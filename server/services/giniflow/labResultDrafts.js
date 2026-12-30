@@ -1,5 +1,5 @@
 import pool from "../../config/db.js";
-import { alarmReason, blockedReason } from "../labBridge/resultChecks.js";
+import { TYPED_BY_HAND_SQL, alarmReason, blockedReason } from "../labBridge/resultChecks.js";
 import { getDraft } from "./labDraftStore.js";
 import { getCaseResults, getResults, suggestedCaseRows, suggestedRows } from "./labResults.js";
 import { flattenName } from "./labResultRules.js";
@@ -41,7 +41,8 @@ export async function recordedResults(target, db = pool, groups = null) {
 const MACHINE_ROWS = `
   SELECT DISTINCT ON (r.lab_test_catalog_id) r.*, c.name AS test_name,
          COALESCE(r.unit, c.unit) AS shown_unit,
-         a.name AS analyzer_name, m.value_factor, COALESCE(m.qualitative, FALSE) AS text_allowed
+         a.name AS analyzer_name, m.value_factor, COALESCE(m.qualitative, FALSE) AS text_allowed,
+         ${TYPED_BY_HAND_SQL} AS typed_by_hand
     FROM lab_analyzer_results r
     JOIN lab_test_catalog c ON c.id = r.lab_test_catalog_id
     JOIN lab_analyzers a ON a.id = r.analyzer_id

@@ -259,6 +259,7 @@ export default function BillActions({
           <PdfButton
             className="st-btn st-btn-g"
             href={receiptPdfHref(bill.id)}
+            prefetch
             title={`Receipt ${bill.bill_no || ""}`.trim()}
             fileName={`Receipt_${bill.bill_no || bill.id}.pdf`}
           >

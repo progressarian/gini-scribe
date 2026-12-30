@@ -74,15 +74,29 @@ test.describe.serial("P4C-55 opening a bill skips the auto-fill when nothing cha
     expect(await autofilledAt(first.id)).not.toEqual(filled);
   });
 
-  test("4. after 10 minutes the draft is filled again even if nothing changed", async () => {
-    const { visit } = await extraVisit(ids, "Stale");
+  test("4. an old fill is kept while nothing changed, and a changed patient fills again", async () => {
+    const { visit, patient } = await extraVisit(ids, "Stale");
     const first = await openDeskDraft(visit, ctx, db);
-    await query(`UPDATE bills SET autofilled_at = NOW() - interval '11 minutes' WHERE id = $1`, [
+    await query(`UPDATE bills SET autofilled_at = NOW() - interval '3 hours' WHERE id = $1`, [
       first.id,
     ]);
-    const stale = await autofilledAt(first.id);
+    const old = await autofilledAt(first.id);
     await openDeskDraft(visit, ctx, db);
-    expect(await autofilledAt(first.id)).not.toEqual(stale);
+    expect(await autofilledAt(first.id)).toEqual(old);
+    await query(`UPDATE patients SET age = 56 WHERE id = $1`, [patient]);
+    await openDeskDraft(visit, ctx, db);
+    expect(await autofilledAt(first.id)).not.toEqual(old);
+  });
+
+  test("4b. a fill from an earlier day is repeated", async () => {
+    const { visit } = await extraVisit(ids, "Day");
+    const first = await openDeskDraft(visit, ctx, db);
+    await query(`UPDATE bills SET autofill_key = md5('filled on an earlier day') WHERE id = $1`, [
+      first.id,
+    ]);
+    const filled = await autofilledAt(first.id);
+    await openDeskDraft(visit, ctx, db);
+    expect(await autofilledAt(first.id)).not.toEqual(filled);
   });
 
   test("5. a billing master change fills every draft again", async () => {

@@ -3,13 +3,25 @@ import pool from "../../config/db.js";
 import { EXPORT_ROW_CAP, filterNames, sheetName, stamp } from "../billing/reportsExport.js";
 import { FILTER_KEYS, FILTER_LABELS } from "../billing/reportsFilters.js";
 import { labReportFileName } from "../../../shared/labReportFiles.js";
+import { labTatScopeLabel } from "../../../shared/labTat.js";
 import { runLabReport } from "./index.js";
 
 const HOSPITAL = "GINI ADVANCED CARE HOSPITAL";
 const MONEY_FORMAT = "#,##0.00";
+const DURATION_FORMAT = "[h]:mm:ss";
+const DAY_SECONDS = 86400;
+const NUMBER_FORMATS = { money: MONEY_FORMAT, duration: DURATION_FORMAT };
 const HEADER_ROW = 11;
 const SHEET_TITLES = { tests: "BILLING SERVICE WISE REPORT", details: "DETAILS" };
-const WIDTHS = { text: 26, date: 14, quantity: 16, count: 16, money: 20 };
+const WIDTHS = {
+  text: 26,
+  date: 14,
+  quantity: 16,
+  count: 16,
+  money: 20,
+  instant: 22,
+  duration: 16,
+};
 
 const indianDay = (day) => day.split("-").reverse().join("/");
 const indianStamp = (at) => {
@@ -19,8 +31,12 @@ const indianStamp = (at) => {
 };
 
 const heading = (column) => `${column.label.toUpperCase()}${column.kind === "money" ? " (₹)" : ""}`;
-const valueOf = (column, value) =>
-  column.kind === "money" ? Number(value ?? 0) / 100 : (value ?? null);
+const VALUES = {
+  money: (value) => Number(value ?? 0) / 100,
+  duration: (value) => (value === null || value === undefined ? null : value / DAY_SECONDS),
+  instant: (value) => (value ? indianStamp(value) : null),
+};
+const valueOf = (column, value) => (VALUES[column.kind] ?? ((plain) => plain ?? null))(value);
 
 function banner(ws, width, { from, to, by, at, title: reportTitle }) {
   const range = `${indianDay(from)} to ${indianDay(to)}`;
@@ -57,7 +73,7 @@ function revenueSheet(workbook, name, part, details) {
   columns.forEach((column, index) => {
     const sheetColumn = ws.getColumn(index + 2);
     sheetColumn.width = WIDTHS[column.kind] ?? 16;
-    if (column.kind === "money") sheetColumn.numFmt = MONEY_FORMAT;
+    if (NUMBER_FORMATS[column.kind]) sheetColumn.numFmt = NUMBER_FORMATS[column.kind];
   });
   part.rows.forEach((row, index) =>
     ws.addRow([index + 1, ...columns.map((column) => valueOf(column, row[column.key]))]),
@@ -75,6 +91,7 @@ function revenueSheet(workbook, name, part, details) {
   }
   if (part.truncated)
     ws.addRow([`Only the first ${part.rows.length} of ${part.row_count} rows are listed.`]);
+  if (part.summary?.length) ws.addRows([[], ...part.summary.map((line) => [line])]);
   if (part.note) ws.addRows([[], [part.note]]);
   ws.autoFilter = {
     from: { row: HEADER_ROW, column: 1 },
@@ -85,7 +102,11 @@ function revenueSheet(workbook, name, part, details) {
 const PERIOD_NAMES = { day: "Day", week: "Week", month: "Month" };
 
 async function narrowedBy(filters, db) {
-  const names = { ...(await filterNames(filters, db)), period: PERIOD_NAMES[filters.period] };
+  const names = {
+    ...(await filterNames(filters, db)),
+    period: PERIOD_NAMES[filters.period],
+    scope: labTatScopeLabel(filters.scope),
+  };
   const chosen = FILTER_KEYS.filter((key) => !["from", "to"].includes(key) && names[key]).map(
     (key) => `${FILTER_LABELS[key]}: ${names[key]}`,
   );
@@ -93,7 +114,10 @@ async function narrowedBy(filters, db) {
 }
 
 export async function labReportWorkbook(key, input = {}, by = "", db = pool) {
-  const { title, filters, sections } = await runLabReport(key, input, db, { cap: EXPORT_ROW_CAP });
+  const { title, filters, sections } = await runLabReport(key, input, db, {
+    cap: EXPORT_ROW_CAP,
+    flat: true,
+  });
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Gini Scribe";
   const details = {

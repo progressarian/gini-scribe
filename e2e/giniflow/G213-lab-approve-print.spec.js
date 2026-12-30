@@ -338,6 +338,38 @@ test.describe.serial("G213 lab values stay in the lab until one Approve", () => 
     await query(`UPDATE lab_analyzer_results SET alarms = '{}' WHERE id = $1`, [id]);
   });
 
+  test("5b. a value typed by hand over an analyzer error can be approved with a reason", async () => {
+    const data = await form(ids.first.id);
+    const path = `${resultsPath(ids.first.id)}/approve`;
+    const rows = [rowFor("chol", 180), rowFor("trig", 120), rowFor("salt", 4)];
+    const { id } = data.lab.machine[0];
+    const { value_text: value } = await one(
+      `SELECT value_text FROM lab_analyzer_results WHERE id = $1`,
+      [id],
+    );
+    await query(`UPDATE lab_analyzer_results SET instrument_flag = 'A' WHERE id = $1`, [id]);
+    const errored = await call("lab_admin", "post", path, approveBody(data, rows));
+    expect(errored.status).toBe(409);
+    expect(errored.body.error).toMatch(/reported an error/);
+    const retype = (next, was) =>
+      call("lab_admin", "post", `/api/lab-analyzer-review/results/${id}/value`, {
+        value: next,
+        was,
+        reason: "Read from the analyzer printout",
+      });
+    expect((await retype("999", value)).status).toBe(200);
+    expect((await retype(value, "999")).status).toBe(200);
+    const typed = await form(ids.first.id);
+    const shown = typed.lab.machine.find((result) => result.id === id);
+    expect(shown.blocked).toBeNull();
+    expect(shown.alarm).toMatch(/typed by hand/);
+    const unexplained = await call("lab_admin", "post", path, approveBody(typed, rows));
+    expect(unexplained.status, JSON.stringify(unexplained.body)).toBe(409);
+    expect(unexplained.body.error).toMatch(/typed by hand/);
+    expect(await published(ids.first.id)).toEqual([]);
+    await query(`UPDATE lab_analyzer_results SET instrument_flag = NULL WHERE id = $1`, [id]);
+  });
+
   test("6. one Approve publishes everything and issues the report once", async () => {
     globalThis.fetch = async (url, init) => {
       if (!String(url).includes("/storage/v1/object/")) return realFetch(url, init);

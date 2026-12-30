@@ -57,6 +57,7 @@ export const billingKeys = {
   currentShift: () => ["billing", "shifts", "current"],
   myRequests: (filters) => ["billing", "requests", "mine", filters ?? {}],
   deskItems: (q) => ["billing", "desk-items", q ?? ""],
+  estimate: () => ["billing", "estimate"],
   deskSettings: () => ["billing", "desk-settings"],
   requests: () => ["billing", "requests"],
   requestInbox: (filters) => ["billing", "requests", "inbox", filters ?? {}],

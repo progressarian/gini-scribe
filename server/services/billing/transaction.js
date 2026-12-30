@@ -1,5 +1,6 @@
 import pool from "../../config/db.js";
 import { masterChanged, masterSettled } from "./masterCache.js";
+import { allowVisitHolds, forgetVisitLocks, releaseHeldVisits } from "../giniflow/visitGate.js";
 
 export function httpError(status, message, extra = {}) {
   return Object.assign(new Error(message), { status, ...extra });
@@ -8,11 +9,23 @@ export function httpError(status, message, extra = {}) {
 export const isClient = (db) => typeof db?.release === "function";
 
 const unguarded = new WeakMap();
+const nesting = new WeakMap();
+
+const nestedIn = (client) => nesting.get(client) ?? 0;
+
+async function nested(client, work) {
+  nesting.set(client, nestedIn(client) + 1);
+  try {
+    return await work(client);
+  } finally {
+    nesting.set(client, nestedIn(client) - 1);
+  }
+}
 
 async function unguardedUnit(work, client, state) {
   state.depth += 1;
   try {
-    return await work(client);
+    return await nested(client, work);
   } catch (error) {
     state.failed = true;
     throw error;
@@ -46,11 +59,12 @@ async function joinOuter(work, client) {
     throw error;
   }
   try {
-    const result = await work(client);
+    const result = await nested(client, work);
     await client.query("RELEASE SAVEPOINT billing_unit");
     return result;
   } catch (error) {
     await client.query("ROLLBACK TO SAVEPOINT billing_unit").catch(() => {});
+    forgetVisitLocks(client);
     throw error;
   }
 }
@@ -59,12 +73,26 @@ const openTransactions = new WeakSet();
 
 export const inOpenTransaction = (client) => openTransactions.has(client);
 
-export async function inTransaction(work, db = pool) {
-  if (isClient(db)) return joinOuter(work, db);
+class AfterCommit {
+  constructor(read) {
+    this.read = read;
+  }
+}
+
+const commitReaders = new WeakSet();
+
+const readsAfterCommit = (db) => typeof db?.query === "function";
+
+export const afterCommit = (client, read) =>
+  commitReaders.has(client) && nestedIn(client) === 0 ? new AfterCommit(read) : read(client);
+
+async function ownTransaction(work, db) {
   const client = await db.connect();
   try {
     await client.query("BEGIN");
     openTransactions.add(client);
+    if (readsAfterCommit(db)) commitReaders.add(client);
+    allowVisitHolds(client);
     const result = await work(client);
     await client.query("COMMIT");
     return result;
@@ -74,7 +102,15 @@ export async function inTransaction(work, db = pool) {
     throw error;
   } finally {
     openTransactions.delete(client);
+    commitReaders.delete(client);
+    releaseHeldVisits(client);
     masterSettled(client);
     client.release();
   }
+}
+
+export async function inTransaction(work, db = pool) {
+  if (isClient(db)) return joinOuter(work, db);
+  const result = await ownTransaction(work, db);
+  return result instanceof AfterCommit ? result.read(db) : result;
 }

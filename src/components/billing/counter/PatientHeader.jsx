@@ -12,6 +12,7 @@ import { errorOf, fromPaise } from "../format";
 import LoadingCard from "./LoadingCard";
 import BillConsultant from "./BillConsultant";
 import { CounterSelectField } from "./CounterSelect";
+import { categoryOptionsOf } from "./categoryOptions";
 import Ico from "../../giniflow/Ico";
 import useEditFinalBill from "./useEditFinalBill";
 import { CGHS } from "../../../../shared/cghsSubCategory.js";
@@ -139,20 +140,7 @@ export default function PatientHeader({
   }, [form.clears]);
 
   const list = useMemo(() => schemes || [], [schemes]);
-  const categoryOptions = useMemo(
-    () => [
-      { value: "", label: "General (no category)" },
-      ...list
-        .filter((s) => !s.parent_code)
-        .flatMap((top) => {
-          const subs = list.filter((s) => s.parent_code === top.code);
-          return subs.length
-            ? subs.map((sub) => ({ value: sub.code, label: sub.label, group: top.label }))
-            : [{ value: top.code, label: top.label }];
-        }),
-    ],
-    [list],
-  );
+  const categoryOptions = useMemo(() => categoryOptionsOf(list), [list]);
   const scheme = list.find((s) => s.code === bill.category) || null;
   const parent = scheme ? list.find((s) => s.code === scheme.parent_code) : null;
   const needs = (flag) => Boolean(scheme?.[flag] || parent?.[flag]);

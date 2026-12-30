@@ -438,10 +438,10 @@ test.describe.serial("P3-16 preview endpoint", () => {
   });
 
   test("8. BILLING_DESK roles may preview; others are refused", async () => {
-    for (const role of ["reception", "reception_admin", "admin"]) {
+    for (const role of ["reception", "reception_admin", "admin", "coordinator", "lab"]) {
       expect((await post(role, bill())).status, role).toBe(200);
     }
-    for (const role of ["coordinator", "lab", "banshali"]) {
+    for (const role of ["banshali"]) {
       const refused = await post(role, bill());
       expect(refused.status, role).toBe(403);
       expect(refused.json.error).toBe("Insufficient permissions");

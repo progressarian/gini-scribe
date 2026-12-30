@@ -80,8 +80,9 @@ export async function billConsultantOf(db, billId) {
 
 export async function consultantOptions(billId, db = pool) {
   if (!UUID.test(String(billId || ""))) throw httpError(404, "That bill no longer exists");
-  const { rows: today } = await db.query(
-    `SELECT DISTINCT d.id, d.name
+  const [{ rows: today }, { rows: visit }, { rows: consultants }, admin] = await Promise.all([
+    db.query(
+      `SELECT DISTINCT d.id, d.name
        FROM bills b
        JOIN giniflow_visits v ON v.id = b.visit_id
        LEFT JOIN appointments a
@@ -93,26 +94,27 @@ export async function consultantOptions(billId, db = pool) {
              OR lower(btrim(d.name)) = lower(btrim(a.doctor_name)))
       WHERE b.id = $1 AND d.id IS DISTINCT FROM ${HOSPITAL_ADMIN_ID_SQL}
       ORDER BY d.name`,
-    [billId],
-  );
-  const todayIds = today.map((d) => d.id);
-  const { rows: visit } = await db.query(
-    `SELECT ${canBecomeLabOnlySql("v", LAB_ONLY)} AS can_become_lab_only
+      [billId],
+    ),
+    db.query(
+      `SELECT ${canBecomeLabOnlySql("v", LAB_ONLY)} AS can_become_lab_only
        FROM bills b JOIN giniflow_visits v ON v.id = b.visit_id WHERE b.id = $1`,
-    [billId],
-  );
-  const { rows: others } = await db.query(
-    `SELECT id, name FROM doctors
+      [billId],
+    ),
+    db.query(
+      `SELECT id, name FROM doctors
       WHERE role = 'consultant' AND COALESCE(is_active, TRUE)
         AND id IS DISTINCT FROM ${HOSPITAL_ADMIN_ID_SQL}
-        AND NOT (id = ANY($1::int[]))
       ORDER BY name`,
-    [todayIds],
-  );
+    ),
+    hospitalAdmin(db),
+  ]);
+  const todayIds = new Set(today.map((d) => d.id));
+  const others = consultants.filter((d) => !todayIds.has(d.id));
   return {
     today: today.map(shapeDoctor),
     others: others.map(shapeDoctor),
-    hospital_admin: await hospitalAdmin(db),
+    hospital_admin: admin,
     can_become_lab_only: Boolean(visit[0]?.can_become_lab_only),
   };
 }

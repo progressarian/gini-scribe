@@ -220,6 +220,7 @@ export const CAPABILITIES = {
   GHM_SLOT_ASSIGN: "GHM_SLOT_ASSIGN",
   BILLING_DESK: "BILLING_DESK",
   BILLING_EDIT_FINAL: "BILLING_EDIT_FINAL",
+  BILLING_REFUND: "BILLING_REFUND",
   BILLING_MASTER: "BILLING_MASTER",
   BILLING_REASSIGN: "BILLING_REASSIGN",
   BILLING_SETTINGS: "BILLING_SETTINGS",
@@ -263,6 +264,14 @@ const C = CAPABILITIES;
 // Wildcard sentinel — a role holding "*" passes every capability check.
 export const ALL = "*";
 
+const FULL_COUNTER_CAPABILITIES = [
+  C.BILLING_DESK,
+  C.BILLING_MEMBERSHIP_REGISTER,
+  C.BILLING_EDIT_FINAL,
+  C.BILLING_REFUND,
+  C.PHARMACY_COLLECT,
+];
+
 const RECEPTION_CAPABILITIES = [
   C.PATIENT_READ,
   C.PATIENT_CHART,
@@ -287,11 +296,8 @@ const RECEPTION_CAPABILITIES = [
   C.GINIFLOW_STATION_RECEPTION,
   C.GINIFLOW_TOKEN_ASSIGN,
   C.GINIFLOW_PRINT_RX,
-  C.BILLING_DESK,
-  C.BILLING_MEMBERSHIP_REGISTER,
-  C.BILLING_EDIT_FINAL,
+  ...FULL_COUNTER_CAPABILITIES,
   C.GINIFLOW_TEST_CANCEL,
-  C.PHARMACY_COLLECT,
 ];
 
 // ── The matrix ──────────────────────────────────────────────────────────────
@@ -406,7 +412,7 @@ export const ROLE_CAPABILITIES = {
     C.GINIFLOW_BOARD,
     C.GINIFLOW_STATION_LAB,
     C.GINIFLOW_STATION_LAB_COLLECT,
-    C.BILLING_DESK,
+    ...FULL_COUNTER_CAPABILITIES,
     C.GINIFLOW_TEST_CANCEL,
     C.LAB_REPORT_RELEASE_REQUEST,
   ],
@@ -432,8 +438,7 @@ export const ROLE_CAPABILITIES = {
     // out of half of it.
     C.GINIFLOW_STATION_LAB_COLLECT,
     C.GINIFLOW_STATION_LAB_PROCESS,
-    C.BILLING_DESK,
-    C.BILLING_MEMBERSHIP_REGISTER,
+    ...FULL_COUNTER_CAPABILITIES,
     C.GINIFLOW_TEST_CANCEL,
     C.GINIFLOW_TEST_CANCEL_ANY,
     C.GINIFLOW_STATION_MACHINE,
@@ -516,7 +521,7 @@ export const ROLE_CAPABILITIES = {
     C.GINIFLOW_BOARD,
     C.GINIFLOW_STATION_LAB,
     C.GINIFLOW_STATION_LAB_COLLECT,
-    C.BILLING_DESK,
+    ...FULL_COUNTER_CAPABILITIES,
     C.GINIFLOW_TEST_CANCEL,
   ],
   [ROLES.RECEPTION]: RECEPTION_CAPABILITIES,
@@ -564,6 +569,7 @@ export const ROLE_CAPABILITIES = {
     // belongs to lab_admin alone.
     C.GINIFLOW_STATION_LAB_COLLECT,
     C.BILLING_DESK,
+    C.BILLING_REFUND,
     C.BILLING_MEMBERSHIP_REGISTER,
     C.GINIFLOW_STATION_MO,
     C.GINIFLOW_TRIAGE,
@@ -711,13 +717,21 @@ export function hasCapability(who, capability) {
 // (reception/coordinator have FLOW_RECEPTION, clinicians have FLOW_STATION,
 // pharmacy has FLOW_PHARMACY). An any-of gate expresses that without inventing
 // a synthetic "can touch flow" capability that duplicates the other four.
-export const REFUND_CAPABILITY = CAPABILITIES.GINIFLOW_STATION_RECEPTION;
+export const REFUND_CAPABILITY = CAPABILITIES.BILLING_REFUND;
 
 export function hasAnyCapability(who, capabilities) {
   if (GRANT_ALL_CAPABILITIES) return true;
   const list = Array.isArray(capabilities) ? capabilities : [capabilities];
   return list.some((c) => hasCapability(who, c));
 }
+
+const holdsFullCounter = (role) =>
+  FULL_COUNTER_CAPABILITIES.every((capability) => hasCapability(role, capability));
+
+export const counterRoleOf = (role) =>
+  role !== ROLES.RECEPTION_ADMIN && role !== ROLES.ADMIN && holdsFullCounter(role)
+    ? ROLES.RECEPTION
+    : role;
 
 export const PATIENT_RECORDS_CAPABILITIES = [C.GINIFLOW_STATION_RECEPTION, C.CLINICAL_WRITE];
 

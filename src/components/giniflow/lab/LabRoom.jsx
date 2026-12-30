@@ -54,6 +54,9 @@ import DateChangeRequests from "../../requests/DateChangeRequests";
 import ServiceRequests from "../../requests/ServiceRequests";
 import LabAppRequests from "../../requests/LabAppRequests";
 import HomePlanBill, { useHomeBill } from "./HomePlanBill";
+import LabBillCalculator from "./calculator/LabBillCalculator";
+import useLabEstimate from "./calculator/useLabEstimate";
+import PharmacyBillsPanel from "../../billing/counter/PharmacyBillsPanel";
 import HomeCollectDialog, { HomeCollectionTag } from "./HomeCollectDialog";
 import LabViewTabs from "./LabViewTabs";
 import LabStageTiles from "./LabStageTiles";
@@ -1292,12 +1295,15 @@ export default function LabRoom({ room = null }) {
   const role = useAuthStore((st) => st.currentDoctor?.role);
   const canHomePlan = hasCapability(role, CAP.GINIFLOW_STATION_LAB_COLLECT);
   const canBill = hasCapability(role, CAP.BILLING_DESK);
+  const canCollectPharmacy =
+    room !== LAB_ROOMS.PROCESSING && hasCapability(role, CAP.PHARMACY_COLLECT);
   const canLabRequests = hasCapability(role, CAP.APP_DATE_LAB_DECIDE);
   const canReviewAnalyzers =
     room !== LAB_ROOMS.COLLECTION && hasCapability(role, CAP.LAB_ANALYZER_REVIEW);
   const canSearchHistory =
     room !== LAB_ROOMS.COLLECTION && hasCapability(role, CAP.GINIFLOW_STATION_LAB_PROCESS);
   const homeBill = useHomeBill();
+  const estimate = useLabEstimate();
   const billing = canBill && Boolean(homeBill.visitId || homeBill.billId);
   const views = [
     "cancelled",
@@ -1305,6 +1311,8 @@ export default function LabRoom({ room = null }) {
     "releases",
     ...(canReviewAnalyzers ? ["analyzer"] : []),
     ...(canHomePlan ? ["home"] : []),
+    ...(canBill ? ["calculator"] : []),
+    ...(canCollectPharmacy ? ["pharmacy"] : []),
     ...(canLabRequests ? ["requests"] : []),
   ];
   const view = views.includes(asked) ? asked : "queue";
@@ -1942,6 +1950,8 @@ export default function LabRoom({ room = null }) {
   const tabs = [
     { key: "queue", label: "Today's queue" },
     canHomePlan && { key: "home", label: "Home collection" },
+    canBill && { key: "calculator", label: "Bill calculator" },
+    canCollectPharmacy && { key: "pharmacy", label: "Pharmacy bills" },
     canLabRequests && { key: "requests", label: "Lab requests" },
     {
       key: "outside",
@@ -2024,6 +2034,12 @@ export default function LabRoom({ room = null }) {
                 onBill={homeBill.open}
                 onToast={showToast}
               />
+            ) : view === "calculator" && canBill ? (
+              <LabBillCalculator estimate={estimate} />
+            ) : view === "pharmacy" ? (
+              <div className="bc-panel bc-panel--page hp-plan">
+                <PharmacyBillsPanel />
+              </div>
             ) : view === "outside" ? (
               <OutsidePendingPanel
                 onToast={showToast}

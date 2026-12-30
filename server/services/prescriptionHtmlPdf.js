@@ -63,6 +63,12 @@ async function getBrowser() {
   });
   return browser;
 }
+export const warmPdfBrowser = () =>
+  getBrowser().then(
+    () => true,
+    () => false,
+  );
+
 const PAGE_NUMBER_FOOTER = `
   <div style="width:100%;padding:0 12mm;font-family:Arial,Helvetica,sans-serif;font-size:8px;color:#6b7d90;">
     <div style="text-align:right;">Page <span class="pageNumber"></span> of <span class="totalPages"></span></div>

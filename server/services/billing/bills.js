@@ -21,7 +21,13 @@ import { addBilledConsult } from "./billedConsult.js";
 import { cghsSubForReferral, startingCghsSub } from "../../../shared/cghsSubCategory.js";
 import { HOME_COLLECTION_CODE } from "../../../shared/billingVocab.js";
 import { columnReady } from "../slots/readiness.js";
-import { lockVisit, lockVisitOfBill, visitIsHeld } from "../giniflow/visitGate.js";
+import {
+  lockVisit,
+  lockVisitOfBill,
+  rememberVisitBillsLocked,
+  visitBillsAreLocked,
+  visitIsHeld,
+} from "../giniflow/visitGate.js";
 import { checkCode } from "./discountRules.js";
 import { issuedGstReady } from "./issuedGst.js";
 import { assertBillLineBalances } from "./lineInvariant.js";
@@ -38,11 +44,11 @@ import {
   syncLabSteps,
   takePayments,
 } from "./payments.js";
-import { allocate, priceBill } from "./priceBill.js";
+import { allocate, priceBill, sharedReads } from "./priceBill.js";
 import { priceChangeText, priceChanges, takenAboveText } from "./priceDrift.js";
 import { followUpWindowItem, takesPatientPrice, visitConsultationType } from "./serviceItems.js";
 import { refuseRemoved, removedDoctor } from "./removedDoctors.js";
-import { httpError, inTransaction, isClient } from "./transaction.js";
+import { afterCommit, httpError, inTransaction, isClient } from "./transaction.js";
 import { cleanPaidMode } from "./paymentMode.js";
 import { assertPayLaterRoom } from "./payLaterCredit.js";
 import {
@@ -872,16 +878,21 @@ function assertDraft(bill) {
   );
 }
 
-export async function lockBill(client, billId) {
+export async function lockBill(client, billId, heldVisitId = null) {
   const id = cleanUuid(billId, "bill");
-  await lockVisitOfBill(client, id);
+  if (!heldVisitId || !visitIsHeld(client, heldVisitId)) await lockVisitOfBill(client, id);
   return lockRow(client, SPEC, id);
 }
 
 export async function lockVisitBills(client, visitId) {
   await lockVisit(client, visitId);
+  if (visitBillsAreLocked(client, visitId)) return;
   await client.query(`SELECT id FROM bills WHERE visit_id = $1 ORDER BY id FOR UPDATE`, [visitId]);
+  rememberVisitBillsLocked(client, visitId);
 }
+
+const shownAfterSave = (client, row) =>
+  afterCommit(client, (db) => withLines(db, row, {}, { withCodes: true }));
 
 export async function holdConsultation(client, visitId) {
   await lockVisit(client, visitId);
@@ -897,6 +908,7 @@ async function lockedBillsOfVisit(client, visitId) {
     `SELECT ${BILL_COLUMNS} FROM bills WHERE visit_id = $1 ORDER BY id FOR UPDATE`,
     [visitId],
   );
+  rememberVisitBillsLocked(client, visitId);
   return rows;
 }
 
@@ -1373,7 +1385,7 @@ async function insertLineIn(client, bill, input, ctx, { locked = false, lineNo =
   return { line, linkedOrderId, repeatRequestId };
 }
 
-async function packagePartsToAdd(client, input) {
+export async function packagePartsToAdd(client, input) {
   if ((input?.source ?? "added") !== "added" || input?.lab_order_id) return [];
   const { rows } = await client.query(
     `SELECT pp.part_item_id AS id
@@ -1517,10 +1529,10 @@ export async function addLine(billId, input, ctx, db = pool) {
       cleanUuid(billId, "bill"),
     ]);
     if (owner[0]?.visit_id) await lockVisitBills(client, owner[0].visit_id);
-    const locked = await lockBill(client, billId);
+    const locked = await lockBill(client, billId, owner[0]?.visit_id);
     const saved = await addLineIn(client, locked, input, ctx);
     usedApprovalId = saved.used_approval_id;
-    return withLines(client, saved.bill, { codes: await billCodes(client, locked.id) });
+    return shownAfterSave(client, saved.bill);
   }, db);
   await announceUsed(usedApprovalId, db);
   return bill;
@@ -1531,7 +1543,9 @@ export async function lineOf(client, bill, lineId) {
     `SELECT ${LINE_COLUMNS} FROM bill_lines WHERE id = $1 AND bill_id = $2 AND is_live FOR UPDATE`,
     [cleanUuid(lineId, "line"), bill.id],
   );
-  if (!rows.length) throw httpError(404, "That line is no longer on this bill");
+  if (!rows.length) {
+    throw httpError(404, "That line is no longer on this bill", { code: "line_gone" });
+  }
   return rows[0];
 }
 
@@ -1598,7 +1612,7 @@ export async function changeQuantity(billId, lineId, input, ctx, db = pool) {
       after: { ...before, quantity },
       ...auditFields(ctx),
     });
-    return withLines(client, saved.bill, { codes: await billCodes(client, bill.id) });
+    return shownAfterSave(client, saved.bill);
   }, db);
 }
 
@@ -1697,7 +1711,7 @@ export async function removeLine(billId, lineId, input, ctx, db = pool) {
     await dropLineIn(client, bill, before, { removed: true, reason }, ctx);
     const saved = await reprice(client, bill, await billCodes(client, bill.id), ctx);
     await resettleTestOrders(client, saved.bill, ctx);
-    return withLines(client, saved.bill, { codes: await billCodes(client, bill.id) });
+    return shownAfterSave(client, saved.bill);
   }, db);
 }
 
@@ -1870,7 +1884,7 @@ export async function setLineDiscount(billId, lineId, input, ctx, db = pool) {
       },
       ...auditFields(ctx),
     });
-    return withLines(client, saved.bill, { codes: await billCodes(client, bill.id) });
+    return shownAfterSave(client, saved.bill);
   }, db);
 }
 
@@ -1882,7 +1896,9 @@ async function packageLinesOf(client, bill, packageItemId) {
       ORDER BY line_no FOR UPDATE`,
     [bill.id, id],
   );
-  if (!rows.length) throw httpError(404, "That package is no longer on this bill");
+  if (!rows.length) {
+    throw httpError(404, "That package is no longer on this bill", { code: "line_gone" });
+  }
   return rows;
 }
 
@@ -1906,7 +1922,7 @@ export async function removePackage(billId, packageItemId, input, ctx, db = pool
     }
     const saved = await reprice(client, bill, await billCodes(client, bill.id), ctx);
     await resettleTestOrders(client, saved.bill, ctx);
-    return withLines(client, saved.bill, { codes: await billCodes(client, bill.id) });
+    return shownAfterSave(client, saved.bill);
   }, db);
 }
 
@@ -1953,7 +1969,7 @@ export async function setPackageDiscount(billId, packageItemId, input, ctx, db =
     }
     const saved = await reprice(client, bill, await billCodes(client, bill.id), ctx);
     await resettleTestOrders(client, saved.bill, ctx);
-    return withLines(client, saved.bill, { codes: await billCodes(client, bill.id) });
+    return shownAfterSave(client, saved.bill);
   }, db);
 }
 
@@ -1986,7 +2002,7 @@ export async function setBillDiscount(billId, input, ctx, db = pool) {
       },
       ...auditFields(ctx),
     });
-    return withLines(client, saved.bill, { codes: await billCodes(client, bill.id) });
+    return shownAfterSave(client, saved.bill);
   }, db);
 }
 
@@ -2019,7 +2035,7 @@ export async function setMembershipCard(billId, input, ctx, db = pool) {
       },
       ...auditFields(ctx),
     });
-    return withLines(client, saved.bill, { codes: await billCodes(client, bill.id) });
+    return shownAfterSave(client, saved.bill);
   }, db);
 }
 
@@ -2064,7 +2080,7 @@ export async function setLinePrice(billId, lineId, input, ctx, db = pool) {
       },
       ...auditFields(ctx),
     });
-    return withLines(client, saved.bill, { codes: await billCodes(client, bill.id) });
+    return shownAfterSave(client, saved.bill);
   }, db);
 }
 
@@ -2105,22 +2121,14 @@ export async function addCode(billId, input, ctx, db = pool) {
       after: { codes: [...codes, code] },
       ...auditFields(ctx),
     });
-    return withLines(client, saved.bill, { codes: await billCodes(client, bill.id) });
+    return shownAfterSave(client, saved.bill);
   }, db);
 }
 
 const MAX_SUGGESTED_CODES = 5;
 const MAX_CODES_TRIED = 40;
 
-export async function suggestCodes(billId, ctx, db = pool) {
-  const id = cleanUuid(billId, "bill");
-  const { rows } = await db.query(`SELECT ${BILL_COLUMNS} FROM bills WHERE id = $1`, [id]);
-  if (!rows.length) throw httpError(404, "That bill no longer exists");
-  const bill = rows[0];
-  if (bill.status !== "draft" && !isEditing(bill)) return { codes: [] };
-  const lines = await liveLines(db, id);
-  if (!lines.length) return { codes: [] };
-  const onBill = await billCodes(db, id);
+export async function bestCodes({ date, onBill, price }, db = pool) {
   const { rows: rules } = await db.query(
     `SELECT code FROM discount_rules
       WHERE is_active AND method = 'code' AND code IS NOT NULL
@@ -2130,17 +2138,14 @@ export async function suggestCodes(billId, ctx, db = pool) {
         AND lower(code) <> lower($3)
       ORDER BY priority, lower(name), id
       LIMIT ${MAX_CODES_TRIED}`,
-    [bill.bill_date, onBill.map((code) => code.toLowerCase()), HOME_COLLECTION_CODE],
+    [date, onBill.map((code) => code.toLowerCase()), HOME_COLLECTION_CODE],
   );
   if (!rules.length) return { codes: [] };
-  const removed = await homeCodeOff(db, bill);
-  const base = await priceBill(pricingInput(bill, lines, onBill, ctx, { removed }), db);
+  const reads = sharedReads(db);
+  const base = await price(onBill, reads);
   const found = [];
   for (const { code } of rules) {
-    const priced = await priceBill(
-      pricingInput(bill, lines, [...onBill, code], ctx, { removed }),
-      db,
-    ).catch(() => null);
+    const priced = await price([...onBill, code], reads).catch(() => null);
     if (!priced) continue;
     const applied = priced.applied_codes.find((entry) => sameCode(entry.code, code));
     const saves = base.totals.payable - priced.totals.payable;
@@ -2150,6 +2155,28 @@ export async function suggestCodes(billId, ctx, db = pool) {
   }
   const best = found.sort((a, b) => b.saves - a.saves).slice(0, MAX_SUGGESTED_CODES);
   return { codes: await withReasons(db, best) };
+}
+
+export async function suggestCodes(billId, ctx, db = pool) {
+  const id = cleanUuid(billId, "bill");
+  const { rows } = await db.query(`SELECT ${BILL_COLUMNS} FROM bills WHERE id = $1`, [id]);
+  if (!rows.length) throw httpError(404, "That bill no longer exists");
+  const bill = rows[0];
+  if (bill.status !== "draft" && !isEditing(bill)) return { codes: [] };
+  const [lines, onBill, removed] = await Promise.all([
+    liveLines(db, id),
+    billCodes(db, id),
+    homeCodeOff(db, bill),
+  ]);
+  if (!lines.length) return { codes: [] };
+  return bestCodes(
+    {
+      date: bill.bill_date,
+      onBill,
+      price: (codes, reads) => priceBill(pricingInput(bill, lines, codes, ctx, { removed }), reads),
+    },
+    db,
+  );
 }
 
 async function withReasons(db, codes) {
@@ -2220,7 +2247,7 @@ export async function removeCode(billId, input, ctx, db = pool) {
       },
       ...auditFields(ctx),
     });
-    return withLines(client, saved.bill, { codes: await billCodes(client, bill.id) });
+    return shownAfterSave(client, saved.bill);
   }, db);
 }
 

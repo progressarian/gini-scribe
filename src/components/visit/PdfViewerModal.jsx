@@ -238,7 +238,7 @@ export function printPdf(target, name, previousFrame = null) {
 
 const fetchedOnce = (target) => typeof target === "string" && target.startsWith("/");
 
-function usePrintableFile(target) {
+function usePrintableFile(target, started = null) {
   const wanted = fetchedOnce(target) ? target : null;
   const [file, setFile] = useState({ target: wanted, status: "loading", blobUrl: null });
 
@@ -247,9 +247,10 @@ function usePrintableFile(target) {
     const controller = new AbortController();
     let blobUrl = null;
     setFile({ target: wanted, status: "loading", blobUrl: null });
-    api
-      .get(wanted, { responseType: "blob", signal: controller.signal })
-      .then(({ data }) => {
+    const request = () =>
+      api.get(wanted, { responseType: "blob", signal: controller.signal }).then(({ data }) => data);
+    (started ? started.catch(request) : request())
+      .then((data) => {
         blobUrl = URL.createObjectURL(new Blob([data], { type: "application/pdf" }));
         setFile({ target: wanted, status: "ready", blobUrl });
       })
@@ -261,7 +262,7 @@ function usePrintableFile(target) {
       controller.abort();
       if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
-  }, [wanted]);
+  }, [wanted, started]);
 
   if (!wanted) return { status: "direct", blobUrl: null };
   return file.target === wanted ? file : { status: "loading", blobUrl: null };
@@ -556,6 +557,7 @@ const PdfViewerModal = memo(function PdfViewerModal({
 
   const printFile = usePrintableFile(
     printable && srcUrl && (srcMime || "application/pdf") === "application/pdf" ? srcUrl : null,
+    src?.file ?? null,
   );
   const preparing = printFile.status === "loading";
 

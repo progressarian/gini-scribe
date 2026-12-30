@@ -128,6 +128,9 @@ import labAnalyzerRoutes from "./routes/labAnalyzers.js";
 import labAnalyzerReviewRoutes from "./routes/labAnalyzerReview.js";
 import giniflowTriageRoutes from "./routes/giniflowTriage.js";
 import { startBackgroundJobs, stopBackgroundJobs } from "./services/cron/background.js";
+import { warmPdfBrowser } from "./services/prescriptionHtmlPdf.js";
+import requestTiming from "./middleware/requestTiming.js";
+import requestTimingRoutes from "./routes/requestTimings.js";
 
 const RUN_CRON_IN_API = process.env.RUN_CRON_IN_API === "1";
 
@@ -140,6 +143,7 @@ app.set("trust proxy", 1); // trust first proxy (Railway/Render) for accurate IP
 app.use(corsPolicy, securityHeaders);
 
 app.use(compression({ threshold: 1024, level: 6 }));
+app.use(requestTiming);
 
 app.use((req, res, next) => {
   const p = req.path;
@@ -196,6 +200,7 @@ app.use("/api", userLimiter);
 
 // Routes
 app.use("/api", authRoutes);
+app.use("/api", requestTimingRoutes);
 app.use("/api", syncRoutes);
 app.use("/api", extractRoutes);
 app.use("/api", patientAuthRoutes);
@@ -342,6 +347,7 @@ app.listen(PORT, () => {
       "⚠️  Genie sync: DISABLED — set GENIE_SUPABASE_URL and GENIE_SUPABASE_SERVICE_KEY in .env to enable Track data sync",
     );
   }
+  if (process.env.RAILWAY_ENVIRONMENT || process.env.WARM_PDF_BROWSER === "1") warmPdfBrowser();
   startEventTailer()
     .then((r) => console.log(`✅ Gini Flow live updates: tailing from`, r.watermarks))
     .catch((e) => console.warn("⚠️  Gini Flow live updates disabled:", e.message));

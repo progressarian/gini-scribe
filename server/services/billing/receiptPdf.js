@@ -11,6 +11,7 @@ import {
   field,
   headerHtml,
   infoGridHtml,
+  isBillId,
   isCreditNote,
   itemsTableHtml,
   modeText,
@@ -37,10 +38,21 @@ export { modeText };
 
 const receiverName = (row) => row?.short_name || row?.name || null;
 
+const receiversOnBill = (billId, db) =>
+  db.query(
+    `SELECT id, name, short_name FROM doctors
+      WHERE id IN (SELECT received_by FROM payments WHERE bill_id = $1)`,
+    [billId.trim()],
+  );
+
+async function receiptParts(billId, db) {
+  if (!isBillId(billId)) return [await billView(billId, db), [], { rows: [] }];
+  return Promise.all([billView(billId, db), listPayments(billId, db), receiversOnBill(billId, db)]);
+}
+
 export async function receiptViews(billId, input, db = pool) {
-  const view = await billView(billId, db);
+  const [view, all, people] = await receiptParts(billId, db);
   const { bill } = view;
-  const all = await listPayments(bill.id, db);
   const wanted = input?.payment_id
     ? all.filter((payment) => payment.id === input.payment_id)
     : input?.receipt_no
@@ -57,12 +69,6 @@ export async function receiptViews(billId, input, db = pool) {
           : "No payment has been taken on this bill yet",
     );
   }
-  const receivers = wanted.map((payment) => payment.received_by).filter(Boolean);
-  const people = receivers.length
-    ? await db.query(`SELECT id, name, short_name FROM doctors WHERE id = ANY($1::int[])`, [
-        receivers,
-      ])
-    : { rows: [] };
   const byId = new Map(people.rows.map((row) => [row.id, row]));
   return wanted.map((payment) => ({
     payment: { ...payment, received_by_name: receiverName(byId.get(payment.received_by)) },

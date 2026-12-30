@@ -160,7 +160,10 @@ const isVisitDraft = (bill) =>
 export async function labCaseSuggestion(billId, ctx, db = pool) {
   const bill = await draftOf(db, billId);
   if (!isVisitDraft(bill)) return NO_TESTS;
-  const rows = await labCaseRows(db, bill.visit_id);
+  const [rows, refundedOnBill] = await Promise.all([
+    labCaseRows(db, bill.visit_id),
+    refundedLinesOn(db, bill),
+  ]);
   const tests = [];
   for (const row of firstPerItem(rows)) {
     tests.push({
@@ -174,7 +177,6 @@ export async function labCaseSuggestion(billId, ctx, db = pool) {
     });
   }
   const notPriced = [...new Set(rows.filter((row) => !row.item_id).map((row) => row.test_name))];
-  const refundedOnBill = await refundedLinesOn(db, bill);
   return {
     shown: tests.length + notPriced.length + refundedOnBill.length > 0,
     tests,

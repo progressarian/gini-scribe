@@ -5,7 +5,7 @@ import { consultationForDesk, settleOrdersOnPaidBills, testsForDesk } from "./vi
 import { healthrayLinesForDesk } from "./healthrayBillLines.js";
 import { labCaseTestsForDesk } from "./labCaseLines.js";
 import { autofillState, rememberAutofill } from "./autofillKey.js";
-import { holdVisit, releaseHeldVisits } from "../giniflow/visitGate.js";
+import { forgetVisitLocks, holdVisit } from "../giniflow/visitGate.js";
 
 const FILL_SAVEPOINT = "billing_desk_fill";
 
@@ -17,19 +17,21 @@ async function fillFromVisit(client, visitId, opening) {
   await clearReceptionLines(visitId, opening, client);
 }
 
-async function fillDraft(client, visitId, opening) {
+async function fillDraft(client, visit, opening) {
   await client.query(`SAVEPOINT ${FILL_SAVEPOINT}`);
-  const clean = await unitsUnguarded(client, () => fillFromVisit(client, visitId, opening));
+  const clean = await unitsUnguarded(client, () => fillFromVisit(client, visit.id, opening));
   if (clean) return;
   await client.query(`ROLLBACK TO SAVEPOINT ${FILL_SAVEPOINT}`);
-  await fillFromVisit(client, visitId, opening);
+  forgetVisitLocks(client);
+  holdVisit(client, visit.id, visit);
+  await fillFromVisit(client, visit.id, opening);
 }
 
 async function openHeldVisit(client, visit, opening) {
   await settleOrdersOnPaidBills(visit.id, opening, client);
   const { current, version } = await autofillState(client, visit.id);
   if (current) return openDraftOn(client, visit.id, { ...opening, skipPriceCatchUp: true }, visit);
-  await fillDraft(client, visit.id, opening);
+  await fillDraft(client, visit, opening);
   const opened = await openDraftOn(
     client,
     visit.id,
@@ -44,11 +46,11 @@ export async function openDeskDraft(visitId, ctx, db = pool) {
   const opening = { ...ctx, unsavedDraft: true };
   return inTransaction(async (client) => {
     const visit = await lockedVisitFacts(client, visitId);
-    holdVisit(client, visit.id);
+    holdVisit(client, visit.id, visit);
     try {
       return await openHeldVisit(client, visit, opening);
     } finally {
-      releaseHeldVisits(client);
+      forgetVisitLocks(client);
     }
   }, db);
 }

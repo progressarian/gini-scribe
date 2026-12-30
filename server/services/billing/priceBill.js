@@ -70,6 +70,10 @@ function readOnce(db) {
   };
 }
 
+export const sharedReads = (db) => readOnce(db);
+
+const alreadyShared = (source) => typeof source?.prime === "function";
+
 function cleanLines(value) {
   if (!Array.isArray(value) || !value.length)
     throw httpError(400, "A bill needs at least one line");
@@ -586,13 +590,14 @@ const appointmentVisitType = (appointment) =>
   appointment ? (billingVisitType(appointment.visit_type) ?? NO_CONSULTATION_VISIT) : null;
 
 async function autoCodesFor(input, db) {
+  if (input.homeCollection === true) return [HOME_COLLECTION_CODE];
   if (!input.visitId || input.homeCodeRemoved) return [];
   return (await isHomeCollectionVisit(input.visitId, db)) ? [HOME_COLLECTION_CODE] : [];
 }
 
 export async function priceBill(input = {}, source = pool) {
   if (!isObject(input)) throw httpError(400, "A bill must be an object");
-  const db = readOnce(source);
+  const db = alreadyShared(source) ? source : readOnce(source);
   const lineList = cleanLines(input.lines);
   const autoCodes = await autoCodesFor(input, db);
   const isAuto = (code) => autoCodes.some((auto) => sameCode(auto, code));

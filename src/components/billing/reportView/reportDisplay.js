@@ -51,7 +51,15 @@ export const TILES = {
   outstanding: { icon: Clock, tone: "results", sub: "still to collect" },
 };
 
-export const NUMERIC = new Set(["money", "count", "quantity", "limit", "days", "percent"]);
+export const NUMERIC = new Set([
+  "money",
+  "count",
+  "quantity",
+  "limit",
+  "days",
+  "percent",
+  "duration",
+]);
 export const TOTALLED = new Set(["money", "count", "quantity"]);
 export const NESTED_KEYS = new Set(["level", "period_start", "group_code", "subgroup_code"]);
 export const HIDDEN_SECTIONS = new Set(["shifts"]);

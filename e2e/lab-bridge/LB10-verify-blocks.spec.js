@@ -347,4 +347,74 @@ test.describe.serial("LB10 values that must not be verified blindly", () => {
     expect((await verifyAll()).status).toBe(200);
     expect((await savedValues())["LB10 DLC 100"]).toBe(98);
   });
+
+  test("6. a value typed by hand over an analyzer error is verified with a reason", async () => {
+    await upload("P_991001-S", [
+      ["767", "260", { flag: "A", rerun: true }],
+      ["418", null, { numeric: null, flag: "A", alarms: ["72"] }],
+    ]);
+    const find = async (name) =>
+      (await tubeFor("P_991001-S")).results.find((r) => r.testName === name);
+    const verify = (id, overrideReason) =>
+      review("lab_admin", "post", "/verify", {
+        ids: [id],
+        ...(overrideReason && { overrideReason }),
+      });
+    const typeByHand = (id, value, was) =>
+      review("lab_admin", "post", `/results/${id}/value`, {
+        value,
+        was,
+        reason: "Read from the analyzer printout",
+      });
+    const glucose = await find("LB10 Glucose");
+    const urea = await find("LB10 Urea");
+    expect(glucose.blocked).toMatch(/reported an error/);
+    expect(urea.blocked).toMatch(/sent no value/);
+    expect((await verify(glucose.id, "Rerun gave the same value")).status).toBe(409);
+    expect((await verify(urea.id, "Rerun gave the same value")).status).toBe(409);
+
+    expect((await typeByHand(glucose.id, "261", "260")).status).toBe(200);
+    expect((await typeByHand(urea.id, "31", "")).status).toBe(200);
+    const typedGlucose = await find("LB10 Glucose");
+    const typedUrea = await find("LB10 Urea");
+    expect(typedGlucose).toMatchObject({ value: "261", blocked: null });
+    expect(typedGlucose.alarm).toMatch(/typed by hand/);
+    expect(typedUrea).toMatchObject({ value: "31", blocked: null });
+    expect(typedUrea.alarm).toMatch(/Analyzer alarm 72/);
+
+    for (const id of [glucose.id, urea.id]) {
+      const bare = await verify(id);
+      expect(bare.status).toBe(409);
+      expect(bare.body.code).toBe("needs_reason");
+      const done = await verify(id, "Run again on the backup analyzer");
+      expect(done.status, JSON.stringify(done.body)).toBe(200);
+      expect(done.body.verified).toBe(1);
+    }
+    const saved = await query(
+      `SELECT c.name, r.status, r.override_reason
+         FROM lab_analyzer_results r JOIN lab_test_catalog c ON c.id = r.lab_test_catalog_id
+        WHERE r.id = ANY($1::bigint[]) ORDER BY c.name`,
+      [[glucose.id, urea.id]],
+    );
+    expect(saved.rows).toEqual([
+      {
+        name: "LB10 Glucose",
+        status: "verified",
+        override_reason: "Run again on the backup analyzer",
+      },
+      {
+        name: "LB10 Urea",
+        status: "verified",
+        override_reason: "Run again on the backup analyzer",
+      },
+    ]);
+    const onRecord = await query(
+      `SELECT test_name, result::float AS result FROM lab_results
+        WHERE patient_id = (SELECT id FROM patients WHERE file_no = 'P_991001') ORDER BY test_name`,
+    );
+    expect(onRecord.rows).toEqual([
+      { test_name: "LB10 Glucose", result: 261 },
+      { test_name: "LB10 Urea", result: 31 },
+    ]);
+  });
 });

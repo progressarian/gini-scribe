@@ -7,6 +7,7 @@ import {
   RESERVED_CATEGORY_CODES,
   VISIT_TYPES,
 } from "../../../shared/billingVocab.js";
+import { counterRoleOf } from "../../../shared/permissions.js";
 import { writeAudit } from "./audit.js";
 import { REMOVED_DOCTOR, removedText } from "./removedDoctors.js";
 import { getSettings } from "./billingSettings.js";
@@ -956,7 +957,7 @@ const refuse = (reason, details) => ({ ok: false, reason, message: MESSAGES[reas
 async function codeMiss(rule, facts, db) {
   if (!rule.is_active) return { reason: "inactive" };
   const auto = facts.autoCodes.includes(String(rule.code).toLowerCase());
-  if (!auto && !(rule.allowed_roles ?? BILLING_ROLES).includes(facts.role)) {
+  if (!auto && !(rule.allowed_roles ?? BILLING_ROLES).includes(counterRoleOf(facts.role))) {
     return { reason: "role" };
   }
   if (rule.valid_from !== null && facts.date < rule.valid_from) return { reason: "not_yet_valid" };

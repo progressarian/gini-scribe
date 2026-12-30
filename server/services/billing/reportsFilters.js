@@ -17,6 +17,7 @@ export const FILTER_LABELS = {
   subgroup: "Subgroup",
   consultant: "Consultant",
   user: "User",
+  scope: "Tests",
 };
 
 export const FILTER_KEYS = Object.keys(FILTER_LABELS);
@@ -91,6 +92,13 @@ export function cleanFilters(input, report) {
       throw httpError(400, `${FILTER_LABELS.period} must be one of: ${PERIODS.join(", ")}`);
     }
     filters.period = period;
+  }
+  for (const [key, choice] of Object.entries(report.choices ?? {})) {
+    const value = given(raw[key]) ? String(raw[key]).trim() : choice.fallback;
+    if (!choice.values.includes(value)) {
+      throw httpError(400, `${FILTER_LABELS[key]} must be one of: ${choice.values.join(", ")}`);
+    }
+    filters[key] = value;
   }
   return filters;
 }

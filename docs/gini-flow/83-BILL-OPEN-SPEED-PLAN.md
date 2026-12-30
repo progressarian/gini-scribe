@@ -117,8 +117,11 @@ shows the parallel requests matter.
   `deskOpen.js`): one fingerprint query over the visit, appointment, the day's consultations, the
   stored HealthRay bill, floor orders + tests + events, HealthRay lab cases, the visit's bill lines,
   other bills, consultant changes and the last billing-master change in `billing_audit`. If it
-  matches the draft's stored key and the last fill was under 10 minutes ago, steps 1–5 and the
-  reprice are skipped. Columns `bills.autofill_key`, `bills.autofilled_at`
+  matches the draft's stored key, steps 1–5 and the reprice are skipped. Since 30 Dec 2026 there
+  is no 10-minute expiry: the fingerprint also covers the India calendar day, the patient's
+  age/sex/category, the visit's steps, the patient's earlier completed appointments, the doctor
+  list, the test catalogue, clinic holidays and visit types, so the bill is filled again only
+  when one of those changes. Columns `bills.autofill_key`, `bills.autofilled_at`
   (`2026-12-10_bill_autofill_key.sql`); until the migration runs, the check quietly does nothing
   (savepoint-guarded). Production cost of the fingerprint: ≈ 35–40 ms.
 - **§4.3 Visit bills / re-read in parallel** (`bills.js`): each bill's lines, states, credits and

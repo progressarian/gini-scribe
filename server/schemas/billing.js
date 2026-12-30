@@ -550,6 +550,13 @@ const visitTypes = z.union([
 const remainder = z.union([z.enum(REMAINDERS), z.null(), blank]);
 const priority = z.union([whole, blank]);
 
+const patientAge = z
+  .number({ error: "must be a whole number" })
+  .int("must be a whole number")
+  .min(0, "must be 0 or more")
+  .max(OLDEST_AGE, `must be at most ${OLDEST_AGE}`)
+  .nullable();
+
 const pricedLine = z.strictObject(
   {
     item_id: pricedId("item"),
@@ -594,6 +601,34 @@ export const billingPreviewSchema = z
     message: "Choose the patient or the appointment to bill",
   });
 
+export const billingEstimateSchema = z.strictObject(
+  {
+    category: pricingFields.category,
+    codes: pricingFields.codes,
+    lines: z
+      .array(
+        pricedLine
+          .pick({ item_id: true, quantity: true })
+          .extend({ agreed_rate: numberValue.optional() }),
+        {
+          error: "must be a list of tests",
+        },
+      )
+      .min(1, "list is empty: choose at least one test")
+      .max(MAX_BILL_LINES, `list can have at most ${MAX_BILL_LINES} tests`),
+    age: patientAge.optional(),
+    gender: z.union([z.enum(GENDERS), z.null()]).optional(),
+    home_collection: z.boolean({ error: "must be yes or no" }).optional(),
+    manual_discount: z
+      .strictObject({
+        kind: z.enum(["percent", "flat"], { message: "must be percent or flat" }),
+        value: numberValue,
+      })
+      .optional(),
+  },
+  objectOnly("Send the estimate as an object"),
+);
+
 const noRealPatient = z
   .undefined({
     error: "can't be sent: a rule test uses an age, gender and category, not a real patient",
@@ -617,13 +652,7 @@ export const billingRuleTestSchema = z.strictObject(
   {
     patient_id: noRealPatient,
     appointment_id: noRealPatient,
-    age: z
-      .number({ error: "must be a whole number" })
-      .int("must be a whole number")
-      .min(0, "must be 0 or more")
-      .max(OLDEST_AGE, `must be at most ${OLDEST_AGE}`)
-      .nullable()
-      .optional(),
+    age: patientAge.optional(),
     gender: z.union([z.enum(GENDERS), z.null()]).optional(),
     role: z
       .enum(BILLING_ROLES, { message: `must be one of: ${BILLING_ROLES.join(", ")}` })
@@ -647,6 +676,8 @@ export const BILLING_PRICING_LABELS = {
   gender: "Gender",
   role: "Role",
   draft_rule: "Draft rule",
+  home_collection: "Home collection",
+  manual_discount: "Custom discount",
 };
 
 const paymentRuleFields = {
@@ -1402,6 +1433,12 @@ export const billingItemSearchQuerySchema = z.strictObject({
   visit_id: uuid.optional(),
   category: z.string().trim().max(60).optional(),
   doctor_id: count.optional(),
+});
+
+export const billingEstimateItemsQuerySchema = z.strictObject({
+  q: z.string().max(100).optional(),
+  category: z.string().trim().max(60).optional(),
+  offset: z.coerce.number().int().min(0).max(100000).optional(),
 });
 
 export const billingPatientSearchQuerySchema = z.strictObject({

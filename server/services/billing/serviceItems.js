@@ -499,6 +499,8 @@ export async function searchDeskItems(filters = {}, db = pool) {
     termSql.length > 1
       ? `CASE ${termSql.map((sql, index) => `WHEN ${sql} THEN ${index}`).join(" ")} END`
       : "0";
+  const inGroup = filters.groupCode ? `AND g.code = ${bind(filters.groupCode)}` : "";
+  const skip = filters.offset ? `OFFSET ${bind(filters.offset)}` : "";
   const doctorId = cleanId(filters.doctorId, "doctor");
   const doctorRank =
     doctorId && terms.length
@@ -526,7 +528,7 @@ export async function searchDeskItems(filters = {}, db = pool) {
                            d.name, c.test_name, a.names) AS typed) w
         CROSS JOIN LATERAL (
           SELECT w.typed, regexp_replace(lower(w.typed), '[^a-z0-9|]+', '', 'g') AS flat) t
-        WHERE i.is_active AND s.is_active AND g.is_active ${match}),
+        WHERE i.is_active AND s.is_active AND g.is_active ${inGroup} ${match}),
      used AS (
        SELECT l.service_item_id, COUNT(*)::int AS uses
          FROM bill_lines l
@@ -539,7 +541,7 @@ export async function searchDeskItems(filters = {}, db = pool) {
        FROM found LEFT JOIN used ON used.service_item_id = found.id
       ORDER BY NOT word_start, term_rank, NOT phrase_match, doctor_rank,
                COALESCE(used.uses, 0) DESC, lower(name), id
-      LIMIT $1`,
+      LIMIT $1 ${skip}`,
     params,
   );
   const shown = rows.slice(0, limit);

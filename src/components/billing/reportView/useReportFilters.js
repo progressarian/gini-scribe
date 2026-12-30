@@ -13,6 +13,7 @@ const EMPTY = {
   subgroup: "",
   consultant: "",
   user: "",
+  scope: "",
 };
 
 const FILTER_KEYS = Object.keys(EMPTY);
@@ -44,10 +45,10 @@ const sentFor = (report, filters) => {
   return Object.fromEntries(keys.map((key) => [key, filters[key] ?? ""]));
 };
 
-export default function useReportFilters(catalog) {
+export default function useReportFilters(catalog, { only = null } = {}) {
   const [params, setParams] = useSearchParams();
 
-  const reports = catalog?.reports ?? [];
+  const reports = (catalog?.reports ?? []).filter((r) => (only ? r.key === only : !r.standalone));
   const asked = params.get("report");
   const report = reports.find((r) => r.key === asked) ?? reports[0] ?? null;
   const today = catalog?.today;

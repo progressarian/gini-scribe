@@ -1,5 +1,6 @@
 import pg from "pg";
 import { parse as parseArrayLiteral } from "postgres-array";
+import { countStatements } from "../services/requestTiming.js";
 
 // Return DATE columns as plain strings ("2024-03-15") instead of JS Date objects
 // This prevents timezone-related off-by-one day issues on the frontend
@@ -229,6 +230,7 @@ function wrapQueryWithRetry(p, label, { maxAttempts = 3, baseDelayMs = 150 } = {
 registerEnumArrayParsers(pool);
 wrapQueryWithRetry(pool, "DB");
 wrapQueryWithRetry(cronPool, "cron DB");
+countStatements(pool);
 
 console.log("DB:", !!dbUrl, "internal:", isInternal, "ssl:", needsSsl);
 

@@ -18,6 +18,7 @@ import {
 import { errorOf, fromPaise, moneyTyped } from "../format";
 import { ORDER_STATE_NOTE, orderStateText, paymentRuleText } from "./lineText";
 import { ITEM_SEARCH_ID } from "./AddItems";
+import { useGoneLine } from "./useGoneLine";
 import { discountNote, discountText, packageTarget } from "./ManualDiscountFields";
 import TeamNote from "../../giniflow/TeamNote";
 import RefundForDiscount, { takenAbove } from "./RefundForDiscount";
@@ -407,6 +408,7 @@ const openItemSearch = (form) => {
 export default function BillLinesTable({ bill, onBill, form, onRefundDiscount }) {
   const remove = useRemoveBillLine();
   const removeGroup = useRemoveBillPackage();
+  const reloadIfGone = useGoneLine({ billId: bill.id, onBill });
   const setPrice = useSetLinePrice();
   const [expanded, setExpanded] = useState(() => new Set());
   const me = useAuthStore((st) => st.currentDoctor);
@@ -535,6 +537,10 @@ export default function BillLinesTable({ bill, onBill, form, onRefundDiscount })
     } catch (e) {
       if (!goingPackage && maySwap(going) && REFUND_INSTEAD.includes(e?.response?.data?.code)) {
         setPaidLine(going.id);
+        return;
+      }
+      if (await reloadIfGone(e)) {
+        form.drop("removing");
         return;
       }
       setError(errorOf(e, "That line could not be removed"));

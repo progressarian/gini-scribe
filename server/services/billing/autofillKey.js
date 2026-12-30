@@ -4,8 +4,6 @@ import { auditFields } from "./common.js";
 import { columnReady } from "../slots/readiness.js";
 import { MASTER_ENTITIES } from "./masterCache.js";
 
-export const AUTOFILL_FRESH_MIN = 10;
-
 const VISIT_CTE = `
   v AS (
     SELECT gv.*, p.file_no AS patient_file_no
@@ -43,17 +41,34 @@ const KEY_EXPRESSION = `
        FROM bills b WHERE b.visit_id = $1 AND b.status <> 'draft'),
     (SELECT md5(string_agg(cc.id || ':' || cc.status, ',' ORDER BY cc.id))
        FROM consultant_changes cc WHERE cc.visit_id = $1),
-    (SELECT max(ba.at)::text FROM billing_audit ba WHERE ba.entity = ANY($2::text[]))
+    (SELECT max(ba.at)::text FROM billing_audit ba WHERE ba.entity = ANY($2::text[])),
+    (now() AT TIME ZONE 'Asia/Kolkata')::date::text,
+    (SELECT md5(ROW(p.dob, p.age, p.sex, p.scheme_code, p.scheme_ref)::text)
+       FROM patients p, v WHERE p.id = v.patient_id),
+    (SELECT md5(string_agg(ROW(s.step_order, s.step_catalog_id, s.chain_status, s.status,
+                               s.assigned_staff_id)::text, ',' ORDER BY s.id))
+       FROM giniflow_visit_steps s WHERE s.visit_id = $1),
+    (SELECT count(*) || ':' || COALESCE(max(pa.appointment_date)::text, '')
+       FROM appointments pa, v
+      WHERE pa.patient_id = v.patient_id AND pa.status = 'completed'
+        AND pa.appointment_date < v.visit_date),
+    (SELECT md5(string_agg(ROW(d.id, d.is_active, d.is_chief, d.chief_step, d.role,
+                               lower(btrim(d.name)))::text, ',' ORDER BY d.id))
+       FROM doctors d),
+    (SELECT count(*) || ':' || COALESCE(max(tc.updated_at)::text, '') FROM giniflow_test_catalog tc),
+    (SELECT count(*) || ':' || COALESCE(max(h.created_at)::text, '') FROM clinic_holidays h),
+    (SELECT md5(string_agg(ROW(vt.id, vt.for_followup)::text, ',' ORDER BY vt.id))
+       FROM flow_visit_types vt)
   ))`;
 
 const STATE_SQL = `
   WITH ${VISIT_CTE},
   draft AS (
-    SELECT version, autofill_key, autofilled_at > NOW() - make_interval(mins => $3) AS fresh
+    SELECT version, autofill_key
       FROM bills
      WHERE visit_id = $1 AND status = 'draft' AND bill_type = 'invoice')
   SELECT draft.version,
-         CASE WHEN draft.fresh AND draft.autofill_key IS NOT NULL
+         CASE WHEN draft.autofill_key IS NOT NULL
               THEN draft.autofill_key = ${KEY_EXPRESSION} END AS current
     FROM draft`;
 
@@ -76,7 +91,7 @@ export async function autofillState(client, visitId) {
   const migrated = await autofillReady(client);
   const { rows } = await client.query(
     migrated ? STATE_SQL : VERSION_SQL,
-    migrated ? [visitId, MASTER_ENTITIES, AUTOFILL_FRESH_MIN] : [visitId],
+    migrated ? [visitId, MASTER_ENTITIES] : [visitId],
   );
   return { current: rows[0]?.current === true, version: rows[0]?.version ?? null };
 }

@@ -6,6 +6,7 @@ import { heldCatalogs, paidAtReception } from "./receptionOrders.js";
 import { createGroup, createSubgroup } from "./serviceGroups.js";
 import { createItem, HEALTHRAY_REVIEW_SUBGROUP, takesPatientPrice } from "./serviceItems.js";
 import { httpError, inTransaction } from "./transaction.js";
+import { heldVisitFacts } from "../giniflow/visitGate.js";
 import { addLineIn, addLinesToDraftIn, openDraftIn } from "./bills.js";
 import { REMOVED_BY_DESK_SQL, suggestionPrice } from "./visitLines.js";
 import { isLiveBillItem } from "../giniflow/patientBill.js";
@@ -358,11 +359,16 @@ export async function healthrayLinesForDesk(visitId, ctx, db = pool) {
     return await inTransaction(async (client) => {
       const id = typeof visitId === "string" ? visitId.trim() : "";
       if (!UUID.test(id)) throw httpError(400, "Choose a valid visit");
-      const { rows: visits } = await client.query(
-        `SELECT id, patient_id, visit_date::text AS visit_date
+      const held = heldVisitFacts(client, id);
+      const visits = held
+        ? [held]
+        : (
+            await client.query(
+              `SELECT id, patient_id, visit_date::text AS visit_date
            FROM giniflow_visits WHERE id = $1 FOR NO KEY UPDATE`,
-        [id],
-      );
+              [id],
+            )
+          ).rows;
       if (!visits.length) return { ok: true, added: [], skipped: [] };
       const [visit] = visits;
       const found = await candidatesFor(client, {

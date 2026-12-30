@@ -37,6 +37,14 @@ const route =
 const patientId = (req, res, next) =>
   ID.test(req.params.patientId) ? next() : res.status(404).json({ error: "Patient not found" });
 
+const ACCOUNT_VIEWERS = [
+  CAP.PHARMACY_BILL,
+  CAP.PHARMACY_COLLECT,
+  CAP.PHARMACY_CREDIT_APPROVE,
+  CAP.PHARMACY_REPORTS,
+];
+const canViewAccount = requireCapability(ACCOUNT_VIEWERS);
+const canViewCreditNotes = requireCapability([...ACCOUNT_VIEWERS, CAP.BILLING_DESK]);
 const canCollect = requireCapability([CAP.PHARMACY_BILL, CAP.PHARMACY_COLLECT]);
 const canAdjust = requireCapability(CAP.PHARMACY_CREDIT_APPROVE);
 const canReport = requireCapability([CAP.PHARMACY_REPORTS, CAP.PHARMACY_CREDIT_APPROVE]);
@@ -51,12 +59,14 @@ router.get(
 router.get(
   "/pharmacy/accounts/:patientId",
   patientId,
+  canViewAccount,
   route("Pharmacy patient account", (req) => patientAccount(Number(req.params.patientId))),
 );
 
 router.get(
   "/pharmacy/accounts/:patientId/credit-notes",
   patientId,
+  canViewCreditNotes,
   route("Pharmacy credit notes", (req) => patientCreditNotes(Number(req.params.patientId))),
 );
 

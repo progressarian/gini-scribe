@@ -1,0 +1,144 @@
+.gf .lab-calc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.gf .lab-calc__side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.gf .lab-calc .bc-field__in {
+  width: 100%;
+  min-width: 0;
+}
+.gf .lab-calc .bc-disc__field {
+  flex: 1;
+  min-width: 0;
+}
+.gf .lab-calc .bc-result__price {
+  flex: none;
+  width: 96px;
+}
+.gf .lab-calc .bc-mdisc__bill > .st-btn {
+  justify-self: start;
+  align-self: flex-start;
+}
+.gf .lab-calc__tests .sbox,
+.gf .lab-calc__tests .sbox__input {
+  width: 100%;
+  max-width: none;
+}
+.gf .lab-calc__side > .bc-card,
+.gf .lab-calc > .bc-card {
+  margin: 0;
+}
+.gf .lab-calc__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gf .lab-calc__list {
+  max-height: 62vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.gf .lab-calc__name {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.gf .lab-calc__more {
+  margin-top: 8px;
+}
+.gf .lab-calc__patient {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+  align-items: start;
+  margin-top: 12px;
+}
+.gf .lab-calc__patient > * {
+  min-width: 0;
+}
+.gf .lab-calc__scroll {
+  position: relative;
+  overflow-x: auto;
+}
+.gf .lab-calc__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.gf .lab-calc__table th,
+.gf .lab-calc__table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--bd);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gf .lab-calc__table thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink3);
+}
+.gf .lab-calc__table th:first-child {
+  min-width: 140px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.gf .lab-calc__table .bc-result__meta {
+  display: block;
+  font-weight: 400;
+}
+.gf .lab-calc__remove {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink3);
+  cursor: pointer;
+}
+.gf .lab-calc__remove:hover {
+  color: var(--red);
+}
+.gf .lab-calc__remove:focus-visible {
+  outline: 2px solid var(--gini);
+  outline-offset: 1px;
+}
+.gf .lab-calc__chip--off {
+  background: var(--bg);
+  color: var(--ink2);
+}
+.gf .lab-calc__note {
+  margin: 8px 0 0;
+}
+@media (max-width: 900px) {
+  .gf .lab-calc {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gf .lab-calc__list {
+    max-height: 45vh;
+  }
+}
+@media (max-width: 520px) {
+  .gf .lab-calc__patient {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gf .lab-calc__table th,
+  .gf .lab-calc__table td {
+    padding: 6px 3px;
+    font-size: 12px;
+  }
+  .gf .lab-calc__table th:first-child {
+    min-width: 96px;
+  }
+}

@@ -114,29 +114,29 @@ test.describe("P1-38 billing permissions — APIs", () => {
     expect(holders(CAPABILITIES.BILLING_REPORTS)).toEqual(["admin", "reception_admin"]);
     expect(holders(CAPABILITIES.BILLING_DUES)).toEqual(["admin", "reception_admin"]);
     expect(holders(CAPABILITIES.BILLING_SETTINGS)).toEqual(["admin"]);
-    expect(holders(CAPABILITIES.BILLING_DESK)).toEqual(["admin", "reception", "reception_admin"]);
+    expect(holders(CAPABILITIES.BILLING_DESK)).toEqual([
+      "admin",
+      "coordinator",
+      "lab",
+      "lab_admin",
+      "reception",
+      "reception_admin",
+      "tech",
+    ]);
   });
 
-  for (const role of ["lab", "banshali"]) {
-    test(`0c. ${role}: every billing API is refused`, async () => {
-      const rows = await statuses(role, [
-        ...endpoints,
-        ...UNBUILT.map((u) => ({ ...u, method: "get" })),
-      ]);
-      expect(describe(rows.filter((r) => r.status !== 403))).toEqual([]);
+  for (const role of ["reception", "lab", "lab_admin"]) {
+    test(`1. ${role}: every billing admin API returns 403; desk APIs are allowed`, async () => {
+      const rows = await statuses(role, endpoints);
+      expect(describe(rows.filter((r) => !r.desk && r.status !== 403))).toEqual([]);
+      expect(describe(rows.filter((r) => r.desk && (r.status === 403 || r.status >= 500)))).toEqual(
+        [],
+      );
     });
   }
 
-  test("1. reception: every billing admin API returns 403; desk APIs are allowed", async () => {
-    const rows = await statuses("reception", endpoints);
-    expect(describe(rows.filter((r) => !r.desk && r.status !== 403))).toEqual([]);
-    expect(describe(rows.filter((r) => r.desk && (r.status === 403 || r.status >= 500)))).toEqual(
-      [],
-    );
-  });
-
-  test("2. coordinator: every billing API is refused, the desk included", async () => {
-    const rows = await statuses("coordinator", [
+  test("2. consultant: every billing API is refused, the desk included", async () => {
+    const rows = await statuses("banshali", [
       ...endpoints,
       ...UNBUILT.map((u) => ({ ...u, method: "get" })),
     ]);

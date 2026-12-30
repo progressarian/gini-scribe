@@ -7,7 +7,7 @@ import {
   saveResults,
 } from "../giniflow/labResults.js";
 import { reresolveUnmatched } from "./process.js";
-import { alarmReason, blockedReason } from "./resultChecks.js";
+import { TYPED_BY_HAND_SQL, alarmReason, blockedReason } from "./resultChecks.js";
 import { addCalculatedTests } from "./calculated.js";
 import { lastOrderTimes } from "./orderSends.js";
 
@@ -28,7 +28,8 @@ const RESULT_COLUMNS = `
            WHERE m.model_id = a.model_id AND m.host_code = r.host_code AND m.is_active) AS code_mapped,
   COALESCE((SELECT m.qualitative FROM lab_analyzer_test_map m WHERE m.id = r.map_id), FALSE)
     AS text_allowed,
-  (SELECT m.value_factor FROM lab_analyzer_test_map m WHERE m.id = r.map_id) AS value_factor`;
+  (SELECT m.value_factor FROM lab_analyzer_test_map m WHERE m.id = r.map_id) AS value_factor,
+  ${TYPED_BY_HAND_SQL} AS typed_by_hand`;
 
 const resultShape = (row) => ({
   id: Number(row.id),
@@ -141,7 +142,8 @@ async function caseNoFor(patientCaseNo, db) {
 
 async function loadPending(ids, overrideReason, db) {
   const { rows } = await db.query(
-    `SELECT r.*, c.name AS test_name, m.value_factor FROM lab_analyzer_results r
+    `SELECT r.*, c.name AS test_name, m.value_factor, ${TYPED_BY_HAND_SQL} AS typed_by_hand
+       FROM lab_analyzer_results r
        JOIN lab_test_catalog c ON c.id = r.lab_test_catalog_id
        LEFT JOIN lab_analyzer_test_map m ON m.id = r.map_id
       WHERE r.id = ANY($1::bigint[])`,

@@ -7,6 +7,7 @@ import { fromPaise } from "../format";
 import { receptionBillHref } from "../counter/billHref";
 import { NESTED_KEYS, NUMERIC, REPORT_ICON, TOTALLED } from "./reportDisplay";
 import useRowTree from "./useRowTree";
+import { tatDurationText } from "../../../../shared/labTat.js";
 
 const INDENT_PX = 18;
 const CELL_PAD_PX = 14;
@@ -28,6 +29,7 @@ const CELL = {
   limit: (value) => (isMissing(value) ? "—" : value.toLocaleString("en-IN")),
   days: (value) => (isMissing(value) ? "—" : value),
   percent: (value) => (isMissing(value) ? "—" : `${value}%`),
+  duration: tatDurationText,
   instant: (value) => (value ? IST_TIME.format(new Date(value)) : ""),
   flag: (value) => (value ? <span className="brpt-over">Over</span> : ""),
   date: (value) => value ?? "",
@@ -148,7 +150,7 @@ export default function ReportSection({ part, icon, cleared, onClear }) {
       icon={icon ?? REPORT_ICON}
       tone="collected"
       title={part.title}
-      count={part.row_count}
+      count={part.count ?? part.row_count}
       action={
         note || toggleAll ? (
           <>

@@ -279,7 +279,13 @@ const ROUTE_CAPABILITIES = [
   ["/api/pharmacy/reports", CAP.PHARMACY_REPORTS],
   [
     "/api/pharmacy/accounts",
-    [CAP.PHARMACY_BILL, CAP.PHARMACY_COLLECT, CAP.PHARMACY_CREDIT_APPROVE, CAP.PHARMACY_REPORTS],
+    [
+      CAP.PHARMACY_BILL,
+      CAP.PHARMACY_COLLECT,
+      CAP.PHARMACY_CREDIT_APPROVE,
+      CAP.PHARMACY_REPORTS,
+      CAP.BILLING_DESK,
+    ],
   ],
   ["/api/doctors", CAP.RECEPTION_OPS],
   // Slot availability — drives the time-slot picker on both /find and /ghm.

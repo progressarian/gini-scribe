@@ -15,6 +15,7 @@ import {
   useVisitRepeatRequests,
 } from "../../../queries/hooks/useBilling";
 import PatientList, { counterRows } from "./PatientList";
+import { answersSearch, isDaySearch, rowMatcher, searchDay } from "./counterSearch";
 import PatientHeader, { BillOpening } from "./PatientHeader";
 import PreviousBills from "./PreviousBills";
 import PatientBillsView from "./PatientBillsView";
@@ -96,6 +97,7 @@ export const DESK_TABS = {
 };
 
 const LIST_WIDTH = { min: 220, max: 560, initial: 300, key: "billing.counter.listWidth" };
+const SUMMARY_WIDTH = { min: 300, max: 640, initial: 360, key: "billing.counter.summaryWidth" };
 
 const openedFrom = (location) => {
   const params = new URLSearchParams(location.search);
@@ -227,6 +229,7 @@ export default function BillingDesk({
   const [addingTo, setAddingTo] = useState(null);
   const opened = useRef(null);
   const [listWidth, setListWidth] = useListWidth(LIST_WIDTH);
+  const [summaryWidth, setSummaryWidth] = useListWidth(SUMMARY_WIDTH);
   const form = useSavedForm(billFormKey(bill?.id), BILL_FORM);
   const leave = useLeaveGuard(bill);
   const payLater = form.value.payLater;
@@ -242,16 +245,19 @@ export default function BillingDesk({
   }, [search]);
 
   const {
-    data,
+    data: wholeDay,
     isLoading,
     isError: listFailed,
     error: listError,
     refetch: reloadList,
-  } = useCounterPatients(debounced.trim(), { date });
-  const { data: wholeDay } = useCounterPatients("", {
-    date,
-    enabled: Boolean(patientId) && !visitId && !billId,
-  });
+  } = useCounterPatients("", { date });
+  const {
+    data: found,
+    isError: searchFailed,
+    error: searchError,
+    refetch: searchAgain,
+  } = useCounterPatients(debounced.trim(), { date, enabled: isDaySearch(debounced) });
+  const data = useMemo(() => searchDay(wholeDay, found, search), [wholeDay, found, search]);
   const pastDay = Boolean(date) && data?.isToday === false;
   const openDraft = useOpenDraft();
   const reread = useRereadBill();
@@ -267,21 +273,17 @@ export default function BillingDesk({
   const rows = useMemo(() => counterRows(data), [data]);
   const dayRows = useMemo(() => counterRows(wholeDay), [wholeDay]);
   const shownFeeChanges = useMemo(() => {
-    const q = debounced.trim().toLowerCase();
-    if (q.length < 2) return feeChanges;
-    return feeChanges.filter((change) =>
-      [change.patient.name, change.patient.file_no].some((v) =>
-        String(v || "")
-          .toLowerCase()
-          .includes(q),
-      ),
+    if (!isDaySearch(search)) return feeChanges;
+    const matches = rowMatcher(search);
+    return feeChanges.filter(({ patient }) =>
+      matches({ name: patient.name, fileNo: patient.file_no }),
     );
-  }, [feeChanges, debounced]);
+  }, [feeChanges, search]);
 
   useEffect(() => {
     if (feeFocus) setListOpen(true);
   }, [feeFocus]);
-  const selected = rows.find((row) => row.visitId === visitId) || null;
+  const selected = dayRows.find((row) => row.visitId === visitId) || null;
   const changed = feeChanges.find((change) => change.visit_id === visitId);
   const feePatient = changed
     ? { name: changed.patient.name, fileNo: changed.patient.file_no }
@@ -427,7 +429,7 @@ export default function BillingDesk({
   return (
     <div
       className={`bc-layout${showList ? "" : " bc-layout--solo"}`}
-      style={{ "--bc-list": `${listWidth}px` }}
+      style={{ "--bc-list": `${listWidth}px`, "--bc-summary": `${summaryWidth}px` }}
     >
       {leave.dialog}
       {showList ? (
@@ -482,22 +484,27 @@ export default function BillingDesk({
                   </button>
                 </div>
               ) : null}
+              {searchFailed && isDaySearch(search) && !listFailed ? (
+                <div className="bc-err" role="alert">
+                  {errorOf(searchError, "Ref and bill numbers could not be searched")}{" "}
+                  <button type="button" className="bc-linkbtn" onClick={() => searchAgain()}>
+                    Try again
+                  </button>
+                </div>
+              ) : null}
               <PatientList
                 data={data}
                 pastDay={pastDay}
                 isLoading={isLoading && !listFailed}
                 visitId={visitId}
-                searching={debounced.trim().length >= 2}
+                searching={isDaySearch(search)}
                 onPick={pick}
                 feeChanges={shownFeeChanges}
                 feeFocus={feeFocus}
               >
                 <OtherPatients
                   query={debounced}
-                  ready={
-                    listFailed ||
-                    (data?.query === debounced.trim() && (!date || data.date === date))
-                  }
+                  ready={listFailed || searchFailed || answersSearch(found, wholeDay, debounced)}
                   listedIds={rows.map((row) => row.patientId)}
                   patientId={patientId}
                   onPick={pickPatient}
@@ -583,7 +590,7 @@ export default function BillingDesk({
                     }}
                   />
                   {arrivalBar}
-                  <div className="bc-bill">
+                  <div className="bc-bill bc-bill--split">
                     <div className="bc-bill__work">
                       {visitId && (
                         <ConsultantChange
@@ -644,6 +651,13 @@ export default function BillingDesk({
                         </>
                       )}
                     </div>
+                    <ListResizer
+                      width={summaryWidth}
+                      limits={SUMMARY_WIDTH}
+                      onChange={setSummaryWidth}
+                      label="Resize the bill summary panel"
+                      panelAfter
+                    />
                     <div className="bc-bill__summary">
                       {!allFinal && (
                         <>

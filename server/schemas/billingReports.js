@@ -3,6 +3,7 @@ import { COLLECTION_KINDS } from "../../shared/billingVocab.js";
 import { cleanDate, INT_MAX } from "../services/billing/common.js";
 import { CODE_MAX, FILTER_LABELS, PERIODS } from "../services/billing/reportsFilters.js";
 import { LAB_REPORT_SEARCH_MAX } from "../../shared/labReportFiles.js";
+import { LAB_TAT_SCOPE_KEYS } from "../../shared/labTat.js";
 import { DASHBOARD_PERIODS } from "../services/billing/dashboardPeriods.js";
 
 const blank = z.literal("");
@@ -43,9 +44,12 @@ export const billingReportQuerySchema = z.strictObject({
   user: optional(id),
 });
 
-export const labReportQuerySchema = billingReportQuerySchema
-  .omit({ user: true })
-  .extend({ q: z.string().trim().max(LAB_REPORT_SEARCH_MAX).optional() });
+export const labReportQuerySchema = billingReportQuerySchema.omit({ user: true }).extend({
+  q: z.string().trim().max(LAB_REPORT_SEARCH_MAX).optional(),
+  scope: optional(
+    z.enum(LAB_TAT_SCOPE_KEYS, { message: `must be one of: ${LAB_TAT_SCOPE_KEYS.join(", ")}` }),
+  ),
+});
 
 export const BILLING_REPORT_LABELS = FILTER_LABELS;
 export const LAB_REPORT_LABELS = { ...FILTER_LABELS, q: "Search" };

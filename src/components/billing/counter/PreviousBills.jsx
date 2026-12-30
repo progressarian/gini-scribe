@@ -121,7 +121,7 @@ export default function PreviousBills({
                 <td data-label="Discount">{fromPaise(b.totals.discount)}</td>
                 <td data-label="Patient pays">{fromPaise(b.totals.payable)}</td>
                 <td data-label="Paid">{fromPaise(b.totals.paid)}</td>
-                <td data-label="" className="bc-cell-actions">
+                <td data-label="" className="bc-cell-actions bc-cell-actions--wrap">
                   {onOpen && (openDrafts || b.status !== "draft") && (
                     <button
                       type="button"
@@ -142,7 +142,7 @@ export default function PreviousBills({
                         aria-label={`Refund on bill ${b.bill_no}`}
                         onClick={() => setRefunding(b)}
                       >
-                        Refund…
+                        Refund
                       </button>
                     )}
                   <PdfButton

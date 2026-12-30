@@ -3,6 +3,12 @@ import FilterPopover from "../FilterPopover";
 import { Choice, DateField } from "../ReportFields";
 import { RANGES } from "../reportRanges";
 import { doctorLabel } from "../../../../shared/labOnly.js";
+import { LAB_TAT_DEFAULT_SCOPE, LAB_TAT_SCOPES } from "../../../../shared/labTat.js";
+
+const SCOPE_OPTIONS = LAB_TAT_SCOPES.map((scope) => ({
+  value: scope.key === LAB_TAT_DEFAULT_SCOPE ? "" : scope.key,
+  label: scope.label,
+}));
 
 const PERIOD_LABELS = { none: "Whole range", day: "Day", week: "Week", month: "Month" };
 
@@ -27,7 +33,7 @@ export default function ReportFilters({
     (s) => !filters.group || s.group_code.toLowerCase() === filters.group.toLowerCase(),
   );
   const ranges = RANGES.filter((r) => !r.openOnly || report.open_start);
-  const active = report.filters.filter((key) => filters[key]).length;
+  const active = report.filters.filter((key) => key !== "scope" && filters[key]).length;
   return (
     <div className="flow-root fset bill-ui brpt-filters" role="search" aria-label="Report filters">
       <Dropdown
@@ -36,6 +42,14 @@ export default function ReportFilters({
         options={ranges.map((r) => ({ value: r.key, label: r.label }))}
         onChange={pickRange}
       />
+      {allowed.has("scope") ? (
+        <Dropdown
+          ariaLabel={labels.scope}
+          value={filters.scope === LAB_TAT_DEFAULT_SCOPE ? "" : filters.scope}
+          options={SCOPE_OPTIONS}
+          onChange={(v) => setFilter("scope", v)}
+        />
+      ) : null}
       <FilterPopover active={active} cleared={cleared} onClear={onClear}>
         <DateField
           label={labels.from}

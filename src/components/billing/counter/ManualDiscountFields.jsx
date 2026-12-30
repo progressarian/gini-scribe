@@ -45,7 +45,7 @@ export const discountProblem = ({ kind, value }, { allowZero = false } = {}) => 
   return null;
 };
 
-export default function ManualDiscountFields({ id, value, onChange }) {
+export default function ManualDiscountFields({ id, value, onChange, withReason = true }) {
   const set = (key) => (e) =>
     onChange({
       ...value,
@@ -74,15 +74,17 @@ export default function ManualDiscountFields({ id, value, onChange }) {
           />
         </label>
       </div>
-      <label className="bc-field">
-        <span className="bc-field__lbl">Reason (optional)</span>
-        <input
-          className="bc-field__in"
-          value={value.reason}
-          maxLength={1000}
-          onChange={set("reason")}
-        />
-      </label>
+      {withReason && (
+        <label className="bc-field">
+          <span className="bc-field__lbl">Reason (optional)</span>
+          <input
+            className="bc-field__in"
+            value={value.reason}
+            maxLength={1000}
+            onChange={set("reason")}
+          />
+        </label>
+      )}
     </div>
   );
 }

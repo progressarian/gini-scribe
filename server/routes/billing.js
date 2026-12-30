@@ -65,6 +65,8 @@ import {
   billingConsultantChangeDismissSchema,
   billingPayOutSchema,
   billingPdfQuerySchema,
+  billingEstimateItemsQuerySchema,
+  billingEstimateSchema,
   billingPreviewSchema,
   billingReportScanSchema,
   billingReceiptQuerySchema,
@@ -91,6 +93,7 @@ import {
 import { billingRoute, sendFailure, sendXlsx } from "./billingHttp.js";
 import { auditContext } from "../services/billing/audit.js";
 import { priceBill } from "../services/billing/priceBill.js";
+import { estimateCodes, estimateItems, priceEstimate } from "../services/billing/estimate.js";
 import { generateBillPdf, generateCreditNotePdf } from "../services/billing/billPdf.js";
 import { generateReceiptPdf, generateRefundReceiptPdf } from "../services/billing/receiptPdf.js";
 import * as creditNotes from "../services/billing/creditNotes.js";
@@ -177,6 +180,43 @@ const membershipEdit = requireCapability(CAP.BILLING_MEMBERSHIP_EDIT);
 const run = billingRoute;
 
 const ctx = (req) => ({ ...auditContext(req), role: req.doctor?.role ?? null });
+
+const estimateInput = (req) => ({
+  lines: req.body.lines.map((line) => ({
+    item: line.item_id,
+    quantity: line.quantity,
+    agreedRate: line.agreed_rate,
+  })),
+  category: req.body.category,
+  codes: req.body.codes,
+  patient: { age: req.body.age ?? null, gender: req.body.gender ?? null },
+  homeCollection: req.body.home_collection === true,
+  manualDiscount: req.body.manual_discount,
+  role: req.doctor.role,
+});
+
+router.get(
+  `${BASE}/estimate/items`,
+  desk,
+  validateQuery(billingEstimateItemsQuerySchema, BILLING_DESK_LABELS),
+  run("Estimate tests", 200, (req) =>
+    estimateItems({ q: req.query.q, category: req.query.category, offset: req.query.offset }),
+  ),
+);
+
+router.post(
+  `${BASE}/estimate`,
+  desk,
+  validate(billingEstimateSchema, BILLING_PRICING_LABELS),
+  run("Bill estimate", 200, (req) => priceEstimate(estimateInput(req))),
+);
+
+router.post(
+  `${BASE}/estimate/codes`,
+  desk,
+  validate(billingEstimateSchema, BILLING_PRICING_LABELS),
+  run("Estimate discount codes", 200, (req) => estimateCodes(estimateInput(req))),
+);
 
 router.use(BASE, (req, res, next) => {
   if (req.method !== "GET") res.on("finish", billingChanged);
@@ -760,8 +800,10 @@ router.get(
   `${BASE}/bills/:billId/payments`,
   desk,
   run("Bill payments", 200, async (req) => {
-    const list = await payments.listPayments(req.params.billId);
-    const rights = await paymentsWithRights(req.params.billId, ctx(req));
+    const [list, rights] = await Promise.all([
+      payments.listPayments(req.params.billId),
+      paymentsWithRights(req.params.billId, ctx(req)),
+    ]);
     return list.map((payment) => ({ ...payment, ...rights.get(payment.id) }));
   }),
 );
