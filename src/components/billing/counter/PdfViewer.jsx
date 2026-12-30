@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import PdfViewerModal from "../../visit/PdfViewerModal";
+import PdfViewerModal, { warmPdfWorker } from "../../visit/PdfViewerModal";
 import { API_URL } from "../../../services/api";
 
 const sameOrigin = (href) => (href.startsWith(API_URL) ? href.slice(API_URL.length) : href);
@@ -24,6 +24,9 @@ export default function PdfViewer({ pdf, onClose }) {
 
 export function PdfButton({ href, title, fileName, mimeType, children, ...button }) {
   const [pdf, setPdf] = useState(null);
+  useEffect(() => {
+    warmPdfWorker();
+  }, []);
   return (
     <>
       <button type="button" {...button} onClick={() => setPdf({ href, title, fileName, mimeType })}>

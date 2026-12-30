@@ -160,7 +160,8 @@ export const BILL_PAGE_FOOTER = `
     <div style="text-align:right;">Page <span class="pageNumber"></span> of <span class="totalPages"></span></div>
   </div>`;
 
-export const renderBillPdf = (html) => renderHtmlToPdf(html, { footerTemplate: BILL_PAGE_FOOTER });
+export const renderBillPdf = (html) =>
+  renderHtmlToPdf(html, { footerTemplate: BILL_PAGE_FOOTER, selfContained: true });
 
 const DOCUMENT_CSS = `
 ${RUPEE_FONT_CSS}

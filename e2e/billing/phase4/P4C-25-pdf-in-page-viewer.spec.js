@@ -217,10 +217,7 @@ test.describe.serial("P4C-25 bill and receipt PDFs open in the in-page viewer", 
 
     const pages = page.context().pages().length;
     await pdfViewer(page).getByRole("button", { name: "Print", exact: true }).click();
-    await expect(page.locator("iframe.pdf-print-frame")).toHaveAttribute(
-      "src",
-      new RegExp(`/api/billing/bills/${paid.id}/receipt\\.pdf`),
-    );
+    await expect(page.locator("iframe.pdf-print-frame")).toHaveAttribute("src", /^blob:/);
     expect(page.url()).toBe(before);
     expect(page.context().pages()).toHaveLength(pages);
     await closePdfViewer(page);

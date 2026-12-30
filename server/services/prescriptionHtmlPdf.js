@@ -68,11 +68,18 @@ const PAGE_NUMBER_FOOTER = `
     <div style="text-align:right;">Page <span class="pageNumber"></span> of <span class="totalPages"></span></div>
   </div>`;
 
-export async function renderHtmlToPdf(html, { margin, pageNumbers = true, footerTemplate } = {}) {
+export async function renderHtmlToPdf(
+  html,
+  { margin, pageNumbers = true, footerTemplate, selfContained = false } = {},
+) {
   const browser = await getBrowser();
   const page = await browser.newPage();
   try {
-    await page.setContent(html, { waitUntil: "networkidle0", timeout: 30000 });
+    await page.setContent(html, {
+      waitUntil: selfContained ? "load" : "networkidle0",
+      timeout: 30000,
+    });
+    if (selfContained) await page.evaluate(() => document.fonts.ready.then(() => true));
     const pdf = await page.pdf({
       format: "A4",
       printBackground: true,

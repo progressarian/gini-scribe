@@ -23,6 +23,13 @@ import "./PdfViewerModal.css";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
+let sharedPdfWorker = null;
+
+export function warmPdfWorker() {
+  if (!sharedPdfWorker || sharedPdfWorker.destroyed) sharedPdfWorker = new pdfjsLib.PDFWorker();
+  return sharedPdfWorker;
+}
+
 const ICON_MAP = {
   lab_report: FlaskConical,
   prescription: FileText,
@@ -63,7 +70,7 @@ export function PdfFrame({ src }) {
 
     (async () => {
       try {
-        loadingTask = pdfjsLib.getDocument(src);
+        loadingTask = pdfjsLib.getDocument({ url: src, worker: warmPdfWorker() });
         const pdf = await loadingTask.promise;
         if (cancelled) return;
         pdfRef.current = pdf;
@@ -227,6 +234,37 @@ export function printPdf(target, name, previousFrame = null) {
   frame.src = target;
   document.body.appendChild(frame);
   return frame;
+}
+
+const fetchedOnce = (target) => typeof target === "string" && target.startsWith("/");
+
+function usePrintableFile(target) {
+  const wanted = fetchedOnce(target) ? target : null;
+  const [file, setFile] = useState({ target: wanted, status: "loading", blobUrl: null });
+
+  useEffect(() => {
+    if (!wanted) return undefined;
+    const controller = new AbortController();
+    let blobUrl = null;
+    setFile({ target: wanted, status: "loading", blobUrl: null });
+    api
+      .get(wanted, { responseType: "blob", signal: controller.signal })
+      .then(({ data }) => {
+        blobUrl = URL.createObjectURL(new Blob([data], { type: "application/pdf" }));
+        setFile({ target: wanted, status: "ready", blobUrl });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setFile({ target: wanted, status: "failed", blobUrl: null });
+      });
+    return () => {
+      controller.abort();
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
+  }, [wanted]);
+
+  if (!wanted) return { status: "direct", blobUrl: null };
+  return file.target === wanted ? file : { status: "loading", blobUrl: null };
 }
 
 const PdfViewerModal = memo(function PdfViewerModal({
@@ -516,6 +554,11 @@ const PdfViewerModal = memo(function PdfViewerModal({
     };
   }, [doc, srcUrl, srcMime, srcFileName]);
 
+  const printFile = usePrintableFile(
+    printable && srcUrl && (srcMime || "application/pdf") === "application/pdf" ? srcUrl : null,
+  );
+  const preparing = printFile.status === "loading";
+
   if (!doc && !src) return null;
 
   const viewDoc = doc || {
@@ -611,15 +654,17 @@ const PdfViewerModal = memo(function PdfViewerModal({
                     className="pdf-btn pdf-btn--label pdf-btn--primary"
                     onClick={() =>
                       printDocument(
-                        typeof url === "string" ? url : url.url,
+                        printFile.blobUrl || (typeof url === "string" ? url : url.url),
                         viewDoc.file_name || "Document",
                       )
                     }
-                    title="Print"
+                    disabled={preparing}
+                    aria-busy={preparing}
+                    title={preparing ? "Preparing the document" : "Print"}
                     aria-label="Print"
                   >
                     <Printer size={ICON_SIZE} />
-                    <span className="pdf-btn__text">Print</span>
+                    <span className="pdf-btn__text">{preparing ? "Preparing…" : "Print"}</span>
                   </button>
                 )}
               </>
@@ -642,20 +687,20 @@ const PdfViewerModal = memo(function PdfViewerModal({
           className={`pdf-modal-content ${isPannable ? "pannable" : ""} ${isPanning ? "panning" : ""}`}
           ref={contentRef}
         >
-          {loading && (
-            <div className="pdf-loading">
-              <div className="pdf-spinner"></div>
+          {(loading || preparing) && (
+            <div className="pdf-loading" role="status">
+              <div className="pdf-spinner" aria-hidden="true"></div>
               <div>Loading document...</div>
             </div>
           )}
 
           {error && <div className="pdf-error">{error}</div>}
 
-          {url && !loading && !error && (
+          {url && !loading && !preparing && !error && (
             <>
               {isPdf && (
                 <PdfFrame
-                  src={typeof url === "string" ? url : url.url}
+                  src={printFile.blobUrl || (typeof url === "string" ? url : url.url)}
                   title={viewDoc.title || "PDF Document"}
                 />
               )}
