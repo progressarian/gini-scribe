@@ -30,23 +30,37 @@ async function stationFilter(db, station) {
   return { kind: "machine", machineIds: machines.map((m) => m.id) };
 }
 
-const ON_FINAL_BILL_SQL = (orderExpr) => `EXISTS (
+const RESTORE_WINDOW_START_SQL = `(now() AT TIME ZONE 'Asia/Kolkata')::date - ${RESTORE_WINDOW_DAYS - 1}`;
+
+const ORDER_PLACED_SQL = (c) =>
+  `COALESCE((${c}.snapshot -> 'order' ->> 'created_at')::timestamptz, '-infinity')`;
+
+const OLDEST_RESTORABLE_ORDER_SQL = `(
+  SELECT COALESCE(min(${ORDER_PLACED_SQL("rc")}), '-infinity') - interval '1 hour'
+    FROM giniflow_test_cancellations rc
+   WHERE rc.visit_date >= ${RESTORE_WINDOW_START_SQL} AND rc.restored_at IS NULL)`;
+
+const ON_FINAL_BILL_SQL = (orderExpr, sinceExpr = null) => `EXISTS (
   SELECT 1 FROM billing_audit fa
    WHERE fa.entity = 'bill_lines' AND fa.action = 'update'
      AND fa.before ->> 'lab_order_id' = ${orderExpr}::text
      AND fa.after ->> 'lab_order_id' IS NULL
-     AND fa.after ->> 'reason' = '${CANCELLED_ON_FINAL_BILL}')`;
+     AND fa.after ->> 'reason' = '${CANCELLED_ON_FINAL_BILL}'${
+       sinceExpr ? `\n     AND fa.at >= ${sinceExpr}` : ""
+     })`;
 
-const WHY_NOT_SQL = `CASE
+const whyNotSql = (sinceExpr = null) => `CASE
   WHEN c.restored_at IS NOT NULL THEN NULL
   WHEN c.source = 'healthray' THEN 'healthray'
   WHEN c.snapshot IS NULL OR c.order_id IS NULL THEN 'no_snapshot'
   WHEN EXISTS (SELECT 1 FROM giniflow_lab_orders lo WHERE lo.id = c.order_id) THEN 'partial'
   WHEN c.snapshot->>'outputsHidden' = 'true' THEN 'results_out'
-  WHEN c.visit_date < (now() AT TIME ZONE 'Asia/Kolkata')::date - ${RESTORE_WINDOW_DAYS - 1}
-    THEN 'too_old'
-  WHEN ${ON_FINAL_BILL_SQL("c.order_id")} THEN 'final_bill'
+  WHEN c.visit_date < ${RESTORE_WINDOW_START_SQL} THEN 'too_old'
+  WHEN ${ON_FINAL_BILL_SQL("c.order_id", sinceExpr)} THEN 'final_bill'
 END`;
+
+const WHY_NOT_SQL = whyNotSql();
+const LISTED_WHY_NOT_SQL = whyNotSql(OLDEST_RESTORABLE_ORDER_SQL);
 
 export const RESTORE_REFUSALS = {
   healthray: "Cancelled because HealthRay refunded or removed it — bill it again in HealthRay",
@@ -71,7 +85,7 @@ export async function listCancelled(station, db = pool) {
             min(c.restored_at) AS restored_at, min(rd.name) AS restored_by,
             p.id AS patient_id, p.name AS patient_name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
             v.current_status,
-            min(${WHY_NOT_SQL}) AS why_not,
+            min(${LISTED_WHY_NOT_SQL}) AS why_not,
             EXISTS (SELECT 1 FROM giniflow_lab_orders lo WHERE lo.id = c.order_id
                        AND c.restored_at IS NOT NULL
                        AND lo.sample_status = 'reported') AS reported
@@ -82,7 +96,7 @@ export async function listCancelled(station, db = pool) {
        LEFT JOIN doctors rd ON rd.id = c.restored_by
       WHERE c.kind = $1
         AND ($2::text[] IS NULL OR c.machine_id = ANY($2::text[]))
-        AND c.visit_date >= (now() AT TIME ZONE 'Asia/Kolkata')::date - ${RESTORE_WINDOW_DAYS - 1}
+        AND c.visit_date >= ${RESTORE_WINDOW_START_SQL}
         AND c.order_id IS NOT NULL
         AND c.reason <> $3
       GROUP BY c.order_id, c.visit_id, c.visit_date, c.kind, c.machine_id, c.restored_at,

@@ -1693,14 +1693,14 @@ router.get("/ghm-appointments", async (req, res) => {
             WHERE (${tokens
               .map(
                 (_, i) =>
-                  `(p.name ILIKE $${i + 1} OR p.file_no ILIKE $${i + 1} OR p.phone ILIKE $${i + 1} OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.alt_phone, '{}')) alt WHERE alt ILIKE $${i + 1}))`,
+                  `(p.name ILIKE $${i + 1} OR p.file_no ILIKE $${i + 1} OR p.phone ILIKE $${i + 1} OR (alt_phone_text(p.alt_phone) ILIKE $${i + 1} AND EXISTS (SELECT 1 FROM unnest(p.alt_phone) alt WHERE alt ILIKE $${i + 1})))`,
               )
               .join(" AND ")})
               AND NOT COALESCE(p.is_blocked, FALSE)
               -- Split rather than OR'd so each side can use its own index.
               AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.patient_id = p.id)
               AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.file_no = p.file_no)
-            ORDER BY p.name ASC
+            ORDER BY p.name ASC, p.id ASC
             LIMIT 20`,
           likeParams,
         ),

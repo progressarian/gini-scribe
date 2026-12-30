@@ -67,11 +67,11 @@ export async function openTestVisitIds(db, day) {
           AND ${CARRIED_ORDER_SQL("o", "$1")}
           AND $1::date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date
           AND v.visit_date < $1::date
-          AND v.current_status NOT IN ('no_show', 'cancelled'))
+          AND v.current_status NOT IN ('no_show', 'cancelled')
+          AND ${SCRIBE_FINALIZED_SQL("v")})
      SELECT v.id
        FROM carried v
-      WHERE ${SCRIBE_FINALIZED_SQL("v")}
-        AND ${TESTS_OPTIONAL_SQL("v")}`,
+      WHERE ${TESTS_OPTIONAL_SQL("v")}`,
     [day],
   );
   return rows.map((row) => row.id);

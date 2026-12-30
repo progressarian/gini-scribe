@@ -6,8 +6,39 @@ import { masterRows } from "../billing/masterCache.js";
 
 const OTHER_DOCTOR = "another doctor today";
 
+const DEFAULT_CLASS_KEEP_MS = 5 * 60 * 1000;
+const MAX_REMEMBERED_CLASSES = 5000;
+
+const rememberedClasses = new Map();
+
+const classKeepMs = () => Number(process.env.INTERACTION_CLASS_CACHE_MS ?? DEFAULT_CLASS_KEEP_MS);
+
+const rememberedClass = (name, keep) => {
+  const hit = rememberedClasses.get(name);
+  return hit && Date.now() - hit.at < keep ? hit.drugClass : null;
+};
+
+function rememberClass(name, drugClass) {
+  if (!drugClass) return;
+  if (rememberedClasses.size >= MAX_REMEMBERED_CLASSES) rememberedClasses.clear();
+  rememberedClasses.set(name, { at: Date.now(), drugClass });
+}
+
 export async function resolveClasses(names, db = pool) {
   const wanted = [...new Set(names.map((n) => (n || "").trim()).filter(Boolean))];
+  const keep = classKeepMs();
+  if (!(keep > 0)) return lookUpClasses(wanted, db);
+
+  const known = new Map(wanted.map((name) => [name, rememberedClass(name, keep)]));
+  const looked = await lookUpClasses(
+    wanted.filter((name) => !known.get(name)),
+    db,
+  );
+  for (const [name, drugClass] of looked) rememberClass(name, drugClass);
+  return new Map(wanted.map((name) => [name, known.get(name) ?? looked.get(name) ?? null]));
+}
+
+async function lookUpClasses(wanted, db) {
   if (!wanted.length) return new Map();
 
   const heads = wanted.map(brandToken);
