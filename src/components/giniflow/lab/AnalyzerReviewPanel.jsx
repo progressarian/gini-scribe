@@ -130,6 +130,25 @@ function History({ id }) {
   );
 }
 
+const MAX_KEPT_WORD = 20;
+
+function TestName({ name, children }) {
+  const text = name || "";
+  const cut = text.lastIndexOf(" ") + 1;
+  const start = text.length - cut > MAX_KEPT_WORD ? text.length : cut;
+  return (
+    <span className="arv-test">
+      <strong>
+        {text.slice(0, start)}
+        <span className="arv-test__end">
+          {text.slice(start)}
+          {children}
+        </span>
+      </strong>
+    </span>
+  );
+}
+
 function ResultRow({ result, patientName, checked, onCheck, onToast, locked }) {
   const [showRuns, setShowRuns] = useState(false);
   const runs =
@@ -154,10 +173,9 @@ function ResultRow({ result, patientName, checked, onCheck, onToast, locked }) {
           />
         </td>
         <td>
-          <span className="arv-test">
-            <strong>{result.testName}</strong>
+          <TestName name={result.testName}>
             <ResultInfoTip result={result} />
-          </span>
+          </TestName>
         </td>
         <td className={`arv-value${result.critical ? " arv-value--crit" : ""}`}>
           <AnalyzerValueInput
@@ -206,10 +224,9 @@ function CalculatedRow({ test }) {
     <tr className={test.critical ? "arv-row--crit" : "arv-row--calc"}>
       <td />
       <td>
-        <span className="arv-test">
-          <strong>{test.testName}</strong>
+        <TestName name={test.testName}>
           <ResultInfoTip result={test} calculated />
-        </span>
+        </TestName>
       </td>
       <td className={`arv-value${test.critical ? " arv-value--crit" : ""}`}>
         <span className="arv-calc">
