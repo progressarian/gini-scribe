@@ -793,6 +793,7 @@ router.post("/sync/backfill/labs-renormalize", async (req, res) => {
         ) ranked
         WHERE rn > 1
       )
+      AND lab_order_id IS NULL
       RETURNING id
     `);
 
@@ -998,6 +999,7 @@ router.post("/sync/backfill/labs-dedup", async (req, res) => {
         ) ranked
         WHERE rn > 1
       )
+      AND lab_order_id IS NULL
       RETURNING id
     `);
     res.json({ success: true, deleted: rows.length });

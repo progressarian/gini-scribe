@@ -254,7 +254,7 @@ async function buildReport(period, doctor, db) {
         `SELECT DISTINCT ON (patient_id, test_name) patient_id, test_name, result
            FROM lab_results
           WHERE patient_id = ANY($1) AND test_name = ANY($2) AND result IS NOT NULL
-          ORDER BY patient_id, test_name, test_date DESC`,
+          ORDER BY patient_id, test_name, test_date DESC, created_at DESC, id DESC`,
         [ids, LAB_TESTS],
       ),
       db.query(

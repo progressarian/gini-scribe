@@ -1939,7 +1939,7 @@ export async function syncBiomarkersFromLatestLabs(patientId, apptId) {
        FROM lab_results
        WHERE patient_id = $1
          AND result IS NOT NULL
-       ORDER BY canonical_name, test_date DESC NULLS LAST`,
+       ORDER BY canonical_name, test_date DESC NULLS LAST, created_at DESC, id DESC`,
       [patientId],
     );
 

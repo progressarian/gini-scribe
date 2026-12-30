@@ -390,6 +390,7 @@ async function clearEntries(db, column, link, names, ids = []) {
 
 async function writeEntries(db, ctx, entries, column) {
   const link = column === "lab_case_no" ? ctx.caseNo : ctx.id;
+  const ownOrUnlinked = (param) => `(${column} IS NULL OR ${column} = ${param})`;
   let written = 0;
   const skipped = [];
   const client = await db.connect();
@@ -414,6 +415,7 @@ async function writeEntries(db, ctx, entries, column) {
                 ${column} = $11, source = $12, is_critical = $13,
                 document_id = CASE WHEN source = 'report_extract' THEN NULL ELSE document_id END
           WHERE patient_id = $1 AND canonical_name = $2 AND test_date::date = $3::date
+            AND ${ownOrUnlinked("$11")}
             AND (source = $12 OR ${column} = $11 OR source = ANY($14::text[])
                  OR (${OWN_REPORT_VALUE_SQL(column, "$11")}))`,
         [
@@ -440,8 +442,9 @@ async function writeEntries(db, ctx, entries, column) {
       const owned = await client.query(
         `SELECT 1 FROM lab_results
           WHERE patient_id = $1 AND canonical_name = $2 AND test_date::date = $3::date
+            AND ${ownOrUnlinked("$4")}
           LIMIT 1`,
-        [ctx.patient_id, canonical, ctx.visit_date],
+        [ctx.patient_id, canonical, ctx.visit_date, link],
       );
       if (owned.rowCount) {
         skipped.push(e.testName);
