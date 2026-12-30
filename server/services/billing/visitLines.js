@@ -21,6 +21,8 @@ import { BOOKED_CHIEF_SQL } from "./billConsultant.js";
 import { CONSULT_DONE_SQL } from "./consultDone.js";
 import { catalogTestsFor, TEST_MATCHES_SQL } from "./testMatch.js";
 import { httpError, inTransaction } from "./transaction.js";
+import { lockVisit } from "../giniflow/visitGate.js";
+import { masterRows } from "./masterCache.js";
 import { auditFields } from "./common.js";
 import { isLiveBillItem } from "../giniflow/patientBill.js";
 import { announceRequest, raiseOrderRepeat } from "./billingRequests.js";
@@ -123,7 +125,8 @@ export async function consultationItem(client, visit) {
     client,
   );
   if (window) return { ...window, chosen_doctor_id: doctorId };
-  const { rows } = await client.query(
+  const rows = await masterRows(
+    client,
     `SELECT id, name, doctor_id FROM service_items
       WHERE kind = 'consultation' AND is_active AND visit_type = $1 AND doctor_id = $2
         AND follow_up_within_days IS NULL
@@ -605,11 +608,19 @@ const PENDING_ORDER_TESTS_SQL = `
    GROUP BY o.id
    ORDER BY o.id`;
 
+async function hasPendingOrderTests(db, visitId) {
+  const { rows } = await db.query(`SELECT EXISTS (${PENDING_ORDER_TESTS_SQL}) AS pending`, [
+    visitId,
+  ]);
+  return rows[0].pending;
+}
+
 export async function settleOrdersOnPaidBills(visitId, ctx, db = pool) {
   const raised = [];
   try {
+    const id = cleanUuid(visitId, "visit");
+    if (!(await hasPendingOrderTests(db, id))) return { ok: true, linked: [] };
     const result = await inTransaction(async (client) => {
-      const id = cleanUuid(visitId, "visit");
       await lockVisitOrders(client, id);
       const { rows: orders } = await client.query(PENDING_ORDER_TESTS_SQL, [id]);
       if (!orders.length) return { ok: true, linked: [] };
@@ -806,7 +817,7 @@ export async function testsForDesk(visitId, ctx, db = pool) {
   try {
     return await inTransaction(async (client) => {
       const id = cleanUuid(visitId, "visit");
-      await client.query(`SELECT id FROM giniflow_visits WHERE id = $1 FOR NO KEY UPDATE`, [id]);
+      await lockVisit(client, id);
       if (!(await testsToPrefill(client, id)).length) return { ok: true, added: [] };
       await openDraftIn(client, id, ctx);
       await client.query(

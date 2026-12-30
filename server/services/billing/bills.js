@@ -21,7 +21,7 @@ import { addBilledConsult } from "./billedConsult.js";
 import { cghsSubForReferral, startingCghsSub } from "../../../shared/cghsSubCategory.js";
 import { HOME_COLLECTION_CODE } from "../../../shared/billingVocab.js";
 import { columnReady } from "../slots/readiness.js";
-import { lockVisit, lockVisitOfBill } from "../giniflow/visitGate.js";
+import { lockVisit, lockVisitOfBill, visitIsHeld } from "../giniflow/visitGate.js";
 import { checkCode } from "./discountRules.js";
 import { issuedGstReady } from "./issuedGst.js";
 import { assertBillLineBalances } from "./lineInvariant.js";
@@ -42,7 +42,7 @@ import { allocate, priceBill } from "./priceBill.js";
 import { priceChangeText, priceChanges, takenAboveText } from "./priceDrift.js";
 import { followUpWindowItem, takesPatientPrice, visitConsultationType } from "./serviceItems.js";
 import { refuseRemoved, removedDoctor } from "./removedDoctors.js";
-import { httpError, inTransaction } from "./transaction.js";
+import { httpError, inTransaction, isClient } from "./transaction.js";
 import { cleanPaidMode } from "./paymentMode.js";
 import { assertPayLaterRoom } from "./payLaterCredit.js";
 import {
@@ -300,34 +300,45 @@ function shapeBill(row, lines = [], extra = {}) {
   };
 }
 
-async function visitFacts(client, visitId) {
+const VISIT_FACTS_SQL = `
+  SELECT v.id, v.patient_id, v.visit_date::text AS visit_date, v.appointment_id,
+         v.assigned_doctor_id, a.visit_type, a.doctor_id AS appointment_doctor_id
+    FROM giniflow_visits v
+    LEFT JOIN appointments a ON a.id = v.appointment_id
+   WHERE v.id = $1`;
+
+async function visitFacts(client, visitId, { locked = false } = {}) {
   const { rows } = await client.query(
-    `SELECT v.id, v.patient_id, v.visit_date::text AS visit_date, v.appointment_id,
-            v.assigned_doctor_id, a.visit_type, a.doctor_id AS appointment_doctor_id
-       FROM giniflow_visits v
-       LEFT JOIN appointments a ON a.id = v.appointment_id
-      WHERE v.id = $1`,
+    locked && !visitIsHeld(client, visitId)
+      ? `${VISIT_FACTS_SQL} FOR NO KEY UPDATE OF v`
+      : VISIT_FACTS_SQL,
     [visitId],
   );
   if (!rows.length) throw httpError(404, "That visit no longer exists");
   return rows[0];
 }
 
+const RESOLUTION_PATIENT_SQL = `
+  SELECT id, dob::text AS dob, age, sex, scheme_code, scheme_ref FROM patients WHERE id = $1`;
+
+const RESOLUTION_PAIR_SQL = `
+  SELECT (SELECT to_jsonb(p) FROM (${RESOLUTION_PATIENT_SQL}) p) AS patient,
+         (SELECT to_jsonb(a)
+            FROM (SELECT id, patient_id, patient_category, visit_type
+                    FROM appointments WHERE id = $2) a) AS appointment`;
+
+async function resolutionPair(client, patientId, appointmentId) {
+  if (!appointmentId) {
+    const { rows } = await client.query(RESOLUTION_PATIENT_SQL, [patientId]);
+    return { patient: rows[0] ?? null, appointment: null };
+  }
+  const { rows } = await client.query(RESOLUTION_PAIR_SQL, [patientId, appointmentId]);
+  return rows[0];
+}
+
 async function resolutionFor(client, { patientId, appointmentId, date }) {
-  const { rows: patients } = await client.query(
-    `SELECT id, dob::text AS dob, age, sex, scheme_code, scheme_ref FROM patients WHERE id = $1`,
-    [patientId],
-  );
-  const { rows: appointments } = appointmentId
-    ? await client.query(
-        `SELECT id, patient_id, patient_category, visit_type FROM appointments WHERE id = $1`,
-        [appointmentId],
-      )
-    : { rows: [] };
-  return resolveCategoryFor(
-    { patient: patients[0] ?? null, appointment: appointments[0] ?? null, date },
-    client,
-  );
+  const pair = await resolutionPair(client, patientId, appointmentId);
+  return resolveCategoryFor({ ...pair, date }, client);
 }
 
 function chosenCategory(resolution) {
@@ -410,13 +421,28 @@ export async function liveLines(client, billId, { all = false } = {}) {
   return rows;
 }
 
-async function shownLines(client, billId, options) {
-  const [lines, states, later, notes] = await Promise.all([
-    liveLines(client, billId, options),
+const lineDetails = (client, billId) =>
+  Promise.all([
     orderStatesOn(client, billId),
     testsAfterConsult(client, billId),
     teamNotesOnBill(client, billId),
   ]);
+
+async function linesWithDetails(client, billId, options) {
+  if (!isClient(client)) {
+    const [lines, details] = await Promise.all([
+      liveLines(client, billId, options),
+      lineDetails(client, billId),
+    ]);
+    return [lines, ...details];
+  }
+  const lines = await liveLines(client, billId, options);
+  if (!lines.length) return [lines, new Map(), new Map(), new Map()];
+  return [lines, ...(await lineDetails(client, billId))];
+}
+
+async function shownLines(client, billId, options) {
+  const [lines, states, later, notes] = await linesWithDetails(client, billId, options);
   return lines.map((line) => ({
     ...line,
     order_state: states.get(line.id) ?? null,
@@ -784,21 +810,42 @@ async function billPatient(db, patientId) {
   return rows[0] ?? null;
 }
 
-export async function withLines(client, row, extra = {}) {
-  const [lines, discounts, manualDiscount, consultant, homeRemoved, patient] = await Promise.all([
-    shownLines(client, row.id, { all: showsEveryLine(row) }),
-    billDiscounts(client, row.id),
+async function billHeader(db, row) {
+  const { rows } = await db.query(
+    `SELECT to_jsonb(b)->>'home_code_removed_at' AS removed_at,
+            p.id AS patient_id, p.name, p.file_no AS "fileNo", ${patientAgeSql("p")} AS age, p.sex
+       FROM bills b LEFT JOIN patients p ON p.id = $2
+      WHERE b.id = $1`,
+    [row.id, row.patient_id],
+  );
+  const { removed_at: removedAt, patient_id: patientId, ...patient } = rows[0] ?? {};
+  return { homeRemoved: !!removedAt, patient: patientId ? patient : null };
+}
+
+async function linesKnownFirst(client, row, { noLiveLines = false } = {}) {
+  if (showsEveryLine(row)) return null;
+  if (noLiveLines) return [];
+  return isClient(client) ? shownLines(client, row.id, { all: false }) : null;
+}
+
+export async function withLines(client, row, extra = {}, { withCodes = false, ...known } = {}) {
+  const first = await linesKnownFirst(client, row, known);
+  const empty = first?.length === 0;
+  const [lines, discounts, codes, manualDiscount, consultant, header] = await Promise.all([
+    first ?? shownLines(client, row.id, { all: showsEveryLine(row) }),
+    empty ? [] : billDiscounts(client, row.id),
+    withCodes && !empty ? billCodes(client, row.id) : [],
     billManualOf(client, row),
     billConsultantOf(client, row.id),
-    homeCodeRemoved(client, row.id),
-    billPatient(client, row.patient_id),
+    billHeader(client, row),
   ]);
   return shapeBill(row, lines, {
     discounts,
+    ...(withCodes ? { codes } : {}),
     manual_discount: manualDiscount,
     consultant,
-    home_code_removed: homeRemoved,
-    patient,
+    home_code_removed: header.homeRemoved,
+    patient: header.patient,
     ...extra,
   });
 }
@@ -843,15 +890,29 @@ export async function holdConsultation(client, visitId) {
   ]);
 }
 
-export async function openDraftIn(client, visitId, ctx) {
-  const visit = await visitFacts(client, visitId);
-  await lockVisitBills(client, visitId);
-  const open = await client.query(
-    `SELECT ${BILL_COLUMNS} FROM bills
-      WHERE visit_id = $1 AND status = 'draft' AND bill_type = 'invoice' FOR UPDATE`,
+const isOpenDraft = (bill) => bill.status === "draft" && bill.bill_type === "invoice";
+
+async function lockedBillsOfVisit(client, visitId) {
+  const { rows } = await client.query(
+    `SELECT ${BILL_COLUMNS} FROM bills WHERE visit_id = $1 ORDER BY id FOR UPDATE`,
     [visitId],
   );
-  if (open.rows.length) return open.rows[0];
+  return rows;
+}
+
+export async function openDraftIn(client, visitId, ctx) {
+  return (await draftOfVisit(client, visitId, ctx)).bill;
+}
+
+async function draftOfVisit(client, visitId, ctx, known = null) {
+  const visit = known ?? (await visitFacts(client, visitId, { locked: true }));
+  return { visit, bill: await draftFor(client, visit, ctx) };
+}
+
+async function draftFor(client, visit, ctx) {
+  const visitId = visit.id;
+  const open = (await lockedBillsOfVisit(client, visitId)).find(isOpenDraft);
+  if (open) return open;
   const resolution = await resolutionFor(client, {
     patientId: visit.patient_id,
     appointmentId: visit.appointment_id,
@@ -929,10 +990,8 @@ export async function repriceBillIn(client, billId, ctx) {
   return reprice(client, rows[0], await billCodes(client, billId), ctx);
 }
 
-async function removedDoctorOfVisit(client, visitId) {
-  const visit = await visitFacts(client, visitId);
-  return removedDoctor(visit.appointment_doctor_id ?? visit.assigned_doctor_id, client);
-}
+const removedDoctorOfVisit = (client, visit) =>
+  removedDoctor(visit.appointment_doctor_id ?? visit.assigned_doctor_id, client);
 
 async function keepFirstSnapshot(client, bill) {
   if (!bill.saved_at) return;
@@ -942,7 +1001,7 @@ async function keepFirstSnapshot(client, bill) {
 
 async function catchUpPrices(client, bill, ctx) {
   const lines = await liveLines(client, bill.id);
-  if (!lines.length) return { bill, changes: null };
+  if (!lines.length) return { bill, changes: null, noLiveLines: true };
   const codes = await billCodes(client, bill.id);
   let priced;
   try {
@@ -979,28 +1038,44 @@ async function catchUpPrices(client, bill, ctx) {
 }
 
 export async function openDraft(visitId, ctx, db = pool) {
+  return inTransaction((client) => openDraftOn(client, visitId, ctx), db);
+}
+
+export const lockedVisitFacts = (client, visitId) =>
+  visitFacts(client, cleanUuid(visitId, "visit"), { locked: true });
+
+const pricesCaughtUp = (opened, ctx) =>
+  ctx?.skipPriceCatchUp ||
+  (ctx?.versionBeforeFill !== undefined && opened.version > (ctx.versionBeforeFill ?? 0));
+
+async function categoryPrompt(client, bill) {
+  if (bill.scheme_code) return { needs_category: false, suggestions: [] };
+  const resolution = await resolutionFor(client, {
+    patientId: bill.patient_id,
+    appointmentId: bill.appointment_id,
+    date: bill.bill_date,
+  });
+  return { needs_category: resolution.needs_sub_category, suggestions: resolution.suggestions };
+}
+
+export async function openDraftOn(client, visitId, ctx, knownVisit = null) {
   const id = cleanUuid(visitId, "visit");
-  return inTransaction(async (client) => {
-    const opened = await openDraftIn(client, id, ctx);
-    const { bill, changes } = ctx?.skipPriceCatchUp
-      ? { bill: opened, changes: null }
-      : await catchUpPrices(client, opened, ctx);
-    await keepFirstSnapshot(client, bill);
-    const resolution = await resolutionFor(client, {
-      patientId: bill.patient_id,
-      appointmentId: bill.appointment_id,
-      date: bill.bill_date,
-    });
-    return withLines(client, bill, {
-      codes: await billCodes(client, bill.id),
-      needs_category: !bill.scheme_code && resolution.needs_sub_category,
-      suggestions: bill.scheme_code ? [] : resolution.suggestions,
-      price_changes: changes,
-      removed_doctor: (await addsConsultation(client))
-        ? await removedDoctorOfVisit(client, id)
-        : null,
-    });
-  }, db);
+  const { visit, bill: opened } = await draftOfVisit(client, id, ctx, knownVisit);
+  const { bill, changes, noLiveLines } = pricesCaughtUp(opened, ctx)
+    ? { bill: opened, changes: null }
+    : await catchUpPrices(client, opened, ctx);
+  await keepFirstSnapshot(client, bill);
+  const { needs_category, suggestions } = await categoryPrompt(client, bill);
+  const removed_doctor = (await addsConsultation(client))
+    ? await removedDoctorOfVisit(client, visit)
+    : null;
+  const shaped = await withLines(
+    client,
+    bill,
+    { price_changes: changes, removed_doctor },
+    { withCodes: true, noLiveLines },
+  );
+  return { ...shaped, needs_category, suggestions };
 }
 
 async function claimClearedOn(db, rows) {
@@ -1684,7 +1759,6 @@ const RECEPTION_DRAFT_SQL = `
                     AND ${SETTLED_AT_RECEPTION})`;
 
 async function clearReceptionIn(client, visitId, ctx) {
-  await client.query(`SELECT id FROM giniflow_visits WHERE id = $1 FOR NO KEY UPDATE`, [visitId]);
   await lockVisitBills(client, visitId);
   const { rows } = await client.query(
     `SELECT ${BILL_COLUMNS} FROM bills

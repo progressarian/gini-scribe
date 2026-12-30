@@ -1,5 +1,6 @@
 import pool from "../../config/db.js";
 import { httpError } from "./transaction.js";
+import { masterRows } from "./masterCache.js";
 
 export const REMOVED_DOCTOR = "doctor_removed";
 
@@ -13,7 +14,8 @@ export const refuseRemoved = (doctor, what) =>
 
 export async function removedDoctor(doctorId, db = pool) {
   if (!doctorId) return null;
-  const { rows } = await db.query(
+  const rows = await masterRows(
+    db,
     `SELECT id, name FROM doctors WHERE id = $1 AND is_active IS FALSE`,
     [doctorId],
   );

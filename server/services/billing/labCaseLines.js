@@ -5,6 +5,7 @@ import { addsLabCaseTests } from "./billingSettings.js";
 import { TEST_MATCHES_SQL } from "./testMatch.js";
 import { VISIT_LAB_CASE_TESTS_SQL } from "./visitLabCases.js";
 import { httpError, inTransaction } from "./transaction.js";
+import { lockVisit } from "../giniflow/visitGate.js";
 import { REMOVED_BY_DESK_SQL, suggestionPrice } from "./visitLines.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -99,7 +100,7 @@ export async function labCaseTestsForDesk(visitId, ctx, db = pool) {
     return await inTransaction(async (client) => {
       const id = cleanUuid(visitId, "visit");
       if (!(await addsLabCaseTests(client))) return { ok: true, added: [] };
-      await client.query(`SELECT id FROM giniflow_visits WHERE id = $1 FOR NO KEY UPDATE`, [id]);
+      await lockVisit(client, id);
       const due = firstPerItem(
         (await labCaseRows(client, id)).filter((row) => !row.removed && !row.refunded),
       );

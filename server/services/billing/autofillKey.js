@@ -6,12 +6,14 @@ import { MASTER_ENTITIES } from "./masterCache.js";
 
 export const AUTOFILL_FRESH_MIN = 10;
 
-const KEY_SQL = `
-  WITH v AS (
+const VISIT_CTE = `
+  v AS (
     SELECT gv.*, p.file_no AS patient_file_no
       FROM giniflow_visits gv JOIN patients p ON p.id = gv.patient_id
-     WHERE gv.id = $1)
-  SELECT md5(concat_ws('|',
+     WHERE gv.id = $1)`;
+
+const KEY_EXPRESSION = `
+  md5(concat_ws('|',
     (SELECT md5((to_jsonb(v) - 'updated_at')::text) FROM v),
     (SELECT md5((to_jsonb(a) - 'updated_at')::text) FROM appointments a, v WHERE a.id = v.appointment_id),
     (SELECT md5(string_agg(to_jsonb(c)::text, ',' ORDER BY c.id))
@@ -42,14 +44,26 @@ const KEY_SQL = `
     (SELECT md5(string_agg(cc.id || ':' || cc.status, ',' ORDER BY cc.id))
        FROM consultant_changes cc WHERE cc.visit_id = $1),
     (SELECT max(ba.at)::text FROM billing_audit ba WHERE ba.entity = ANY($2::text[]))
-  )) AS key`;
+  ))`;
 
-const DRAFT_SQL = `
-  SELECT id, autofill_key, autofilled_at > NOW() - make_interval(mins => $2) AS fresh
-    FROM bills
-   WHERE visit_id = $1 AND status = 'draft' AND bill_type = 'invoice'`;
+const STATE_SQL = `
+  WITH ${VISIT_CTE},
+  draft AS (
+    SELECT version, autofill_key, autofilled_at > NOW() - make_interval(mins => $3) AS fresh
+      FROM bills
+     WHERE visit_id = $1 AND status = 'draft' AND bill_type = 'invoice')
+  SELECT draft.version,
+         CASE WHEN draft.fresh AND draft.autofill_key IS NOT NULL
+              THEN draft.autofill_key = ${KEY_EXPRESSION} END AS current
+    FROM draft`;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VERSION_SQL = `
+  SELECT version FROM bills WHERE visit_id = $1 AND status = 'draft' AND bill_type = 'invoice'`;
+
+const REMEMBER_SQL = `
+  WITH ${VISIT_CTE}
+  UPDATE bills SET autofill_key = ${KEY_EXPRESSION}, autofilled_at = NOW()
+   WHERE id = $3 RETURNING autofill_key`;
 
 const autofillReady = columnReady("bills", "autofilled_at");
 
@@ -58,27 +72,19 @@ async function untilMigrated(client, text, params) {
   return client.query(text, params);
 }
 
-export async function autofillKey(client, visitId) {
-  const { rows } = await client.query(KEY_SQL, [visitId, MASTER_ENTITIES]);
-  return rows[0]?.key ?? null;
-}
-
-export async function autofillIsCurrent(client, visitId) {
-  if (!UUID.test(String(visitId || ""))) return false;
-  const found = await untilMigrated(client, DRAFT_SQL, [visitId, AUTOFILL_FRESH_MIN]);
-  const draft = found?.rows[0];
-  if (!draft?.autofill_key || !draft.fresh) return false;
-  return draft.autofill_key === (await autofillKey(client, visitId));
+export async function autofillState(client, visitId) {
+  const migrated = await autofillReady(client);
+  const { rows } = await client.query(
+    migrated ? STATE_SQL : VERSION_SQL,
+    migrated ? [visitId, MASTER_ENTITIES, AUTOFILL_FRESH_MIN] : [visitId],
+  );
+  return { current: rows[0]?.current === true, version: rows[0]?.version ?? null };
 }
 
 export async function rememberAutofill(client, billId, visitId, ctx) {
-  const key = await autofillKey(client, visitId);
-  const saved = await untilMigrated(
-    client,
-    `UPDATE bills SET autofill_key = $2, autofilled_at = NOW() WHERE id = $1 RETURNING id`,
-    [billId, key],
-  );
+  const saved = await untilMigrated(client, REMEMBER_SQL, [visitId, MASTER_ENTITIES, billId]);
   if (!saved?.rows.length) return;
+  const key = saved.rows[0].autofill_key;
   await writeAudit(client, {
     entity: "bills",
     entityId: billId,

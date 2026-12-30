@@ -22,6 +22,7 @@ import {
   RECENT_FOLLOW_UP,
 } from "../../../shared/billingVocab.js";
 import { httpError, inTransaction } from "./transaction.js";
+import { masterRows } from "./masterCache.js";
 import {
   assertCodeFree,
   auditFields,
@@ -438,7 +439,8 @@ async function holidaysFrom(anchor, db) {
 
 export async function followUpWindowItem({ patientId, visitDate, doctorId }, db = pool) {
   if (!patientId || !visitDate || !doctorId) return null;
-  const { rows: windows } = await db.query(
+  const windows = await masterRows(
+    db,
     `SELECT id, name, doctor_id, visit_type, follow_up_within_days FROM service_items
       WHERE kind = 'consultation' AND is_active AND follow_up_within_days IS NOT NULL
         AND (doctor_id = $1 OR doctor_id IS NULL)

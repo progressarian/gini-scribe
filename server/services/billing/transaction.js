@@ -5,9 +5,36 @@ export function httpError(status, message, extra = {}) {
   return Object.assign(new Error(message), { status, ...extra });
 }
 
-const isClient = (db) => typeof db?.release === "function";
+export const isClient = (db) => typeof db?.release === "function";
+
+const unguarded = new WeakMap();
+
+async function unguardedUnit(work, client, state) {
+  state.depth += 1;
+  try {
+    return await work(client);
+  } catch (error) {
+    state.failed = true;
+    throw error;
+  } finally {
+    state.depth -= 1;
+  }
+}
+
+export async function unitsUnguarded(client, work) {
+  const state = { depth: 0, failed: false };
+  unguarded.set(client, state);
+  try {
+    await work();
+    return !state.failed;
+  } finally {
+    unguarded.delete(client);
+  }
+}
 
 async function joinOuter(work, client) {
+  const state = unguarded.get(client);
+  if (state?.depth === 0) return unguardedUnit(work, client, state);
   try {
     await client.query("SAVEPOINT billing_unit");
   } catch (error) {
