@@ -226,13 +226,13 @@ test.describe.serial("P1-32 category rates page", () => {
     await rates(page).getByLabel(`To for ${CONSULT}`, { exact: true }).fill("2030-05-01");
     await rates(page).getByLabel(`To for ${CONSULT}`, { exact: true }).press("Enter");
     const save = row(page, CONSULT).getByRole("button", { name: "Save", exact: true });
-    await expect(row(page, CONSULT).getByRole("alert")).toHaveText(/^Choose .*02\/May\/2030/);
+    await save.click();
+    await expect(row(page, CONSULT).getByRole("alert")).toHaveText(
+      "To date can't be before the From date",
+    );
     await rates(page).getByLabel(`From for ${CONSULT}`, { exact: true }).fill("");
     await rates(page).getByLabel(`From for ${CONSULT}`, { exact: true }).press("Enter");
-    await expect(row(page, CONSULT).getByRole("alert").first()).toHaveText(
-      "Enter a date like 15/Mar/2027.",
-    );
-    await expect(save).toBeVisible();
+    await expect(save).toBeDisabled();
     await row(page, CONSULT).getByRole("button", { name: "Cancel", exact: true }).click();
     expect((await rateOf(SUBS[0].code))[0]).toMatchObject({ rate: null, bill_code: "CC03" });
   });

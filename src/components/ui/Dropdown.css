@@ -34,7 +34,8 @@
   gap: 4px;
 }
 
-.doc-dd__btn:focus {
+.doc-dd__btn:focus,
+.csel.doc-dd__btn:focus {
   outline: none;
   border-color: var(--dd-accent, #2563eb);
 }
