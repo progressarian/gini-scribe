@@ -194,11 +194,7 @@ export function PatientRow({
           {tags}
         </div>
         <div className="pc-meta">
-          {joined([
-            ageSex(row),
-            !row.fileNo && row.healthId && `Health ID ${row.healthId}`,
-            ...meta,
-          ])}
+          {joined([ageSex(row), ...meta])}
           {row.phone && (
             <>
               {" · "}

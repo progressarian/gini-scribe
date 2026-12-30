@@ -151,7 +151,7 @@ export default function LinkTubeDialog({ tube, onClose, onToast }) {
               pick(null);
             }}
             label="Search patients"
-            placeholder="Search by patient name, file no, Health ID or phone"
+            placeholder="Search by patient name, file no or phone"
           />
           <Candidates term={term} picked={picked} onPick={pick} />
           {tubes ? (

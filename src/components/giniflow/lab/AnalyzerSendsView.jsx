@@ -135,7 +135,7 @@ export default function AnalyzerSendsView({ onToast }) {
                   <td>
                     {send.patient?.name || "—"}
                     {send.patient ? (
-                      <div className="arv-muted">Health ID {send.patient.healthId || "—"}</div>
+                      <div className="arv-muted">File {send.patient.fileNo || "—"}</div>
                     ) : null}
                   </td>
                   <td>{send.analyzerName}</td>
@@ -180,7 +180,7 @@ export default function AnalyzerSendsView({ onToast }) {
             <>
               <p>
                 <strong>{confirm.patient?.name || "Unknown patient"}</strong>
-                {confirm.patient?.healthId ? ` · Health ID ${confirm.patient.healthId}` : ""} ·{" "}
+                {confirm.patient?.fileNo ? ` · File ${confirm.patient.fileNo}` : ""} ·{" "}
                 <span className="arv-tube-no">Tube {confirm.accession}</span>
               </p>
               <p>

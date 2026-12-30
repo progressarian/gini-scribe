@@ -1,10 +1,17 @@
 import pool from "../../config/db.js";
 import { REPORTED_LAB_STATUSES } from "../../../shared/labStages.js";
 import { orderTestsWithoutResults } from "./labResults.js";
-import { assertReportable, reportHoldReason, signedReportOf } from "./reportAccess.js";
+import {
+  assertReportable,
+  reportHoldReason,
+  reportStateOf,
+  signedReportOf,
+} from "./reportAccess.js";
 import { typedOrderReport } from "./labTypedReport.js";
 
 const bad = (message, status = 409) => Object.assign(new Error(message), { status });
+
+const NOT_ISSUED = { signed: null, approvedAt: null };
 
 async function ordersOf(visitId, db) {
   const { rows } = await db.query(
@@ -48,40 +55,58 @@ export async function visitReports(visitId, db = pool) {
       notReady.push({ orderId: order.id, tests: order.tests, reason: held });
       continue;
     }
-    const signed = order.kind === "lab" ? await signedReportOf({ orderId: order.id }, db) : null;
-    if (signed) {
+    const { signed, approvedAt } =
+      order.kind === "lab" ? await reportStateOf({ orderId: order.id }, db) : NOT_ISSUED;
+    const own = files.filter((file) => file.order_id === order.id);
+    const partial = !signed && !own.length && Boolean(approvedAt);
+    if (signed || partial) {
       reports.push({
-        key: `signed:${order.id}`,
+        key: `${signed ? "signed" : "partial"}:${order.id}`,
         orderId: order.id,
+        partial,
         title: order.tests.join(", "),
-        at: signed.verified_at,
+        at: signed ? signed.verified_at : approvedAt,
         pending: await orderTestsWithoutResults(order.id, db),
       });
     }
-    const own = files.filter((file) => file.order_id === order.id);
     reports.push(
       ...own.map((file) => ({
         key: `file:${file.id}`,
         documentId: file.id,
+        partial: false,
         title: file.title,
         mimeType: file.mime_type,
         at: file.created_at,
         pending: [],
       })),
     );
-    if (!signed && !own.length)
+    if (!signed && !partial && !own.length)
       notReady.push({ orderId: order.id, tests: order.tests, reason: "Report not ready yet" });
   }
   return { reports, notReady };
 }
 
-export async function visitSignedReport(visitId, orderId, db = pool) {
+async function reportableLabOrder(visitId, orderId, db) {
   const order = (await ordersOf(visitId, db)).find((item) => item.id === orderId);
   if (!order || order.kind !== "lab") throw bad("Report not found for this visit", 404);
   await assertReportable({ orderId }, db);
+}
+
+export async function visitSignedReport(visitId, orderId, db = pool) {
+  await reportableLabOrder(visitId, orderId, db);
   if (!(await signedReportOf({ orderId }, db)))
     throw bad("The lab has not issued this report yet. Ask the lab to approve it first");
   return typedOrderReport(orderId, { values: "approved" }, db);
+}
+
+export async function visitApprovedValuesReport(
+  visitId,
+  orderId,
+  { printedBy = null } = {},
+  db = pool,
+) {
+  await reportableLabOrder(visitId, orderId, db);
+  return typedOrderReport(orderId, { values: "approved", printedBy }, db);
 }
 
 export async function finishedOrderReport(orderId, db = pool) {

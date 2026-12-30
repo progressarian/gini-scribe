@@ -4,7 +4,7 @@ import { httpError } from "../billing/transaction.js";
 import { DUE_SQL } from "./billDue.js";
 
 const IST = "Asia/Kolkata";
-const today = () => new Date().toLocaleDateString("en-CA", { timeZone: IST });
+export const today = () => new Date().toLocaleDateString("en-CA", { timeZone: IST });
 const istDay = (column) => `(${column} AT TIME ZONE '${IST}')::date`;
 const SIGN = `CASE WHEN b.bill_type = 'credit_note' THEN -1 ELSE 1 END`;
 
@@ -310,12 +310,12 @@ export const REPORT_LIST = Object.entries(REPORTS).map(([key, r]) => ({
 const MAX_DAYS = 366;
 const MAX_ROWS = 5000;
 
-function range({ from, to }) {
+export function reportRange({ from, to }, maxDays = MAX_DAYS) {
   const end = to ?? today();
   const start = from ?? end;
   if (start > end) throw httpError(400, "The From date must be on or before the To date");
   const days = (Date.parse(end) - Date.parse(start)) / 86400000;
-  if (days > MAX_DAYS) throw httpError(400, `Choose at most ${MAX_DAYS} days at a time`);
+  if (days > maxDays) throw httpError(400, `Choose at most ${maxDays} days at a time`);
   return [start, end];
 }
 
@@ -325,7 +325,7 @@ const sumOf = (rows, key) =>
 export async function runReport(key, input = {}, db = pool) {
   const report = REPORTS[key];
   if (!report) throw httpError(404, "Report not found");
-  const [from, to] = report.dated ? range(input) : [today(), today()];
+  const [from, to] = report.dated ? reportRange(input) : [today(), today()];
   const { rows } = await db.query(`${report.sql} LIMIT ${MAX_ROWS + 1}`, [from, to]);
   if (rows.length > MAX_ROWS) {
     throw httpError(400, `This report has more than ${MAX_ROWS} rows. Choose a shorter period`);
@@ -459,7 +459,7 @@ const TOP_SORTS = {
 };
 
 function topItemsQuery(input) {
-  const [from, to] = range(input);
+  const [from, to] = reportRange(input);
   const params = [from, to];
   const add = (value) => {
     params.push(value);

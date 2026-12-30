@@ -315,7 +315,7 @@ test.describe.serial("G213 lab values stay in the lab until one Approve", () => 
     expect(await published(ids.first.id)).toEqual([]);
   });
 
-  test("5. a blocked value stops the approval, an alarm needs a reason", async () => {
+  test("5. a blocked value stops the approval, an alarm is shown on the form", async () => {
     const data = await form(ids.first.id);
     const path = `${resultsPath(ids.first.id)}/approve`;
     const rows = [rowFor("chol", 180), rowFor("trig", 120), rowFor("salt", 4)];
@@ -332,13 +332,15 @@ test.describe.serial("G213 lab values stay in the lab until one Approve", () => 
       `UPDATE lab_analyzer_results SET value_text = $2, alarms = ARRAY['LOW SAMPLE'] WHERE id = $1`,
       [id, value],
     );
-    const alarmed = await call("lab_admin", "post", path, approveBody(data, rows));
-    expect(alarmed.status, JSON.stringify(alarmed.body)).toBe(409);
+    const alarmed = await form(ids.first.id);
+    const shown = alarmed.lab.machine.find((result) => result.id === id);
+    expect(shown.blocked).toBeNull();
+    expect(shown.alarm).toBe("Analyzer alarm LOW SAMPLE — check the value before approving");
     expect(await published(ids.first.id)).toEqual([]);
     await query(`UPDATE lab_analyzer_results SET alarms = '{}' WHERE id = $1`, [id]);
   });
 
-  test("5b. a value typed by hand over an analyzer error can be approved with a reason", async () => {
+  test("5b. a value typed by hand over an analyzer error is no longer blocked", async () => {
     const data = await form(ids.first.id);
     const path = `${resultsPath(ids.first.id)}/approve`;
     const rows = [rowFor("chol", 180), rowFor("trig", 120), rowFor("salt", 4)];
@@ -363,9 +365,6 @@ test.describe.serial("G213 lab values stay in the lab until one Approve", () => 
     const shown = typed.lab.machine.find((result) => result.id === id);
     expect(shown.blocked).toBeNull();
     expect(shown.alarm).toMatch(/typed by hand/);
-    const unexplained = await call("lab_admin", "post", path, approveBody(typed, rows));
-    expect(unexplained.status, JSON.stringify(unexplained.body)).toBe(409);
-    expect(unexplained.body.error).toMatch(/typed by hand/);
     expect(await published(ids.first.id)).toEqual([]);
     await query(`UPDATE lab_analyzer_results SET instrument_flag = NULL WHERE id = $1`, [id]);
   });
@@ -945,29 +944,35 @@ test.describe.serial("G213 lab values stay in the lab until one Approve", () => 
 
     await expect(pane).toContainText(`No values yet for: ${MIXED} (${PARAMS.salt.name})`);
     const approve = pane.getByRole("button", { name: "Approve all 4 values" });
-    const check = page.getByRole("dialog").filter({ hasText: "Approve these results?" });
     await query(`UPDATE lab_analyzer_results SET alarms = '{TEST}' WHERE lab_order_id = $1`, [
       order.id,
     ]);
     await page.reload();
     await page.getByRole("button", { name: order.name, exact: true }).click();
-    await approve.click();
-    await expect(check).toContainText(order.name);
-    await expect(check.getByRole("button", { name: "Approve 4 values" })).toBeDisabled();
-    await check.getByRole("button", { name: "Cancel" }).click();
-    expect(await published(order.id)).toEqual([]);
-    await query(`UPDATE lab_analyzer_results SET alarms = '{}' WHERE lab_order_id = $1`, [
-      order.id,
-    ]);
-    await page.reload();
-    await page.getByRole("button", { name: order.name, exact: true }).click();
+    await expect(pane.getByText(/Analyzer alarm TEST/).first()).toBeVisible();
     await shot(page, "g213-approve");
     await approve.click();
     await expect(pane.getByRole("button", { name: /^(Approve all|Approving)/ })).toHaveCount(0);
-    await expect(check).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(1);
     expect(await published(order.id)).toEqual(
       named4({ chol: "150", trig: "90", sum: "240", hormone: "9" }),
     );
+    const { rows: alarmed } = await query(
+      `SELECT r.status, r.override_reason, r.override_by,
+              (SELECT count(*)::int FROM lab_catalog_audit a
+                WHERE a.entity = 'analyzer_result' AND a.entity_id = r.id::text
+                  AND a.action = 'verify_anyway') AS audited
+         FROM lab_analyzer_results r WHERE r.lab_order_id = $1 AND r.alarms <> '{}'`,
+      [order.id],
+    );
+    expect(alarmed.length).toBeGreaterThan(0);
+    for (const row of alarmed)
+      expect(row).toEqual({
+        status: "verified",
+        override_reason: "Approved on the results form, no reason written",
+        override_by: USERS.lab_admin.id,
+        audited: 1,
+      });
     for (const width of [1024, 390]) {
       await page.setViewportSize({ width, height: 900 });
       const wide = await pane.evaluate((el) => el.scrollWidth > el.clientWidth + 1);

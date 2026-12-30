@@ -262,9 +262,7 @@ test.describe
     await row.getByRole("button", { name: "Link to patient" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Link tube ABC123 to a patient")).toBeVisible();
-    await dialog
-      .getByPlaceholder("Search by patient name, file no, Health ID or phone")
-      .fill("LB09 One");
+    await dialog.getByPlaceholder("Search by patient name, file no or phone").fill("LB09 One");
     await dialog.getByRole("radio").first().check();
     await expect(dialog.getByRole("status")).toContainText("LB09 One Order");
     await dialog.getByRole("button", { name: "Link tube" }).click();

@@ -435,6 +435,22 @@
 .phr-pick .fset__field {
   max-width: 320px;
 }
+.phr-tabs,
+.phx [role="tabpanel"] {
+  min-width: 0;
+}
+.fset.bill-ui .phr-tabs .phr-pick {
+  margin-bottom: 16px;
+}
+.phx .phr-tabs .bst-tabs {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+@media (max-width: 640px) {
+  .phx .phr-tabs .bst-tabs {
+    flex-wrap: nowrap;
+  }
+}
 .phr-total td {
   font-weight: 700;
   border-top: 2px solid var(--fbd);
@@ -514,6 +530,10 @@
 .fset.bill-ui .ptop-search,
 .fset.bill-ui .ptop-group {
   grid-column: span 2;
+}
+.fset.bill-ui .phs-filters .prt-type {
+  flex: 0 0 180px;
+  width: 180px;
 }
 .ptop-group .ph-pills {
   align-self: flex-start;

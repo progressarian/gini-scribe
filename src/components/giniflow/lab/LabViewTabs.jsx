@@ -6,9 +6,11 @@ import { VIEW_ICONS, VIEW_INFO } from "./labDisplay";
 
 export default function LabViewTabs({ tabs, view, onView, label = "Lab work", panelId }) {
   const selected = useRef(null);
+  const current = tabs.find((tab) => tab.key === view);
+  const badges = `${current?.loading ? "" : (current?.count ?? "")}/${current?.critical ?? ""}`;
   useEffect(() => {
     selected.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [view]);
+  }, [view, badges]);
   return (
     <div className="lab-tabs-row">
       <div className="st-tabs lab-tabs" role="tablist" aria-label={label}>
@@ -37,9 +39,7 @@ export default function LabViewTabs({ tabs, view, onView, label = "Lab work", pa
         ))}
       </div>
       {VIEW_INFO[view] ? (
-        <InfoTip label={tabs.find((tab) => tab.key === view)?.label ?? "this tab"}>
-          {VIEW_INFO[view]}
-        </InfoTip>
+        <InfoTip label={current?.label ?? "this tab"}>{VIEW_INFO[view]}</InfoTip>
       ) : null}
     </div>
   );

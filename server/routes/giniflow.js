@@ -39,7 +39,11 @@ import { listTokenQueue, setToken, TokenError } from "../services/giniflow/token
 import { seedDemoDay, cleanDemoDay, demoAllowed } from "../services/giniflow/demo.js";
 import { addClient, removeClient, hubStatus } from "../services/giniflow/eventHub.js";
 import { trackByToken } from "../services/giniflow/journey.js";
-import { visitReports, visitSignedReport } from "../services/giniflow/visitReports.js";
+import {
+  visitApprovedValuesReport,
+  visitReports,
+  visitSignedReport,
+} from "../services/giniflow/visitReports.js";
 import { getVisitTimeline } from "../services/giniflow/visitTimeline.js";
 import { getFlowReport, getFlowReportPatients } from "../services/giniflow/reports.js";
 import { getDayTestsDue } from "../services/giniflow/testsDue.js";
@@ -300,21 +304,36 @@ router.get("/giniflow/visits/:id/reports", visitReportGate, requireVisitIds, asy
   }
 });
 
+const sendVisitReport = (label, load) => async (req, res) => {
+  try {
+    const { pdf, filename } = await load(req);
+    res.set("Content-Type", "application/pdf");
+    res.set("Content-Disposition", `inline; filename="${filename}"`);
+    res.set("Cache-Control", "no-store");
+    res.send(pdf);
+  } catch (e) {
+    handleError(res, e, label);
+  }
+};
+
 router.get(
   "/giniflow/visits/:id/reports/:orderId/report.pdf",
   visitReportGate,
   requireVisitIds,
-  async (req, res) => {
-    try {
-      const { pdf, filename } = await visitSignedReport(req.params.id, req.params.orderId);
-      res.set("Content-Type", "application/pdf");
-      res.set("Content-Disposition", `inline; filename="${filename}"`);
-      res.set("Cache-Control", "no-store");
-      res.send(pdf);
-    } catch (e) {
-      handleError(res, e, "Gini Flow visit report print");
-    }
-  },
+  sendVisitReport("Gini Flow visit report print", (req) =>
+    visitSignedReport(req.params.id, req.params.orderId),
+  ),
+);
+
+router.get(
+  "/giniflow/visits/:id/reports/:orderId/approved-values.pdf",
+  visitReportGate,
+  requireVisitIds,
+  sendVisitReport("Gini Flow visit approved values print", (req) =>
+    visitApprovedValuesReport(req.params.id, req.params.orderId, {
+      printedBy: req.doctor?.doctor_name ?? null,
+    }),
+  ),
 );
 
 // Search is server-side: the floor can hold 100+ patients and the answer must

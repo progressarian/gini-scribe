@@ -39,6 +39,7 @@ const PAGES = [
   ["departments", "Departments"],
   ["settings", "Pharmacy settings"],
   ["reports", "Pharmacy reports"],
+  ["reports/rx-taken", "Prescriptions taken"],
   ["reports/top-items", "Top selling items"],
   ["ledger", "Patient ledger"],
 ];

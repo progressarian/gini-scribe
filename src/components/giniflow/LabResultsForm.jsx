@@ -20,6 +20,7 @@ import {
   fieldKey,
   fillSaved,
   hasReading,
+  headingsOf,
   inPlace,
   keepWorkedOut,
   matchSaved,
@@ -219,6 +220,7 @@ export default function LabResultsForm({
   const [rest, setRest] = useState([]);
   const seen = useRef([]);
   const [closed, setClosed] = useState(() => new Set());
+  const [folded, setFolded] = useState(() => new Set());
   const focusSection = useRef(null);
 
   // Whatever has already been entered comes back for correcting; an order with
@@ -437,12 +439,7 @@ export default function LabResultsForm({
           field: { testId: r.testId, testName: r.testName, panelName: r.panelName },
           machineId: fromMachine(r) ? itemOf(r).machineResult.id : null,
           name: r.testName,
-          text: typedValue(r),
-          unit: r.unit || "",
-          flag: flagOf(r),
-          check: farOff(r),
           blocked: fromMachine(r) ? itemOf(r).machineResult.blocked : null,
-          alarm: fromMachine(r) ? itemOf(r).machineResult.alarm : null,
         }))
     : [];
   const approvals = canApprove ? pickedToApprove(toApprove, ticks) : new Map();
@@ -474,7 +471,7 @@ export default function LabResultsForm({
     (data?.suggestions || []).map((group) => [group.test, group.catalogId]),
   );
 
-  const renderRow = (row, i) => {
+  const renderRow = (row, i, heading, level) => {
     const wrong = wrongValue(row);
     const flag = wrong ? null : flagOf(row);
     const check = !wrong && farOff(row);
@@ -488,9 +485,43 @@ export default function LabResultsForm({
       <span className={`lr-flag lr-${flag.toLowerCase()}`}>{flag}</span>
     ) : null;
     if (row.isGroup) {
+      const isFolded = folded.has(heading.key);
+      const inside = heading.rows;
+      const filledInside = inside.filter((r) => typedValue(r) !== "").length;
+      const wrongInside = inside.filter((r) => wrongValue(r) || wrongRange(r)).length;
+      const flagsInside = inside.filter((r) => !wrongValue(r) && flagOf(r)).length;
+      const parts = heading.category ? row.testName.split(" · ") : [row.testName];
+      const tag = parts.length > 1 ? parts[0] : null;
+      const title = tag ? parts.slice(1).join(" · ") : row.testName;
       return (
-        <div className="lr-group" key={`${row.testName}-${i}`}>
-          {row.testName}
+        <div
+          className={`lr-group${heading.category ? " lr-group--category" : ""}`}
+          style={{ "--lr-level": level }}
+          key={`${row.testName}-${i}`}
+        >
+          <button
+            type="button"
+            className="lr-group__toggle"
+            aria-expanded={!isFolded}
+            onClick={() => toggleHeading(heading.key)}
+          >
+            <span className="lr-group__chev" aria-hidden="true">
+              <Ico as={isFolded ? ChevronRight : ChevronDown} />
+            </span>
+            {tag ? <span className="lr-group__tag">{tag}</span> : null}
+            <span className="lr-group__name">{title}</span>
+            {inside.length ? (
+              <span className={`lr-sec__meta${filledInside === inside.length ? " is-done" : ""}`}>
+                {filledInside} of {inside.length} filled
+              </span>
+            ) : null}
+            {isFolded && wrongInside ? (
+              <span className="lr-sec__wrong">{wrongInside} to fix</span>
+            ) : null}
+            {isFolded && flagsInside ? (
+              <span className="lr-sec__flags">{flagsInside} abnormal</span>
+            ) : null}
+          </button>
         </div>
       );
     }
@@ -499,9 +530,10 @@ export default function LabResultsForm({
         className={`lr-row${isPending(row) ? " lr-row--pending" : ""}${
           flag ? ` lr-row--flagged lr-row--${flag.toLowerCase()}` : ""
         }`}
+        style={{ "--lr-level": level }}
         key={`${row.testName}-${i}`}
       >
-        <span className="lr-name" style={row.depth ? { paddingLeft: 12 } : undefined}>
+        <span className="lr-name">
           {approval ? (
             <ApproveTick
               label={`Approve ${row.testName}`}
@@ -709,10 +741,45 @@ export default function LabResultsForm({
       setRows([...list, { ...added, valueText: "", panelName: "" }]);
     }
     const home = onForm || optional || { panelName: "" };
+    setFolded(new Set());
     setClosed(new Set([...closed].filter((key) => key !== (home.panelName || "other"))));
     setAlreadyOn(
       onForm ? `${onForm.testName} is already under ${onForm.panelName || "Other values"}.` : null,
     );
+  };
+  const toggleHeading = (key) => {
+    const next = new Set(folded);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    setFolded(next);
+  };
+  const rowsUnder = (section) => {
+    const rowsOf = section.indexes.map((i) => shown[i]);
+    const heads = headingsOf(rowsOf);
+    const keyOf = (at) => `${section.key}|${fieldKey(rowsOf[at])}`;
+    const headingAts = rowsOf.map((r, at) => (r.isGroup ? at : -1)).filter((at) => at >= 0);
+    return {
+      groupKeys: headingAts.map(keyOf),
+      outerKeys: headingAts.filter((at) => !heads[at].owners.length).map(keyOf),
+      entries: section.indexes
+        .map((i, at) => ({
+          i,
+          level: heads[at].owners.length,
+          hidden: heads[at].owners.some((owner) => folded.has(keyOf(owner))),
+          heading: rowsOf[at].isGroup
+            ? {
+                key: keyOf(at),
+                category: heads[at].category,
+                rows: rowsOf.filter((r, other) => !r.isGroup && heads[other].owners.includes(at)),
+              }
+            : null,
+        }))
+        .filter((entry) => !entry.hidden),
+    };
+  };
+  const setGroupsOpen = ({ groupKeys, outerKeys }, open) => {
+    const others = [...folded].filter((key) => !groupKeys.includes(key));
+    setFolded(new Set(open ? others : [...others, ...outerKeys]));
   };
   const toggleSection = (key) => {
     const next = new Set(closed);
@@ -800,6 +867,8 @@ export default function LabResultsForm({
       ) : null}
       {sections.map((section) => {
         const isOpen = !closed.has(section.key);
+        const groups = rowsUnder(section);
+        const groupsOpen = !groups.groupKeys.some((key) => folded.has(key));
         const panelId = `lr-sec-${section.key.replace(/[^a-z0-9]/gi, "-")}`;
         return (
           <section
@@ -862,6 +931,18 @@ export default function LabResultsForm({
                 {section.asFile ? (
                   <p className="lr-asfile">The result comes as a report file — upload it here.</p>
                 ) : null}
+                {groups.groupKeys.length > 1 ? (
+                  <div className="lr-groupbar">
+                    <span>{countOf(groups.groupKeys.length, "group")}</span>
+                    <button
+                      type="button"
+                      className="lr-secbar__btn"
+                      onClick={() => setGroupsOpen(groups, !groupsOpen)}
+                    >
+                      {groupsOpen ? "Close all groups" : "Open all groups"}
+                    </button>
+                  </div>
+                ) : null}
                 {section.indexes.length ? (
                   <div className="lr-head">
                     <span>Test</span>
@@ -876,7 +957,9 @@ export default function LabResultsForm({
                     upload the report.
                   </p>
                 ) : null}
-                {section.indexes.map((i) => renderRow(shown[i], i))}
+                {groups.entries.map(({ i, heading, level }) =>
+                  renderRow(shown[i], i, heading, level),
+                )}
                 {section.rest.length > 0 && (
                   <Dropdown
                     className="lr-more"
@@ -892,6 +975,7 @@ export default function LabResultsForm({
                       if (!picked) return;
                       setRows(inPlace([...list, withTypedTwin(picked, list)]));
                       setRest(rest.filter((r) => r !== picked));
+                      setFolded(new Set());
                     }}
                   />
                 )}

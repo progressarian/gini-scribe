@@ -12,7 +12,7 @@ import { toast } from "../../../stores/uiStore";
 import PdfViewer from "../../billing/counter/PdfViewer";
 import { errorOf } from "../../billing/format";
 import Ico from "../Ico";
-import ApproveResultsDialog from "./ApproveResultsDialog";
+import IssueReportDialog from "./IssueReportDialog";
 import { countOf } from "./labDisplay";
 import PrintReportWindow from "./PrintReportWindow";
 import QrOptionsDialog from "./QrOptionsDialog";
@@ -105,20 +105,16 @@ export default function LabResultsFooter({
       { ...target, ...approveBody, ...extra },
       {
         onSuccess: (done) => {
-          setDialog(null);
           onPickedDone();
           onApproved?.(done);
         },
       },
     );
-  const approveNow = (overrideReason = null) => send({ overrideReason });
-  const approvePicked = (overrideReason = null) =>
+  const approvePicked = () =>
     send({
-      overrideReason,
       only: picked.map((value) => value.field),
       machineIds: picked.map((value) => value.machineId).filter(Boolean),
     });
-  const needsReason = toApprove.some((value) => value.alarm);
 
   const openPdf = () =>
     setPdf({
@@ -165,9 +161,7 @@ export default function LabResultsFooter({
             type="button"
             className="st-btn st-btn-grn"
             disabled={saving || approve.isPending || wrongCount > 0 || pickedBlocked}
-            onClick={() =>
-              picked.some((value) => value.alarm) ? setDialog("approvePicked") : approvePicked()
-            }
+            onClick={approvePicked}
           >
             <Ico as={BadgeCheck} />{" "}
             {approve.isPending ? "Approving…" : `Approve ${picked.length} selected`}
@@ -178,7 +172,7 @@ export default function LabResultsFooter({
             type="button"
             className={`st-btn ${isPart ? "st-btn-g" : "st-btn-grn"}`}
             disabled={saving || approve.isPending || wrongCount > 0 || blocked.length > 0}
-            onClick={() => (needsReason || clearing.length ? setDialog("approve") : approveNow())}
+            onClick={() => send()}
           >
             <Ico as={BadgeCheck} />{" "}
             {approve.isPending
@@ -233,7 +227,7 @@ export default function LabResultsFooter({
           Before approving, change or remove: {blocked.map((value) => value.name).join(", ")}.
         </span>
       ) : null}
-      {approve.isError && !dialog?.startsWith("approve") ? (
+      {approve.isError ? (
         <span className="lr-foot__note lr-foot__note--warn" role="alert">
           {errorOf(approve.error, "Could not approve. Try again")}
         </span>
@@ -270,45 +264,16 @@ export default function LabResultsFooter({
   return (
     <>
       {dock ? createPortal(bar, dock) : bar}
-      {dialog === "approve" ? (
-        <ApproveResultsDialog
-          patient={patient}
-          values={toApprove}
-          clearing={clearing}
-          missing={missing}
-          report={report}
-          busy={approve.isPending}
-          error={approve.isError ? errorOf(approve.error, "Could not approve. Try again") : null}
-          onCancel={close}
-          onApprove={approveNow}
-        />
-      ) : null}
-      {dialog === "approvePicked" ? (
-        <ApproveResultsDialog
-          patient={patient}
-          values={picked}
-          clearing={[]}
-          missing={[]}
-          report={report}
-          held={toApprove.length - picked.length}
-          busy={approve.isPending}
-          error={approve.isError ? errorOf(approve.error, "Could not approve. Try again") : null}
-          onCancel={close}
-          onApprove={approvePicked}
-        />
-      ) : null}
       {dialog === "issue" ? (
-        <ApproveResultsDialog
+        <IssueReportDialog
           patient={patient}
-          values={[]}
-          clearing={[]}
           missing={missing}
           report={report}
           waiting={toApprove.length}
           busy={issue.isPending}
           error={issue.isError ? errorOf(issue.error, "Could not issue. Try again") : null}
           onCancel={close}
-          onApprove={() =>
+          onIssue={() =>
             issue.mutate(
               { ...target, fingerprint: report.fingerprint },
               { onSuccess: () => setDialog(null) },

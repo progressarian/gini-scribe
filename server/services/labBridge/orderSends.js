@@ -252,7 +252,7 @@ export async function listOrderSends({ analyzerId = null, date }, db = pool) {
               WHERE r.analyzer_id = q.analyzer_id AND r.sample_id = q.sample_id
                 AND r.host_code = ANY(q.host_codes) AND r.created_at >= q.sent_at) AS results_in,
             a.name AS analyzer_name, d.name AS requested_by,
-            p.name AS patient_name, p.health_id,
+            p.name AS patient_name, p.file_no,
             CASE WHEN q.status = 'waiting' AND q.requested_at <= NOW() - $4::interval
                  THEN $5 ELSE q.status END AS status
        FROM lab_analyzer_order_sends q
@@ -282,7 +282,7 @@ export async function listOrderSends({ analyzerId = null, date }, db = pool) {
       sentAt: row.sent_at,
       resultsIn: row.results_in,
       analyzerName: row.analyzer_name,
-      patient: row.patient_name ? { name: row.patient_name, healthId: row.health_id } : null,
+      patient: row.patient_name ? { name: row.patient_name, fileNo: row.file_no } : null,
     })),
   };
 }

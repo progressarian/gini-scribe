@@ -104,6 +104,16 @@ export const pharmacyIndentReturnSchema = z.strictObject({
     .max(200),
 });
 
+export const pharmacyRxTakenQuerySchema = z.object({
+  from: day,
+  to: day,
+  result: z.preprocess(blankToNull, z.enum(["taken", "not_taken", "waiting"]).nullish()),
+  patient_type: z.preprocess(blankToNull, z.enum(["new", "existing"]).nullish()),
+  q: z.string().trim().max(80).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
 export const pharmacyTopItemsQuerySchema = z.object({
   from: day,
   to: day,

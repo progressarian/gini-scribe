@@ -16,6 +16,7 @@ import {
   pharmacyTransferSchema,
   pharmacyExpiryQuerySchema,
   pharmacyReportQuerySchema,
+  pharmacyRxTakenQuerySchema,
   pharmacyTopItemsQuerySchema,
   pharmacyVendorReturnLabels,
   pharmacyVendorReturnListQuerySchema,
@@ -29,6 +30,12 @@ import {
   topItems,
   topItemsWorkbook,
 } from "../services/pharmacy/reports.js";
+import {
+  rxTakenCharts,
+  rxTakenPatients,
+  rxTakenSummary,
+  rxTakenWorkbook,
+} from "../services/pharmacy/rxTaken.js";
 import {
   createVendorReturn,
   expiryList,
@@ -187,41 +194,57 @@ router.get(
   route("Top selling items", (req) => topItems(req.query)),
 );
 
+const PERIOD_LABELS = { from: "From", to: "To" };
+
+const workbookRoute = (label, build) => async (req, res) => {
+  try {
+    const file = await build(req);
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
+    res.send(file.buffer);
+  } catch (e) {
+    handleError(res, e, label);
+  }
+};
+
 router.get(
   "/pharmacy/reports/top-items.xlsx",
-  validateQuery(pharmacyTopItemsQuerySchema, { from: "From", to: "To" }),
-  async (req, res) => {
-    try {
-      const file = await topItemsWorkbook(req.query);
-      res.setHeader(
-        "Content-Type",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      );
-      res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
-      res.send(file.buffer);
-    } catch (e) {
-      handleError(res, e, "Top selling items export");
-    }
-  },
+  validateQuery(pharmacyTopItemsQuerySchema, PERIOD_LABELS),
+  workbookRoute("Top selling items export", (req) => topItemsWorkbook(req.query)),
+);
+
+router.get(
+  "/pharmacy/reports/rx-taken",
+  validateQuery(pharmacyReportQuerySchema, PERIOD_LABELS),
+  route("Prescriptions taken", (req) => rxTakenSummary(req.query)),
+);
+
+router.get(
+  "/pharmacy/reports/rx-taken/charts",
+  validateQuery(pharmacyReportQuerySchema, PERIOD_LABELS),
+  route("Prescriptions taken charts", (req) => rxTakenCharts(req.query)),
+);
+
+router.get(
+  "/pharmacy/reports/rx-taken/patients",
+  validateQuery(pharmacyRxTakenQuerySchema, PERIOD_LABELS),
+  route("Prescriptions taken patients", (req) => rxTakenPatients(req.query)),
+);
+
+router.get(
+  "/pharmacy/reports/rx-taken.xlsx",
+  validateQuery(pharmacyRxTakenQuerySchema, PERIOD_LABELS),
+  workbookRoute("Prescriptions taken export", (req) => rxTakenWorkbook(req.query)),
 );
 
 router.get(
   "/pharmacy/reports/:key/export.xlsx",
   reportKey,
-  validateQuery(pharmacyReportQuerySchema, { from: "From", to: "To" }),
-  async (req, res) => {
-    try {
-      const file = await reportWorkbook(req.params.key, req.query);
-      res.setHeader(
-        "Content-Type",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      );
-      res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
-      res.send(file.buffer);
-    } catch (e) {
-      handleError(res, e, "Pharmacy report export");
-    }
-  },
+  validateQuery(pharmacyReportQuerySchema, PERIOD_LABELS),
+  workbookRoute("Pharmacy report export", (req) => reportWorkbook(req.params.key, req.query)),
 );
 
 router.get(

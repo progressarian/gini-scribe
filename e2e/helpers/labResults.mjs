@@ -22,8 +22,5 @@ export async function approveTyped(orderId, rows, role = "lab_admin") {
 export async function approveOnScreen(page) {
   const approve = page.getByRole("button", { name: /^Approve all \d+ values?$/ });
   await approve.click();
-  await expect(page.getByRole("dialog").filter({ hasText: "Approve these results?" })).toHaveCount(
-    0,
-  );
   await expect(page.getByRole("button", { name: /^(Approve all|Approving)/ })).toHaveCount(0);
 }

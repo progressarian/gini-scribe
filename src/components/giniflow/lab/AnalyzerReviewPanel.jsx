@@ -94,6 +94,8 @@ const groupsFor = (tubes, ids) =>
 
 const patientCount = (groups) => new Set(groups.map((group) => group.tube.patient.id)).size;
 
+const OUTSIDE_RANGE = ["H", "L"];
+
 const cautionOf = (result) =>
   ["W", ">"].includes(result.instrumentFlag) ? INSTRUMENT_FLAG[result.instrumentFlag].label : null;
 
@@ -108,11 +110,7 @@ function FlagPill({ result }) {
 function InstrumentFlag({ result }) {
   const flag = INSTRUMENT_FLAG[result.instrumentFlag];
   if (!flag) return null;
-  return (
-    <div>
-      <span className={`arv-flag arv-flag--${flag.tone}`}>{flag.label}</span>
-    </div>
-  );
+  return <span className={`arv-flag arv-flag--${flag.tone}`}>{flag.label}</span>;
 }
 
 function History({ id }) {
@@ -171,20 +169,24 @@ function ResultRow({ result, patientName, checked, onCheck, onToast, locked }) {
           >
             <span className="arv-muted">{result.unit || ""}</span>
           </AnalyzerValueInput>
-          {result.blocked ? <div className="arv-alarm">{result.blocked}</div> : null}
         </td>
-        <td>{result.refRange || "—"}</td>
+        <td className="arv-range">{result.refRange || "—"}</td>
         <td>
-          <FlagPill result={result} />
-          <InstrumentFlag result={result} />
+          <span className="arv-flags">
+            <FlagPill result={result} />
+            <InstrumentFlag result={result} />
+          </span>
+        </td>
+        <td className="arv-notes">
+          {result.blocked ? <div className="arv-alarm">{result.blocked}</div> : null}
           {result.alarms.length ? (
             <div className="arv-alarm">Analyzer alarm: {result.alarms.join(", ")}</div>
           ) : null}
           {result.overrideReason ? (
             <div className="arv-muted">Verified anyway: {result.overrideReason}</div>
           ) : null}
+          {runs}
         </td>
-        <td>{runs ?? <span className="arv-muted">First run</span>}</td>
       </tr>
       {showRuns ? (
         <tr>
@@ -210,22 +212,21 @@ function CalculatedRow({ test }) {
         </span>
       </td>
       <td className={`arv-value${test.critical ? " arv-value--crit" : ""}`}>
-        {waiting ? (
-          <span className="arv-muted">
-            {test.missing.length
+        <span className="arv-calc">
+          <span className="arv-calc__value">{waiting ? "—" : test.value}</span>
+          <span className="arv-muted">{test.unit || ""}</span>
+        </span>
+      </td>
+      <td className="arv-range">{test.refRange || "—"}</td>
+      <td>{waiting ? "—" : <FlagPill result={test} />}</td>
+      <td className="arv-notes">
+        <span className="arv-muted">
+          {!waiting
+            ? "Calculated"
+            : test.missing.length
               ? `Waiting for ${test.missing.join(", ")}`
               : "Needs the patient's age, sex or weight"}
-          </span>
-        ) : (
-          <>
-            {test.value} <span className="arv-muted">{test.unit || ""}</span>
-          </>
-        )}
-      </td>
-      <td>{test.refRange || "—"}</td>
-      <td>{waiting ? "—" : <FlagPill result={test} />}</td>
-      <td>
-        <span className="arv-muted">Calculated</span>
+        </span>
       </td>
     </tr>
   );
@@ -252,12 +253,13 @@ function TubeCard({
     (r) => !r.blocked && r.alarm && selected.has(r.id),
   ).length;
   const critical = tube.results.filter((r) => r.critical).length;
+  const outside = tube.results.filter((r) => OUTSIDE_RANGE.includes(r.flag)).length;
   const who = tube.patient;
   const readyIds = tube.results.filter(isReady).map((r) => r.id);
   const attention = ids.length - readyIds.length;
   return (
     <section
-      className={`arv-tube${compact ? " arv-tube--compact" : ""}`}
+      className={`arv-tube${compact ? " arv-tube--compact" : ""}${critical ? " arv-tube--crit" : ""}`}
       aria-label={`Tube ${tube.accession} for ${who.name}`}
     >
       <header className="arv-tube__head">
@@ -270,7 +272,7 @@ function TubeCard({
             aria-label={`Select ${who.name}, tube ${tube.accession}`}
           />
         ) : null}
-        <div>
+        <div className="arv-tube__who">
           <div className="op-name">{who.name}</div>
           <div className="op-sub">
             File {who.fileNo || "—"} ·{" "}
@@ -286,6 +288,9 @@ function TubeCard({
             <span className="arv-flag arv-flag--warn">{MATCH_METHOD_LABELS[tube.matchMethod]}</span>
           ) : null}
           {critical ? <span className="arv-flag arv-flag--crit">{critical} critical</span> : null}
+          {outside ? (
+            <span className="arv-flag arv-flag--warn">{outside} outside range</span>
+          ) : null}
           {compact && attention ? (
             <span className="arv-flag arv-flag--warn">{attention} not ready</span>
           ) : null}
@@ -315,7 +320,10 @@ function TubeCard({
             </div>
           ) : null}
           <div className="ltablewrap">
-            <table className="op-table arv-table" aria-label={`Results on tube ${tube.accession}`}>
+            <table
+              className="op-table arv-table arv-results"
+              aria-label={`Results on tube ${tube.accession}`}
+            >
               <thead>
                 <tr>
                   <th scope="col">
@@ -330,7 +338,7 @@ function TubeCard({
                   <th scope="col">Result</th>
                   <th scope="col">Range</th>
                   <th scope="col">Flag</th>
-                  <th scope="col">Runs</th>
+                  <th scope="col">Notes</th>
                 </tr>
               </thead>
               <tbody>
@@ -888,7 +896,7 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
                           ) : (
                             group.tube.patient.name
                           )}
-                          {` · File ${group.tube.patient.fileNo || "—"} · Health ID ${group.tube.patient.healthId || "—"}`}
+                          {` · File ${group.tube.patient.fileNo || "—"}`}
                         </>
                       ) : null}
                     </p>

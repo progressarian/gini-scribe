@@ -259,6 +259,24 @@ export function notGivenReasonOf(value) {
   return known ? { reason: known, note: null } : { reason: "other", note: text };
 }
 
+export const RX_TAKEN_LABEL = {
+  taken: "Took",
+  not_taken: "Did not take",
+  waiting: "Still waiting",
+};
+
+export const RX_PATIENT_TYPE_LABEL = { new: "New", existing: "Existing" };
+
+export const RX_UNTAKEN_EXTRA_LABEL = {
+  returned: "Returned every medicine",
+  marked_no_bill: "Marked given, but no bill",
+  not_recorded: "No reason recorded",
+};
+
+export const RX_COLLECT_DAYS = 7;
+
+export const RX_TAKEN_MAX_DAYS = 92;
+
 export const RX_REQUESTED_REASON = "not_available";
 
 export const NEEDED_REASON_LABEL = {

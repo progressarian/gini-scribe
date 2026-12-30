@@ -133,6 +133,9 @@ function changeText(entry) {
     const kept = after.kept_in_other_reports ? " — still used in other reports" : "";
     return `Removed ${subject} from ${before.report || "this report"}${kept}`;
   }
+  if (entry.action === "share") {
+    return `Added ${subject} to ${after.report || "this report"} — shared with other reports`;
+  }
   if (entry.action === "required") {
     return `${subject}: Required ${valueWord("", before.is_required)} → ${valueWord("", after.is_required)}`;
   }

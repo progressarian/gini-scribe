@@ -54,6 +54,7 @@ export default function PdfViewer({ pdf, onClose }) {
         file: pdf.file ?? null,
       }}
       printable
+      printOnly={Boolean(pdf.printOnly)}
       onClose={onClose}
     />,
     document.body,
@@ -65,6 +66,7 @@ export function PdfButton({
   title,
   fileName,
   mimeType,
+  printOnly = false,
   prefetch = false,
   children,
   ...button
@@ -83,7 +85,9 @@ export function PdfButton({
         onPointerLeave={prefetched.cancel}
         onFocus={prefetched.wait}
         onBlur={prefetched.cancel}
-        onClick={() => setPdf({ href, title, fileName, mimeType, file: prefetched.take() })}
+        onClick={() =>
+          setPdf({ href, title, fileName, mimeType, printOnly, file: prefetched.take() })
+        }
       >
         {children}
       </button>

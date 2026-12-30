@@ -219,9 +219,6 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
         <div>
           <strong>{plan.patient?.name || "Unknown patient"}</strong>
           {plan.patient ? <span>{patientFacts(plan.patient)}</span> : null}
-          {plan.patient?.healthId ? (
-            <span className="lbl-print__id">Health ID {plan.patient.healthId}</span>
-          ) : null}
         </div>
         <span className="lbl-print__case">Case {plan.caseNo}</span>
       </div>

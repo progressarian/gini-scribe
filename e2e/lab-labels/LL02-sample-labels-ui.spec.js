@@ -116,7 +116,8 @@ test.describe.serial("LL02 sample labels: settings screen and collection-room di
 
     const dialog = page.getByRole("dialog").filter({ hasText: "Print sample labels" });
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText(patient.health_id);
+    await expect(dialog).toContainText(patient.file_no);
+    await expect(dialog).not.toContainText("Health ID");
     await expect(dialog.getByRole("checkbox", { name: "Print Serum" })).toBeChecked();
     await expect(dialog.getByLabel("Use this tube next time")).toBeChecked();
     await pickOption(dialog, "LL02 Unmapped Test", "Urine (U)");

@@ -1,5 +1,5 @@
 import pool from "../../config/db.js";
-import { TYPED_BY_HAND_SQL, alarmReason, blockedReason } from "../labBridge/resultChecks.js";
+import { TYPED_BY_HAND_SQL, alarmNote, blockedReason } from "../labBridge/resultChecks.js";
 import { getDraft } from "./labDraftStore.js";
 import { getCaseResults, getResults, suggestedCaseRows, suggestedRows } from "./labResults.js";
 import { flattenName } from "./labResultRules.js";
@@ -78,7 +78,7 @@ export async function machineResults({ orderId, caseNo }, db = pool) {
     measuredAt: row.measured_at,
     textAllowed: row.text_allowed,
     blocked: blockedReason(row),
-    alarm: alarmReason(row),
+    alarm: alarmNote(row) && `${alarmNote(row)} — check the value before approving`,
   }));
 }
 

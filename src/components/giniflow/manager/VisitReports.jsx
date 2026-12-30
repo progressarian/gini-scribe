@@ -7,6 +7,11 @@ import { clock, reportTitle } from "../lab/labDisplay";
 import { Ico } from "../flowIcons.jsx";
 import "./VisitReports.css";
 
+const sourceLabel = (report) => {
+  if (report.partial) return "Approved values only, not signed";
+  return report.orderId ? "Signed lab report" : "Uploaded report file";
+};
+
 export default function VisitReports({ visitId, patient }) {
   const doctor = useAuthStore((s) => s.currentDoctor);
   const allowed = hasCapability(doctor, CAP.PATIENT_CHART);
@@ -33,7 +38,7 @@ export default function VisitReports({ visitId, patient }) {
             <div className="vrep__what">
               <strong>{report.title || "Lab report"}</strong>
               <span>
-                {report.orderId ? "Signed lab report" : "Uploaded report file"} · {clock(report.at)}
+                {sourceLabel(report)} · {clock(report.at)}
               </span>
               {report.pending.length ? (
                 <span className="vrep__pending">Still pending: {report.pending.join(", ")}</span>
@@ -42,10 +47,13 @@ export default function VisitReports({ visitId, patient }) {
             <PdfButton
               className="mgr-btn"
               href={visitReportHref(visitId, report)}
-              title={reportTitle("Lab report", patient)}
+              title={reportTitle(report.partial ? "Lab values, not signed" : "Lab report", patient)}
               fileName="lab-report.pdf"
               mimeType={report.mimeType}
-              aria-label={`Print ${report.title || "lab report"}`}
+              printOnly={report.partial}
+              aria-label={`Print ${report.partial ? "approved values of " : ""}${
+                report.title || "lab report"
+              }`}
             >
               <Ico icon={Printer} size={13} /> Print
             </PdfButton>

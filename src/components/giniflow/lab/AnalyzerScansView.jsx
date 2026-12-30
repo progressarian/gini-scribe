@@ -102,7 +102,7 @@ export default function AnalyzerScansView() {
                   <td>
                     {scan.patient?.name || "—"}
                     {scan.patient ? (
-                      <div className="arv-muted">Health ID {scan.patient.healthId || "—"}</div>
+                      <div className="arv-muted">File {scan.patient.fileNo || "—"}</div>
                     ) : null}
                   </td>
                   <td>{scan.analyzerName}</td>

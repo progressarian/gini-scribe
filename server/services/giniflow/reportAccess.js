@@ -16,7 +16,12 @@ export async function reportHoldReason(target, db = pool) {
   }
 }
 
-export async function signedReportOf(target, db = pool) {
-  const { fingerprint } = await reportDataFor(target, db);
-  return fingerprint ? currentIssuedReport(target, fingerprint, db) : null;
+export async function reportStateOf(target, db = pool) {
+  const { fingerprint, dates } = await reportDataFor(target, db);
+  return {
+    signed: fingerprint ? await currentIssuedReport(target, fingerprint, db) : null,
+    approvedAt: fingerprint ? dates.saved : null,
+  };
 }
+
+export const signedReportOf = async (target, db = pool) => (await reportStateOf(target, db)).signed;

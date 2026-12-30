@@ -182,6 +182,15 @@ const NAV_ITEMS = [
     show: () => true,
   },
   {
+    path: "/pharmacy/reports/rx-taken",
+    deskGroup: "reports",
+    group: "pharmacy",
+    label: "Prescriptions Taken",
+    icon: PackageCheck,
+    cap: C["/pharmacy/reports"],
+    show: () => true,
+  },
+  {
     path: "/pharmacy/reports/top-items",
     deskGroup: "reports",
     group: "pharmacy",

@@ -68,11 +68,11 @@ const assertSeen = (machine, machineIds) => {
     );
 };
 
-const assertUsable = (results, reason) => {
+const APPROVED_WITHOUT_REASON = "Approved on the results form, no reason written";
+
+const assertUsable = (results) => {
   const blocked = results.find((result) => result.blocked);
   if (blocked) throw bad(`${blocked.testName}: ${blocked.blocked}`);
-  const alarmed = results.find((result) => result.alarm);
-  if (alarmed && !reason) throw bad(`${alarmed.testName}: ${alarmed.alarm}`, 409, "needs_reason");
 };
 
 const pickedIn = (only, field) => only.some((pick) => sameField(pick, field));
@@ -200,7 +200,7 @@ export async function approveLabResults(
   const held = only ? await heldBackFrom(target, { rows, machine, only }, db) : [];
   const isHeld = (item) => held.some((other) => sameField(item, other));
   const chosen = machine.filter((result) => machineIds.includes(result.id) && !isHeld(result));
-  assertUsable(chosen, overrideReason);
+  assertUsable(chosen);
   const recorded = await recordedResults(target, db);
   const cleared = only ? [] : recorded.filter((r) => clearedIds.includes(r.id)).map((r) => r.id);
   const done = await publish(
@@ -212,7 +212,7 @@ export async function approveLabResults(
       cleared,
       actorId,
       actorRole,
-      reason: overrideReason,
+      reason: overrideReason || APPROVED_WITHOUT_REASON,
     },
     db,
   );

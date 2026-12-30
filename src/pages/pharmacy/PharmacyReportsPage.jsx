@@ -1,8 +1,20 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Download, FileBarChart } from "lucide-react";
+import {
+  BookLock,
+  CalendarX,
+  Download,
+  FileBarChart,
+  HandCoins,
+  IndianRupee,
+  Percent,
+  Scale,
+  Truck,
+  Wallet,
+  Warehouse,
+} from "lucide-react";
 import FormField from "../../components/ui/FormField";
-import { DateInput, SelectInput } from "../../components/pharmacy/Fields";
+import { DateInput } from "../../components/pharmacy/Fields";
 import { downloadFile } from "../../lib/downloadBlob";
 import { inr, localDate, showDate } from "../../components/pharmacy/format";
 import { toast } from "../../stores/uiStore";
@@ -10,9 +22,21 @@ import { reportExportUrl, useReport, useReportList } from "../../queries/hooks/u
 import { SALE_TYPE_LABEL, PAYMENT_MODE_LABEL } from "../../../shared/pharmacyVocab";
 import useUrlState from "../../hooks/useUrlState";
 import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import PharmacyTabs from "../../components/pharmacy/PharmacyTabs";
 import CardTitle from "../../components/pharmacy/CardTitle";
 import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
 
+const REPORT_ICON = {
+  sales: IndianRupee,
+  collections: Wallet,
+  gst: Percent,
+  purchases: Truck,
+  h1_register: BookLock,
+  expiry_loss: CalendarX,
+  stock_value: Warehouse,
+  dues: HandCoins,
+  stock_report: Scale,
+};
 const WORDS = { sale_type: SALE_TYPE_LABEL, mode: PAYMENT_MODE_LABEL };
 
 function cell(column, value) {
@@ -82,6 +106,8 @@ export default function PharmacyReportsPage() {
   const period = chosen?.dated ? { from, to } : {};
   const result = useReport(key, period, { enabled: Boolean(chosen) && !badRange });
 
+  const shown = result.data?.key === key ? result.data : null;
+
   const download = async () => {
     setDownloading(true);
     try {
@@ -106,7 +132,7 @@ export default function PharmacyReportsPage() {
           <button
             type="button"
             className="station-bar-btn"
-            disabled={!result.data || downloading || badRange}
+            disabled={!shown || downloading || badRange}
             onClick={download}
           >
             <Download size={15} aria-hidden="true" />
@@ -115,51 +141,60 @@ export default function PharmacyReportsPage() {
         </>
       }
     >
-      <section className="flow-card" aria-label="Choose report">
-        <div className="bill-form phr-pick">
-          <FormField label="Report" info={chosen?.description}>
-            <SelectInput
-              value={key ?? ""}
-              onChange={setReport}
-              options={reports.map((r) => ({ value: r.key, label: r.label }))}
-              placeholder="Loading reports…"
-            />
-          </FormField>
-          {chosen?.dated ? (
-            <>
-              <FormField label="From" error={badRange ? "From must be on or before To." : null}>
-                <DateInput value={from} maxDate={to} onChange={setFrom} />
-              </FormField>
-              <FormField label="To">
-                <DateInput value={to} maxDate={localDate()} onChange={setTo} />
-              </FormField>
-            </>
-          ) : null}
+      {list.isError ? (
+        <ListFailed onRetry={list.refetch}>
+          Unable to load the reports. Please try again.
+        </ListFailed>
+      ) : !chosen ? (
+        <ListLoading>Loading the reports…</ListLoading>
+      ) : (
+        <div className="phr-tabs">
+          <PharmacyTabs
+            tabs={reports.map((r) => ({
+              key: r.key,
+              label: r.label,
+              icon: REPORT_ICON[r.key] ?? FileBarChart,
+            }))}
+            value={key}
+            onChange={setReport}
+            label="Pharmacy reports"
+            idPrefix="phr"
+          >
+            <section className="flow-card" aria-labelledby="phr-result-title">
+              <div className="fset__cardhead">
+                <CardTitle
+                  icon={REPORT_ICON[key] ?? FileBarChart}
+                  id="phr-result-title"
+                  info={chosen.description}
+                >
+                  {chosen.label}
+                </CardTitle>
+                {shown ? <span className="fset__count">{shown.rows.length}</span> : null}
+              </div>
+              {chosen.dated ? (
+                <div className="bill-form phr-pick">
+                  <FormField label="From" error={badRange ? "From must be on or before To." : null}>
+                    <DateInput value={from} maxDate={to} onChange={setFrom} />
+                  </FormField>
+                  <FormField label="To">
+                    <DateInput value={to} maxDate={localDate()} onChange={setTo} />
+                  </FormField>
+                </div>
+              ) : null}
+              {result.isError ? (
+                <ListFailed onRetry={result.refetch}>
+                  {result.error?.response?.data?.error ??
+                    "Unable to load the report. Please try again."}
+                </ListFailed>
+              ) : !shown ? (
+                <ListLoading>Loading the report…</ListLoading>
+              ) : (
+                <ReportTable result={shown} />
+              )}
+            </section>
+          </PharmacyTabs>
         </div>
-      </section>
-
-      <section className="flow-card" aria-labelledby="phr-result-title">
-        <div className="fset__cardhead">
-          <CardTitle icon={FileBarChart} id="phr-result-title">
-            {chosen?.label ?? "Report"}
-          </CardTitle>
-          {result.data ? <span className="fset__count">{result.data.rows.length}</span> : null}
-          {result.data?.dated ? (
-            <span className="phs-meta">
-              {showDate(result.data.from)} to {showDate(result.data.to)}
-            </span>
-          ) : null}
-        </div>
-        {list.isError || result.isError ? (
-          <ListFailed onRetry={() => (list.isError ? list.refetch() : result.refetch())}>
-            {result.error?.response?.data?.error ?? "Unable to load the report. Please try again."}
-          </ListFailed>
-        ) : !result.data ? (
-          <ListLoading>Loading the report…</ListLoading>
-        ) : (
-          <ReportTable result={result.data} />
-        )}
-      </section>
+      )}
     </PharmacyShell>
   );
 }

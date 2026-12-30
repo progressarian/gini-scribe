@@ -27,7 +27,7 @@ export async function listOrderRequests({ analyzerId = null, date }, db = pool) 
   const { rows } = await db.query(
     `SELECT q.id, q.accession_no, q.found, q.host_codes, q.test_names, q.unrouted_tests,
             q.is_repeat, q.requested_at, a.name AS analyzer_name,
-            p.name AS patient_name, p.health_id
+            p.name AS patient_name, p.file_no
        FROM lab_analyzer_order_requests q
        JOIN lab_analyzers a ON a.id = q.analyzer_id
        LEFT JOIN giniflow_lab_samples s ON s.id = q.sample_id
@@ -51,7 +51,7 @@ export async function listOrderRequests({ analyzerId = null, date }, db = pool) 
       isRepeat: row.is_repeat,
       requestedAt: row.requested_at,
       analyzerName: row.analyzer_name,
-      patient: row.patient_name ? { name: row.patient_name, healthId: row.health_id } : null,
+      patient: row.patient_name ? { name: row.patient_name, fileNo: row.file_no } : null,
     })),
   };
 }

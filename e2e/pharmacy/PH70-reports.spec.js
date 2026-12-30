@@ -4,7 +4,6 @@ import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
 import { financialYearOf } from "../../shared/billingVocab.js";
 import { assertTestDatabase } from "../setup/guard.mjs";
-import { pickOption } from "../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -208,11 +207,11 @@ test.describe("PH70 pharmacy reports and dashboard", () => {
 
     await page.getByRole("link", { name: "Reports", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Pharmacy reports" })).toBeVisible();
-    await pickOption(page, "Report", "Schedule H1 / X register");
+    await page.getByRole("tab", { name: "Schedule H1 / X register" }).click();
     await expect(page.getByRole("table", { name: "Schedule H1 / X register" })).toContainText(
       `${TAG} Patient`,
     );
-    await pickOption(page, "Report", "Stock valuation");
+    await page.getByRole("tab", { name: "Stock valuation" }).click();
     await expect(page.getByLabel("From", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("table", { name: "Stock valuation" })).toContainText(
       `${TAG} Clonazepam 0.5`,

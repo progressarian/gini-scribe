@@ -380,15 +380,23 @@ test.describe
   });
 
   test("9b. the manager board and the doctor's list still show the same records", async () => {
-    const { visitReports, visitSignedReport } =
+    const { visitApprovedValuesReport, visitReports, visitSignedReport } =
       await import("../../server/services/giniflow/visitReports.js");
     const { listPreviousPrescriptions } =
       await import("../../server/services/giniflow/pastPrescriptions.js");
+    const emptyOrder = await labOrder("Urea");
     const { reports, notReady } = await visitReports(made.visit, db);
-    expect(reports.map((row) => row.key)).toContain(`signed:${approvedOrder}`);
+    const rowOf = (key) => reports.find((row) => row.key === key);
+    expect(rowOf(`signed:${approvedOrder}`)).toMatchObject({ partial: false });
+    expect(rowOf(`partial:${waitingOrder}`)).toMatchObject({
+      orderId: waitingOrder,
+      partial: true,
+      title: "TSH",
+    });
     expect(reports.map((row) => row.title)).toContain("Echo report");
     const reasonOf = (id) => notReady.find((row) => row.orderId === id)?.reason;
-    expect(reasonOf(waitingOrder)).toBe("Report not ready yet");
+    expect(reasonOf(waitingOrder)).toBeUndefined();
+    expect(reasonOf(emptyOrder)).toBe("Report not ready yet");
     expect(reasonOf(unpaidOrder)).toMatch(/Payment is not cleared/);
     expect((await visitSignedReport(made.visit, approvedOrder, db)).pdf.toString()).toContain(
       "%PDF",
@@ -396,8 +404,74 @@ test.describe
     await expect(visitSignedReport(made.visit, waitingOrder, db)).rejects.toMatchObject({
       status: 409,
     });
+    const approvedValues = await visitApprovedValuesReport(made.visit, waitingOrder, {}, db);
+    expect(approvedValues.final).toBe(false);
+    expect(approvedValues.pdf.subarray(0, 4).toString()).toBe("%PDF");
+    for (const blocked of [emptyOrder, unpaidOrder])
+      await expect(visitApprovedValuesReport(made.visit, blocked, {}, db)).rejects.toMatchObject({
+        status: 409,
+      });
+    await expect(
+      visitApprovedValuesReport(other.visit, waitingOrder, {}, db),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(
+      await one(`SELECT count(*)::int AS n FROM documents WHERE giniflow_lab_order_id = $1`, [
+        waitingOrder,
+      ]),
+    ).toEqual({ n: 0 });
     expect(await listPreviousPrescriptions(made.visit, db)).toEqual([
       expect.objectContaining({ title: "Old prescription", date: "2025-03-04" }),
+    ]);
+  });
+
+  const shot = async (page, name) => {
+    if (process.env.G223_SHOTS)
+      await page.screenshot({ path: `${process.env.G223_SHOTS}/${name}.png` });
+  };
+
+  test("9d. the manager prints approved values of an unsigned report, with no download", async ({
+    page,
+  }) => {
+    const { current_status: before } = await one(
+      `SELECT current_status FROM giniflow_visits WHERE id = $1`,
+      [made.visit],
+    );
+    await query(`UPDATE giniflow_visits SET current_status = 'with_sd' WHERE id = $1`, [
+      made.visit,
+    ]);
+    await loginAs(page, "admin");
+    await gotoReady(page, "/giniflow/manager", () =>
+      page.locator(`[data-card-id="${made.visit}"]`),
+    );
+    await page.locator(`[data-card-id="${made.visit}"] .pc-open`).click();
+    const reports = page.getByRole("region", { name: "Reports to print" });
+    const row = reports.getByRole("listitem").filter({ hasText: "Approved values only" });
+    await expect(row).toContainText("TSH");
+    await expect(reports.getByRole("listitem").filter({ hasText: "Urea" })).toContainText(
+      "Report not ready yet",
+    );
+    const opened = page.waitForResponse((response) =>
+      response.url().includes(`/reports/${waitingOrder}/approved-values.pdf`),
+    );
+    await row.getByRole("button", { name: "Print approved values of TSH" }).click();
+    expect((await opened).status()).toBe(200);
+    const viewer = page.getByRole("dialog", { name: /^Lab values, not signed/ });
+    await expect(viewer.getByRole("button", { name: "Print", exact: true })).toBeEnabled();
+    await expect(viewer.getByRole("link", { name: "Download" })).toHaveCount(0);
+    await expect(viewer.getByRole("button", { name: "Open in new tab" })).toHaveCount(0);
+    await shot(page, "manager-approved-values");
+    await viewer.getByRole("button", { name: "Close" }).click();
+
+    await reports
+      .getByRole("listitem")
+      .filter({ hasText: "Signed lab report" })
+      .getByRole("button", { name: /^Print/ })
+      .click();
+    const signed = page.getByRole("dialog", { name: /^Lab report/ });
+    await expect(signed.getByRole("link", { name: "Download" })).toBeVisible();
+    await query(`UPDATE giniflow_visits SET current_status = $2 WHERE id = $1`, [
+      made.visit,
+      before,
     ]);
   });
 
@@ -442,11 +516,6 @@ test.describe
     ]);
     owing = owes;
   });
-
-  const shot = async (page, name) => {
-    if (process.env.G223_SHOTS)
-      await page.screenshot({ path: `${process.env.G223_SHOTS}/${name}.png` });
-  };
 
   const openEveryTab = async (page) => {
     const tab = (name) => page.getByRole("button", { name: new RegExp(`^${name}`) });

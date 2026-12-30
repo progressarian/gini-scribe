@@ -86,6 +86,7 @@ const PharmacyIndentsPage = lazyWithRetry(() => import("./pages/pharmacy/Pharmac
 const PharmacyExpiryPage = lazyWithRetry(() => import("./pages/pharmacy/PharmacyExpiryPage"));
 const PharmacyReportsPage = lazyWithRetry(() => import("./pages/pharmacy/PharmacyReportsPage"));
 const PharmacyLedgerPage = lazyWithRetry(() => import("./pages/pharmacy/PharmacyLedgerPage"));
+const PharmacyRxTakenPage = lazyWithRetry(() => import("./pages/pharmacy/PharmacyRxTakenPage"));
 const PharmacyTopItemsPage = lazyWithRetry(() => import("./pages/pharmacy/PharmacyTopItemsPage"));
 const PharmacyPatientAccountPage = lazyWithRetry(
   () => import("./pages/pharmacy/PharmacyPatientAccountPage"),
@@ -261,6 +262,7 @@ const router = createBrowserRouter([
               { path: "/pharmacy/indents", element: lazyEl(PharmacyIndentsPage) },
               { path: "/pharmacy/expiry", element: lazyEl(PharmacyExpiryPage) },
               { path: "/pharmacy/reports", element: lazyEl(PharmacyReportsPage) },
+              { path: "/pharmacy/reports/rx-taken", element: lazyEl(PharmacyRxTakenPage) },
               { path: "/pharmacy/reports/top-items", element: lazyEl(PharmacyTopItemsPage) },
               { path: "/pharmacy/ledger", element: lazyEl(PharmacyLedgerPage) },
               {

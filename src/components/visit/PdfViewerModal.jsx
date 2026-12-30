@@ -273,6 +273,7 @@ const PdfViewerModal = memo(function PdfViewerModal({
   src,
   onClose,
   printable = false,
+  printOnly = false,
   notice = null,
 }) {
   const [url, setUrl] = useState(null);
@@ -624,32 +625,36 @@ const PdfViewerModal = memo(function PdfViewerModal({
                 >
                   {isFullscreen ? <Minimize2 size={ICON_SIZE} /> : <Maximize2 size={ICON_SIZE} />}
                 </button>
-                <a
-                  className="pdf-btn"
-                  href={typeof url === "string" ? url : url.url}
-                  download={viewDoc.file_name || "document"}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  title="Download"
-                  aria-label="Download"
-                >
-                  <Download size={ICON_SIZE} />
-                </a>
-                <button
-                  type="button"
-                  className="pdf-btn"
-                  aria-label="Open in new tab"
-                  onClick={() =>
-                    openInNewTab(
-                      typeof url === "string" ? url : url.url,
-                      viewDoc.file_name || "Document",
-                    )
-                  }
-                  title="Open in new tab"
-                >
-                  <ExternalLink size={ICON_SIZE} />
-                </button>
+                {!printOnly && (
+                  <>
+                    <a
+                      className="pdf-btn"
+                      href={typeof url === "string" ? url : url.url}
+                      download={viewDoc.file_name || "document"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      title="Download"
+                      aria-label="Download"
+                    >
+                      <Download size={ICON_SIZE} />
+                    </a>
+                    <button
+                      type="button"
+                      className="pdf-btn"
+                      aria-label="Open in new tab"
+                      onClick={() =>
+                        openInNewTab(
+                          typeof url === "string" ? url : url.url,
+                          viewDoc.file_name || "Document",
+                        )
+                      }
+                      title="Open in new tab"
+                    >
+                      <ExternalLink size={ICON_SIZE} />
+                    </button>
+                  </>
+                )}
                 {printable && (
                   <button
                     type="button"

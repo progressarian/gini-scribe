@@ -24,12 +24,18 @@ export const blockedReason = (row) => {
   return null;
 };
 
-export const alarmReason = (row) => {
-  if (row.alarms?.length) {
-    return `Analyzer alarm ${row.alarms.join(", ")} — rerun the tube, reject it, or verify anyway with a reason`;
-  }
+export const alarmNote = (row) => {
+  if (row.alarms?.length) return `Analyzer alarm ${row.alarms.join(", ")}`;
   if (errorReported(row) && row.typed_by_hand) {
-    return "The analyzer reported an error and this value was typed by hand — verify anyway with a reason";
+    return "The analyzer reported an error and this value was typed by hand";
   }
   return null;
+};
+
+export const alarmReason = (row) => {
+  const note = alarmNote(row);
+  if (!note) return null;
+  return row.alarms?.length
+    ? `${note} — rerun the tube, reject it, or verify anyway with a reason`
+    : `${note} — verify anyway with a reason`;
 };

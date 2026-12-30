@@ -54,11 +54,13 @@ export function useVisitReports(visitId) {
   });
 }
 
-export const visitReportHref = (visitId, { orderId, documentId }) =>
+export const visitReportHref = (visitId, { orderId, documentId, partial }) =>
   `${API_URL}${
     documentId
       ? `/api/documents/${documentId}/stream`
-      : `/api/giniflow/visits/${visitId}/reports/${orderId}/report.pdf`
+      : `/api/giniflow/visits/${visitId}/reports/${orderId}/${
+          partial ? "approved-values" : "report"
+        }.pdf`
   }?token=${encodeURIComponent(localStorage.getItem("gini_auth_token") || "")}`;
 
 export function useGiniflowReports(start, end) {

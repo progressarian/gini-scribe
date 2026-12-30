@@ -240,7 +240,8 @@ test.describe.serial("LB05 processing room: analyzer results tab", () => {
     await tube.getByLabel("Select LB05 TSH").check();
     await tube.getByRole("button", { name: "Verify 1 selected" }).click();
     await expect(page.getByText(`Verify 1 result for ${patient.name}?`)).toBeVisible();
-    await expect(page.getByText(`Health ID ${patient.health_id}`).last()).toBeVisible();
+    await expect(page.getByText(`File ${patient.file_no}`).last()).toBeVisible();
+    await expect(page.getByText("Health ID")).toHaveCount(0);
     await page.getByRole("button", { name: "Verify", exact: true }).click();
     await expect(tube).toHaveCount(0);
     const saved = await one(
