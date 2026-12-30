@@ -912,42 +912,42 @@ a.pcell__ph:hover {
   width: 100%;
 }
 
-.csel--green,
+.csel.csel--green,
 .hist-form .csel--green {
   background: #dcfce7;
   color: #15803d;
   border-color: #86efac;
 }
 
-.csel--red,
+.csel.csel--red,
 .hist-form .csel--red {
   background: #fef2f2;
   color: #dc2626;
   border-color: #fca5a5;
 }
 
-.csel--blue,
+.csel.csel--blue,
 .hist-form .csel--blue {
   background: #dbeafe;
   color: #1d4ed8;
   border-color: #93c5fd;
 }
 
-.csel--amber,
+.csel.csel--amber,
 .hist-form .csel--amber {
   background: #fef3c7;
   color: #92400e;
   border-color: #fde047;
 }
 
-.csel--gray,
+.csel.csel--gray,
 .hist-form .csel--gray {
   background: #f1f5f9;
   color: #64748b;
   border-color: #e2e8f0;
 }
 
-.csel--purple,
+.csel.csel--purple,
 .hist-form .csel--purple {
   background: #f5f3ff;
   color: #6d28d9;

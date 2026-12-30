@@ -119,7 +119,6 @@ function EditRow({ item, code, today, onDone }) {
           ariaLabel={`From for ${item.name}`}
           value={form.valid_from}
           onChange={(day) => change("valid_from", day)}
-          required
           yearNav
         />
         <DatePicker
@@ -127,7 +126,6 @@ function EditRow({ item, code, today, onDone }) {
           ariaLabel={`To for ${item.name}`}
           value={form.valid_to}
           onChange={(day) => change("valid_to", day)}
-          minDate={form.valid_from || undefined}
           yearNav
         />
       </td>

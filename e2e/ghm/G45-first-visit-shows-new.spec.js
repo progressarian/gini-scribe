@@ -131,4 +131,13 @@ test.describe("G45 a patient with no earlier visit is New on the GHM lists", () 
     if (process.env.DM_SHOTS)
       await page.screenshot({ path: `${process.env.DM_SHOTS}/ghm-confirmed.png` });
   });
+
+  test("6. Booking Status keeps its colour when the page is opened directly", async ({ page }) => {
+    await loginAs(page, "admin");
+    const row = page.locator("tr", { hasText: people.first.file_no }).first();
+    await gotoReady(page, "/ghm?tab=fu3&pill=coming_today", () => row);
+    const status = row.getByRole("button", { name: "Booked", exact: true });
+    await expect(status).toHaveCSS("background-color", "rgb(220, 252, 231)");
+    await expect(status).toHaveCSS("color", "rgb(21, 128, 61)");
+  });
 });
