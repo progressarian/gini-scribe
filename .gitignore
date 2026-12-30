@@ -14,5 +14,5 @@ server/gini-ai-*.json
 *.log
 /*_debug.json
 
+.env.*
 !.env.example
-config.bat
