@@ -49,6 +49,8 @@ import Dropdown from "../../../components/ui/Dropdown";
 import useDismissOnOutside from "../../../hooks/useDismissOnOutside";
 import useSortableRows from "../../../hooks/useSortableRows";
 import { extractDose } from "../../../lib/medName";
+import { activeLineOf, lineText, otherLineOf } from "../../../lib/repeatedMedicine";
+import { errorText } from "../../../lib/errorText";
 import { dosesFor, DEFAULT_TIMINGS } from "../../../../shared/giniflowMedTiming.js";
 import { MEDICINE_TYPES, medicineTypeFor } from "../../../../shared/medicineTypes.js";
 import TextArea from "../../../components/ui/TextArea.jsx";
@@ -364,7 +366,17 @@ function RowEditor({
   );
 }
 
-function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
+function AddMedicine({
+  visitId,
+  items,
+  sending,
+  refusal,
+  onAdd,
+  onClose,
+  onEditLine,
+  onPick,
+  initialQuery = "",
+}) {
   const [query, setQuery] = useState(initialQuery);
   const [debounced, setDebounced] = useState("");
   const [picked, setPicked] = useState(null);
@@ -382,6 +394,7 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
   const searchRef = useRef(null);
   const doseRef = useRef(null);
   const timingRef = useRef(null);
+  const already = picked && !sending ? activeLineOf(items, picked.name) : undefined;
   const timingsNeeded = dosesFor(form.frequency);
   const timingsChosen = form.timingCategories?.length || 0;
   const timingWord = (n) => `${n} timing${n === 1 ? "" : "s"}`;
@@ -399,6 +412,7 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
   ].filter(Boolean);
   const invalid = (key) => tried && missing.some((m) => m.key === key);
   const submit = () => {
+    if (already || sending) return;
     setTried(true);
     if (missing.length) {
       missing[0].ref.current?.focus();
@@ -486,6 +500,7 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
                     key={r.name}
                     className="rx-result"
                     onClick={() => {
+                      onPick();
                       setPicked(r);
                       const dose = extractDose(r.name) || extractDose(query);
                       setForm((p) => ({
@@ -525,6 +540,11 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
                     className="rx-result rx-result--add"
                     onClick={() => {
                       const name = debounced.trim();
+                      onPick();
+                      if (activeLineOf(items, name)) {
+                        setPicked({ name, composition: null, drugClass: null, stock: null });
+                        return;
+                      }
                       request.mutate({ medicineName: name, visitId: visitId || null });
                       setPicked({ name, composition: null, drugClass: null, stock: null });
                       const dose = extractDose(name);
@@ -614,7 +634,24 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
             value={form.reason}
             onChange={(reason) => setForm((p) => ({ ...p, reason }))}
           />
-          {tried && missing.length > 0 && (
+          {already && (
+            <div className="rx-add-err" role="alert">
+              <strong>{already.medicine_name} is already on this prescription.</strong>
+              <p>
+                Line {items.indexOf(already) + 1}: {lineText(already)}. Change that line instead of
+                adding it again.
+              </p>
+              <button type="button" onClick={() => onEditLine(already.id)}>
+                Edit that line
+              </button>
+            </div>
+          )}
+          {refusal && !already && (
+            <div className="rx-add-err" role="alert">
+              <strong>Not added.</strong> {errorText(refusal)}
+            </div>
+          )}
+          {!already && tried && missing.length > 0 && (
             <div className="rx-add-err" role="alert">
               <strong>Fix these before adding:</strong>
               <ul>
@@ -629,8 +666,13 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
             </div>
           )}
           <div className="rx-acts">
-            <button type="button" className="btn-sm on" onClick={submit}>
-              + Add to prescription
+            <button
+              type="button"
+              className="btn-sm on"
+              disabled={Boolean(already) || sending}
+              onClick={submit}
+            >
+              {sending ? "Adding…" : "+ Add to prescription"}
             </button>
             <button type="button" className="btn-sm" onClick={onClose}>
               Cancel
@@ -880,6 +922,7 @@ export default function RxSection({
   const rowStation = station === "mo" && amending ? "mo" : "doctor";
   const { data, isLoading } = usePrescription(visitId, station);
   const add = useAddItem(visitId, station);
+  const addSending = useRef(false);
   const update = useUpdateItem(visitId, rowStation);
   const deleteForever = useDeleteItemPermanently(visitId, rowStation);
   const [deleting, setDeleting] = useState(null);
@@ -1169,6 +1212,7 @@ export default function RxSection({
 
       {items.map((item, i) => {
         const sortState = sortable.rowState(i);
+        const repeated = otherLineOf(items, item);
         return (
           <div
             className={`rx-item${sortable.sorting ? " rx-sorting" : ""}${
@@ -1309,6 +1353,14 @@ export default function RxSection({
               )}
             </div>
 
+            {repeated && (
+              <div className="rx-add-err" role="alert">
+                <strong>{item.medicine_name} is on this prescription twice.</strong> Line {i + 1}:{" "}
+                {lineText(item)}. Line {items.indexOf(repeated) + 1}: {lineText(repeated)}. Keep the
+                correct line and remove the other before finalizing.
+              </div>
+            )}
+
             {/* Full width, beneath the row — a six-field form does not belong in
                 one seventh of a table row. */}
             {editing === item.id && !readOnly && (
@@ -1346,9 +1398,26 @@ export default function RxSection({
         (adding ? (
           <AddMedicine
             visitId={visitId}
+            items={items}
+            sending={add.isPending}
+            refusal={add.error}
+            onPick={add.reset}
+            onEditLine={(itemId) => {
+              setAdding(false);
+              setSpoken("");
+              setEditing(itemId);
+            }}
             initialQuery={spoken}
             onAdd={(item) => {
-              add.mutate(item, { onError: fail, onSuccess: () => setAdding(false) });
+              if (addSending.current) return;
+              addSending.current = true;
+              add.mutate(item, {
+                onError: fail,
+                onSuccess: () => setAdding(false),
+                onSettled: () => {
+                  addSending.current = false;
+                },
+              });
             }}
             onClose={() => {
               setAdding(false);
@@ -1356,7 +1425,14 @@ export default function RxSection({
             }}
           />
         ) : (
-          <button type="button" className="btn-sm on rx-addbtn" onClick={() => setAdding(true)}>
+          <button
+            type="button"
+            className="btn-sm on rx-addbtn"
+            onClick={() => {
+              add.reset();
+              setAdding(true);
+            }}
+          >
             + Add medicine
           </button>
         ))}

@@ -1,3 +1,4 @@
+import { errorText } from "../../../lib/errorText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PrintLabelsDialog from "../../labLabels/PrintLabelsDialog";
 import usePrintBlob from "../../../hooks/usePrintBlob";
@@ -1368,7 +1369,7 @@ export default function LabRoom({ room = null }) {
   // dead zone until this line and the query below reads it on the first render.
   const [filter, setFilter] = useState("all");
   const { date, setDate, today } = useStationDate();
-  const { data, isLoading, isError, isPlaceholderData, refetch } = useLabQueue(
+  const { data, isLoading, isError, error, isPlaceholderData, refetch } = useLabQueue(
     date,
     debounced,
     filter,
@@ -2104,7 +2105,7 @@ export default function LabRoom({ room = null }) {
                     title="Unable to load the lab queue"
                     action={{ label: "Try again", onClick: () => refetch() }}
                   >
-                    Please try again. If the problem continues, contact an administrator.
+                    {errorText(error)}
                   </LabEmpty>
                 )}
 

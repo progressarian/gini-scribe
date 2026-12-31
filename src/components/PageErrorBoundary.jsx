@@ -32,7 +32,7 @@ export default class PageErrorBoundary extends Component {
           <p className="page-error__msg">
             {outdated
               ? "The app may have been updated since you opened it. Reload to continue."
-              : "Something went wrong on this page. Try again, or reload if it keeps happening. If the problem continues, contact an administrator."}
+              : "This page has a fault and could not be drawn. It is not because of anything you entered. Try again, or reload the page. The rest of the app still works."}
           </p>
           <div className="page-error__actions">
             {!outdated && (

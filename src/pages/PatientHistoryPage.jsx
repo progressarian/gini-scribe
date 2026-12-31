@@ -1,3 +1,4 @@
+import { errorText } from "../lib/errorText";
 import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { FileClock, Search, SearchX, TriangleAlert, Users } from "lucide-react";
@@ -32,21 +33,29 @@ const asRow = (patient) => ({
   sex: patient.sex,
 });
 
-function SearchFailed({ title, onRetry }) {
+function SearchFailed({ title, error, onRetry }) {
   return (
     <LabEmpty
       icon={TriangleAlert}
       title={title}
       action={{ label: "Try again", onClick: () => onRetry() }}
     >
-      Please try again. If the problem continues, contact an administrator.
+      {errorText(error)}
     </LabEmpty>
   );
 }
 
 function SearchResults({ term, onOpen }) {
-  const { data, isLoading, isError, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    usePatientHistorySearch(term);
+  const {
+    data,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = usePatientHistorySearch(term);
   if (term.length < HISTORY_SEARCH_MIN)
     return (
       <LabEmpty icon={Search} title="Search for a patient">
@@ -55,7 +64,8 @@ function SearchResults({ term, onOpen }) {
       </LabEmpty>
     );
   if (isLoading) return <LoadingRows label="Searching patients" rows={4} />;
-  if (isError && !data) return <SearchFailed title="Unable to search patients" onRetry={refetch} />;
+  if (isError && !data)
+    return <SearchFailed title="Unable to search patients" error={error} onRetry={refetch} />;
   const patients = data.pages.flatMap((page) => page.patients);
   if (!patients.length)
     return (
@@ -114,7 +124,7 @@ function OnePatient({ patientId, onBack }) {
       />
     );
   if (isError && !data)
-    return <SearchFailed title="Unable to load this patient" onRetry={refetch} />;
+    return <SearchFailed title="Unable to load this patient" error={error} onRetry={refetch} />;
   return (
     <PatientRecords
       key={patientId}

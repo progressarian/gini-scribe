@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import {
   ArrowLeft,
   Ban,
@@ -201,7 +202,7 @@ const reportsText = (consult) => {
 export default function DoctorConsultPage({ visitId, leaveRef }) {
   const navigate = useNavigate();
   const { data: draft } = usePrescription(visitId);
-  const { data: consult, isLoading, isError, refetch } = useConsult(visitId);
+  const { data: consult, isLoading, isError, error, refetch } = useConsult(visitId);
   const releaseConsult = useReleaseConsult();
   const saveCarePlan = useSaveCarePlan(visitId);
   const decideProposal = useDecideProposal(visitId);
@@ -556,7 +557,7 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
           title="Unable to open this consult"
           action={{ label: "Try again", onClick: () => refetch() }}
         >
-          Please try again. If the problem continues, contact an administrator.
+          {errorText(error)}
         </LabEmpty>
       </div>
     );

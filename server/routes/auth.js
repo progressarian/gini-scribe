@@ -157,11 +157,7 @@ router.post("/auth/login", loginGuards, validate(loginSchema), async (req, res) 
       },
     });
   } catch (e) {
-    console.error("Login error:", e?.message, e?.code || "", e?.stack || "");
-    res.status(500).json({
-      error:
-        "Unable to sign in right now. Please try again. If it keeps failing, contact an administrator.",
-    });
+    handleError(res, e, "Sign in");
   }
 });
 

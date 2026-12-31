@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import OrderedServicesPanel from "../../components/billing/OrderedServicesPanel";
@@ -445,7 +446,7 @@ export default function MoStationPage() {
   const me = useAuthStore((st) => st.currentDoctor);
   const now = useTick();
   const { date, setDate, today } = useStationDate();
-  const { data: queue, isLoading, isError, refetch } = useMoQueue(date, term);
+  const { data: queue, isLoading, isError, error, refetch } = useMoQueue(date, term);
   const searching = !!queue?.query;
   // Auto-select the head of the queue so the screen is usable without a click —
   // but stop following it the moment the MO types, or a 15-second refetch would
@@ -1103,7 +1104,7 @@ export default function MoStationPage() {
               title="Unable to load your patients"
               action={{ label: "Try again", onClick: () => refetch() }}
             >
-              Please try again. If the problem continues, contact an administrator.
+              {errorText(error)}
             </LabEmpty>
           )}
           {MO_GROUPS.map((g) => {

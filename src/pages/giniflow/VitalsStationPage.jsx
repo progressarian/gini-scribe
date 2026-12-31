@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -402,6 +403,7 @@ export default function VitalsStationPage() {
     data: queueData,
     isLoading,
     isError,
+    error,
     refetch,
   } = useVitalsQueue(date, filter, debouncedSearch);
   useGiniflowLive({ date: queueData?.date });
@@ -818,7 +820,7 @@ export default function VitalsStationPage() {
               title="Unable to load the vitals queue"
               action={{ label: "Try again", onClick: () => refetch() }}
             >
-              Please try again. If the problem continues, contact an administrator.
+              {errorText(error)}
             </LabEmpty>
           )}
           {!!queueData && totalShown === 0 && (

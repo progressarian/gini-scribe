@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { useEffect, useId, useMemo, useState } from "react";
 import {
   Hourglass,
@@ -249,7 +250,7 @@ export default function TokenQueue({ date: fixedDate, compact = false }) {
   const [view, setView] = useState("all");
   const q = useDebounced(filters.q, 300);
   const date = fixedDate ?? pickedDate;
-  const { data, isLoading, isError, refetch, isFetching } = useTokenQueue({
+  const { data, isLoading, isError, error, refetch, isFetching } = useTokenQueue({
     date,
     from: filters.from,
     to: filters.to,
@@ -336,7 +337,7 @@ export default function TokenQueue({ date: fixedDate, compact = false }) {
             title="Unable to load the token list"
             action={{ label: "Try again", onClick: () => refetch() }}
           >
-            Please try again. If the problem continues, contact an administrator.
+            {errorText(error)}
           </LabEmpty>
         </div>
       ) : shown.length === 0 ? (

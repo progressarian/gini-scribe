@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   usePharmacyQueue,
@@ -114,7 +115,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const ageSex = (p) => `${p.age ?? ""}${(p.sex || "")[0] || ""}`;
 
-function PaneError({ onRetry }) {
+function PaneError({ error, onRetry }) {
   return (
     <div role="alert">
       <LabEmpty
@@ -122,14 +123,14 @@ function PaneError({ onRetry }) {
         title="Unable to load this patient"
         action={{ label: "Try again", onClick: onRetry }}
       >
-        Please try again. If the problem continues, contact an administrator.
+        {errorText(error)}
       </LabEmpty>
     </div>
   );
 }
 
 function HandoverPane({ patientId, onClose, onToast }) {
-  const { data, isLoading, isError, refetch } = useHandoverPatient(patientId);
+  const { data, isLoading, isError, error, refetch } = useHandoverPatient(patientId);
   const dispense = useHandoverDispense();
   const dispenseAll = useHandoverDispenseAll();
   const [reasonFor, setReasonFor] = useState(null);
@@ -200,7 +201,7 @@ function HandoverPane({ patientId, onClose, onToast }) {
         <div className="dp-scroll">
           <div className="dp-inner">
             {isLoading && <LoadingRows label="Loading the medicines" rows={4} />}
-            {isError && !data && <PaneError onRetry={refetch} />}
+            {isError && !data && <PaneError error={error} onRetry={refetch} />}
             {data && (
               <>
                 <div className="dp-sec">
@@ -486,7 +487,7 @@ function PharmacyPane({ visitId, onClose, onToast }) {
     );
   const paneRef = useRef(null);
   const [confirming, setConfirming] = useState(false);
-  const { data, isLoading, isError, refetch } = usePharmacyPatient(visitId);
+  const { data, isLoading, isError, error, refetch } = usePharmacyPatient(visitId);
   const dispense = useDispenseItem();
   const dispenseAll = useDispenseAll();
   // The counter closes the visit; a station that cannot see the patient leave
@@ -634,7 +635,7 @@ function PharmacyPane({ visitId, onClose, onToast }) {
         <div className="dp-scroll">
           <div className="dp-inner">
             {isLoading && <LoadingRows label="Loading the medicine card" rows={5} />}
-            {isError && !data && <PaneError onRetry={refetch} />}
+            {isError && !data && <PaneError error={error} onRetry={refetch} />}
             {data && (
               <div className="dp-sec rx-pane__record">
                 <span>
@@ -822,7 +823,7 @@ export default function PharmacyStationPage() {
   const searching = term.length >= 2;
 
   const { date, setDate, today } = useStationDate();
-  const { data, isLoading, isFetching, isError, refetch } = usePharmacyQueue(
+  const { data, isLoading, isFetching, isError, error, refetch } = usePharmacyQueue(
     date,
     filter,
     debouncedSearch,
@@ -956,7 +957,7 @@ export default function PharmacyStationPage() {
                 title="Unable to load the pharmacy queue"
                 action={{ label: "Try again", onClick: () => refetch() }}
               >
-                Please try again. If the problem continues, contact an administrator.
+                {errorText(error)}
               </LabEmpty>
             </div>
           )}

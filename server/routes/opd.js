@@ -1335,8 +1335,7 @@ router.post("/opd/backfill", async (req, res) => {
     await backfillOpdConsultations();
     res.json({ success: true });
   } catch (e) {
-    console.error("OPD backfill error:", e);
-    res.status(500).json({ error: e.message });
+    handleError(res, e, "OPD backfill");
   }
 });
 

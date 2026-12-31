@@ -69,7 +69,7 @@ const useUiStore = create((set, get) => ({
   searchQuery: "",
   searchFilters: EMPTY_PATIENT_FILTERS,
   searchSort: NEWEST_PATIENT_SORT,
-  searchFailed: false,
+  searchFailed: null,
   dbPatients: [],
   searchLoading: false,
   searchPage: 1,
@@ -109,10 +109,10 @@ const useUiStore = create((set, get) => ({
   loadPatientPage: async (page, toast) => {
     const myId = ++searchReqId;
     if (isTooShort(get().searchQuery)) {
-      set({ ...patientPage(null), searchLoading: false, searchFailed: false });
+      set({ ...patientPage(null), searchLoading: false, searchFailed: null });
       return;
     }
-    set({ searchLoading: true, searchFailed: false, searchPage: page });
+    set({ searchLoading: true, searchFailed: null, searchPage: page });
     try {
       const res = await fetchPatientPage(get(), page);
       if (myId !== searchReqId) return;
@@ -124,7 +124,7 @@ const useUiStore = create((set, get) => ({
     } catch (err) {
       if (myId !== searchReqId) return;
       if (toast) toast("Patient search failed", "warn");
-      set({ dbPatients: [], searchTotal: 0, searchFailed: true });
+      set({ dbPatients: [], searchTotal: 0, searchFailed: err });
     }
     if (myId === searchReqId) set({ searchLoading: false });
   },

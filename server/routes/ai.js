@@ -20,6 +20,7 @@ import {
   textOf,
 } from "../services/ai/anthropic.js";
 import { compressMessagesImages } from "../services/ai/images.js";
+import { handleError, serviceFailed } from "../utils/errorHandler.js";
 import { stripFormPrefix } from "../services/medication/normalize.js";
 
 const router = Router();
@@ -57,8 +58,7 @@ router.post("/ai/complete", async (req, res) => {
     const message = await callAnthropic("ai_complete", body);
     res.json({ text: textOf(message) });
   } catch (err) {
-    console.error("AI complete error:", err.message);
-    res.status(clientStatus(err)).json({ error: err.message });
+    serviceFailed(res, "The AI service", err, clientStatus(err));
   }
 });
 
@@ -112,15 +112,17 @@ router.post("/ai/transcribe", async (req, res) => {
 
       if (!resp.ok) {
         const errText = await resp.text().catch(() => "");
-        return res
-          .status(resp.status)
-          .json({ error: `Whisper ${resp.status}: ${errText.slice(0, 200)}` });
+        return serviceFailed(
+          res,
+          "Voice transcription",
+          `Whisper ${resp.status}: ${errText.slice(0, 200)}`,
+        );
       }
 
       const data = await resp.json();
       res.json({ text: data.text || "" });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      serviceFailed(res, "Voice transcription", err);
     }
   } else {
     // Deepgram
@@ -147,16 +149,18 @@ router.post("/ai/transcribe", async (req, res) => {
 
       if (!resp.ok) {
         const errText = await resp.text().catch(() => "");
-        return res
-          .status(resp.status)
-          .json({ error: `Deepgram ${resp.status}: ${errText.slice(0, 200)}` });
+        return serviceFailed(
+          res,
+          "Voice transcription",
+          `Deepgram ${resp.status}: ${errText.slice(0, 200)}`,
+        );
       }
 
       const data = await resp.json();
       const text = data.results?.channels?.[0]?.alternatives?.[0]?.transcript || "";
       res.json({ text });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      serviceFailed(res, "Voice transcription", err);
     }
   }
 });
@@ -186,7 +190,7 @@ router.post("/ai/clinical-intelligence", async (req, res) => {
     const data = await resp.json();
     res.json(data);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serviceFailed(res, "Clinical intelligence", err);
   }
 });
 
@@ -402,8 +406,8 @@ router.post("/ai/agent", async (req, res) => {
       conversationId: convId,
     });
   } catch (err) {
+    if (!err.status) return handleError(res, err, "AI assistant");
     console.error("AI agent error:", err);
-    if (!err.status) return res.status(500).json({ error: err.message });
     res
       .status(err.status >= 500 ? 503 : clientStatus(err))
       .json({ error: `${err.message}. Please try again in a moment.` });
@@ -547,8 +551,7 @@ router.post("/ai/bulk-log", async (req, res) => {
 
     return res.json({ ok: true, written, errors });
   } catch (err) {
-    console.error("AI bulk-log error:", err);
-    return res.status(500).json({ error: err.message });
+    return handleError(res, err, "AI bulk log");
   }
 });
 

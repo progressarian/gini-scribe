@@ -1,3 +1,4 @@
+import { errorText } from "../../../lib/errorText";
 import { useEffect, useId, useState } from "react";
 import {
   Ban,
@@ -43,7 +44,7 @@ import TextArea from "../../ui/TextArea.jsx";
 import { doctorLabel } from "../../../../shared/labOnly.js";
 import { formatDateTime, formatWeekdayDate } from "../../../../shared/dateFormat.js";
 
-const errorText = (e, fallback) => e?.response?.data?.error || fallback;
+const refusalText = (e, fallback) => e?.response?.data?.error || fallback;
 
 const day = (value) => String(value || "").slice(0, 10);
 
@@ -118,7 +119,7 @@ function EditableText({ label, who, value, emptyText, addText, onSave }) {
       await onSave(draft.trim());
       setEditing(false);
     } catch (err) {
-      setError(errorText(err, `Could not save the ${label.toLowerCase()}. Please try again.`));
+      setError(refusalText(err, `Could not save the ${label.toLowerCase()}. Please try again.`));
     } finally {
       setSaving(false);
     }
@@ -423,7 +424,7 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
   const [historyFor, setHistoryFor] = useState(null);
   const role = useAuthStore((st) => st.currentDoctor?.role);
   const canAudit = hasCapability(role, CAP.ADMIN);
-  const { data, isLoading, isPlaceholderData, isError, refetch } = useHomePlan({
+  const { data, isLoading, isPlaceholderData, isError, error, refetch } = useHomePlan({
     date,
     q: debounced,
     sameDay,
@@ -447,7 +448,7 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
       if (success) onToast(success);
       return true;
     } catch (err) {
-      onToast(errorText(err, fallback));
+      onToast(refusalText(err, fallback));
       return false;
     }
   };
@@ -483,7 +484,7 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
         const { visitId } = await openVisit.mutateAsync({ id: row.id, date });
         return onBill(visitId, date);
       } catch (err) {
-        return onToast(errorText(err, "Could not open the bill. Please try again."));
+        return onToast(refusalText(err, "Could not open the bill. Please try again."));
       }
     },
     history: (row) => setHistoryFor(row),
@@ -495,7 +496,7 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
       onToast(`${collecting.name} — sample collected at home`);
       setCollecting(null);
     } catch (err) {
-      setCollectError(errorText(err, "Could not save — nothing was recorded. Try again."));
+      setCollectError(refusalText(err, "Could not save — nothing was recorded. Try again."));
     }
   };
 
@@ -505,7 +506,7 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
       onToast(`${refusing.name} marked as refused home collection`);
       setRefusing(null);
     } catch (err) {
-      setRefuseError(errorText(err, "Could not save the refusal. Please try again."));
+      setRefuseError(refusalText(err, "Could not save the refusal. Please try again."));
     }
   };
 
@@ -588,7 +589,7 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
           title="Unable to load home collections"
           action={{ label: "Try again", onClick: () => refetch() }}
         >
-          Please try again. If the problem continues, contact an administrator.
+          {errorText(error)}
         </LabEmpty>
       ) : !rows.length ? (
         <LabEmpty

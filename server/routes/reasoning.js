@@ -3,7 +3,7 @@ import pool from "../config/db.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../config/storage.js";
 import { MODELS } from "../services/ai/anthropic.js";
 import { privateConsultation } from "../services/giniflow/consultPrivacy.js";
-import { handleError } from "../utils/errorHandler.js";
+import { handleError, serviceFailed } from "../utils/errorHandler.js";
 import { validate } from "../middleware/validate.js";
 import {
   reasoningCreateSchema,
@@ -164,8 +164,7 @@ router.post("/reasoning/:id/audio", validate(audioUploadSchema), async (req, res
       },
     );
 
-    if (!uploadResp.ok)
-      return res.status(500).json({ error: "Upload failed: " + (await uploadResp.text()) });
+    if (!uploadResp.ok) return serviceFailed(res, "File storage", await uploadResp.text());
 
     await pool.query(
       "UPDATE clinical_reasoning SET audio_url=$1, audio_duration=$2, capture_method=CASE WHEN reasoning_text IS NOT NULL AND reasoning_text!='' THEN 'both' ELSE 'audio' END, transcription_status='pending', updated_at=NOW() WHERE id=$3",
@@ -199,7 +198,7 @@ router.get("/reasoning/:id/audio-url", async (req, res) => {
         body: JSON.stringify({ expiresIn: 3600 }),
       },
     );
-    if (!signResp.ok) return res.status(500).json({ error: "Failed to generate URL" });
+    if (!signResp.ok) return serviceFailed(res, "File storage", signResp.status);
     const signData = await signResp.json();
     const signedPath = signData.signedURL || signData.signedUrl || signData.token;
     res.json({
@@ -298,7 +297,7 @@ router.post("/rx-feedback/:id/audio", validate(rxAudioUploadSchema), async (req,
         body: fileBuffer,
       },
     );
-    if (!uploadResp.ok) return res.status(500).json({ error: "Upload failed" });
+    if (!uploadResp.ok) return serviceFailed(res, "File storage", uploadResp.status);
 
     await pool.query("UPDATE rx_review_feedback SET feedback_audio_url=$1 WHERE id=$2", [
       storagePath,

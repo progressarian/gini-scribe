@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { Check, Inbox, TriangleAlert, X } from "lucide-react";
 import { LabEmpty } from "../giniflow/lab/LabSection";
 
@@ -51,7 +52,7 @@ export function TableState({ list, columns, empty }) {
               title="Could not load the requests."
               action={{ label: "Try again", onClick: () => list.refetch() }}
             >
-              Please try again. If the problem continues, contact an administrator.
+              {errorText(list.error)}
             </LabEmpty>
           </div>
         </td>

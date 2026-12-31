@@ -17,6 +17,27 @@ export const medicineKey = (name, pharmacyMatch) =>
 
 export const itemKey = (item) => medicineKey(item.medicine_name, item.pharmacy_match);
 
+const lineText = (item) =>
+  [item.dose, item.frequency].filter(Boolean).join(", ") || "no dose written";
+
+export function assertNoRepeatedMedicine(items) {
+  const lines = new Map();
+  for (const item of items.filter((i) => DISPENSABLE.includes(i.change_type))) {
+    lines.set(itemKey(item), [...(lines.get(itemKey(item)) ?? []), item]);
+  }
+  const repeated = [...lines.values()].filter((same) => same.length > 1);
+  if (!repeated.length) return;
+  const listed = repeated
+    .map((same) => `${same[0].medicine_name} (${same.map(lineText).join(" / ")})`)
+    .join("; ");
+  throw Object.assign(
+    new Error(
+      `On this prescription more than once: ${listed}. Keep the correct line, remove the other, then try again.`,
+    ),
+    { status: 409, code: "medicine_repeated" },
+  );
+}
+
 export async function keepStartingMedicines(client, visitId) {
   await client.query(
     `UPDATE giniflow_visit_consults c

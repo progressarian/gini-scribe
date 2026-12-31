@@ -1,6 +1,6 @@
+import { errorText } from "../../../lib/errorText";
 import { TriangleAlert } from "lucide-react";
 import { LabEmpty } from "../../giniflow/lab/LabSection";
-import { errorOf } from "../format";
 
 export default function LoadFailed({ title, error, onRetry }) {
   return (
@@ -10,7 +10,7 @@ export default function LoadFailed({ title, error, onRetry }) {
         title={title}
         action={{ label: "Try again", onClick: () => onRetry() }}
       >
-        {errorOf(error, "Please try again. If the problem continues, contact an administrator.")}
+        {errorText(error)}
       </LabEmpty>
     </div>
   );

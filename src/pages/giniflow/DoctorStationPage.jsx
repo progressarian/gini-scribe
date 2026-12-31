@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -85,7 +86,11 @@ export default function DoctorStationPage() {
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const { date, setDate, today } = useStationDate();
-  const { data, isLoading, isError, refetch } = useDoctorQueue({ date, scope, q: debounced });
+  const { data, isLoading, isError, error, refetch } = useDoctorQueue({
+    date,
+    scope,
+    q: debounced,
+  });
   const startConsult = useStartConsult();
 
   const showToast = (msg) => {
@@ -267,7 +272,7 @@ export default function DoctorStationPage() {
               title="Unable to load your patients"
               action={{ label: "Try again", onClick: () => refetch() }}
             >
-              Please try again. If the problem continues, contact an administrator.
+              {errorText(error)}
             </LabEmpty>
           )}
 

@@ -2,6 +2,7 @@ import express from "express";
 import pool from "../config/db.js";
 import { blockWriteGuard } from "../middleware/blockWriteGuard.js";
 import { recordIdGuard } from "../middleware/recordIdGuard.js";
+import { handleError } from "../utils/errorHandler.js";
 
 // Outbound Genie sync removed 2026-05-01 — dual-DB routing replaces it.
 // Stub the previously-imported sync helpers so the existing call sites (kept
@@ -47,12 +48,7 @@ router.post("/patients/:id/sync-health-logs", async (req, res) => {
       documentsPush: docsPush,
     });
   } catch (error) {
-    console.error("Sync Health Logs Error:", error);
-
-    res.status(500).json({
-      success: false,
-      error: error.message,
-    });
+    handleError(res, error, "Health log sync");
   }
 });
 
@@ -163,12 +159,7 @@ router.get("/patients/:id/health-logs", async (req, res) => {
       ...result,
     });
   } catch (error) {
-    console.error("Health Logs Fetch Error:", error);
-
-    res.status(500).json({
-      success: false,
-      error: error.message,
-    });
+    handleError(res, error, "Health logs");
   }
 });
 

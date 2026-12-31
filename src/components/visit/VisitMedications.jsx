@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { memo } from "react";
 import { CircleStop, Pill, TriangleAlert, UserRound } from "lucide-react";
 import LoadingRows from "../giniflow/LoadingRows";
@@ -40,7 +41,7 @@ function MedicineTable({ rows }) {
 }
 
 const VisitMedications = memo(function VisitMedications({ query }) {
-  const { data, isLoading, isError, refetch } = query;
+  const { data, isLoading, isError, error, refetch } = query;
   const rows = prescribedRows(data);
   const external = externalRows(data);
   const stopped = data?.stopped || [];
@@ -69,7 +70,7 @@ const VisitMedications = memo(function VisitMedications({ query }) {
               title="Unable to load the medicines"
               action={{ label: "Try again", onClick: () => refetch() }}
             >
-              Please try again. If the problem continues, contact an administrator.
+              {errorText(error)}
             </LabEmpty>
           </div>
         )}

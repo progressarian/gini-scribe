@@ -9,7 +9,7 @@
 //   • linked to a real record (P_xxx)  → hide (actual hospital patient)
 // Doctor sessions only.
 import { Router } from "express";
-import { handleError } from "../utils/errorHandler.js";
+import { handleError, serviceFailed } from "../utils/errorHandler.js";
 import { getGenieDb } from "../services/genieImport.js";
 import { appOnlyClassifier } from "../services/appOnlyPatients.js";
 
@@ -36,7 +36,7 @@ router.get("/app-patients/conditions", async (req, res) => {
     const db = getGenieDb();
     if (!db) return res.status(503).json({ error: "App DB not configured" });
     const { data, error } = await db.from("conditions").select("name, patient_id").limit(20000);
-    if (error) return res.status(502).json({ error: error.message });
+    if (error) return serviceFailed(res, "The patient app", error.message);
     const byName = new Map();
     for (const r of data || []) {
       const name = String(r.name || "").trim();
@@ -87,7 +87,7 @@ router.get("/app-patients/non-gini", async (req, res) => {
     if (profile === "incomplete")
       sel = sel.or("profile_complete.is.null,profile_complete.eq.false");
     const { data: patients, error } = await sel.order("created_at", { ascending: false });
-    if (error) return res.status(502).json({ error: error.message });
+    if (error) return serviceFailed(res, "The patient app", error.message);
 
     // GNI- shells and unlinked rows are app-only; real hospital links are not.
     const isAppOnly = await appOnlyClassifier(patients);

@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { useEffect, useId, useRef, useState } from "react";
 import { Ban, SearchX, TriangleAlert } from "lucide-react";
 import ConfirmModal from "../ui/ConfirmModal";
@@ -55,7 +56,7 @@ export default function BlockedPatientsView() {
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  const { data, isPending, isError, isFetching, refetch } = useBlockedPatients({
+  const { data, isPending, isError, error, isFetching, refetch } = useBlockedPatients({
     q: term || undefined,
     page,
     limit: pageSize,
@@ -105,7 +106,7 @@ export default function BlockedPatientsView() {
                 title="Unable to load blocked patients"
                 action={{ label: "Try again", onClick: () => refetch() }}
               >
-                Please try again. If the problem continues, contact an administrator.
+                {errorText(error)}
               </LabEmpty>
             ) : total === 0 ? (
               <LabEmpty

@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { CalendarCheck2, SearchX, TriangleAlert } from "lucide-react";
 import Pagination from "../ui/Pagination";
 import LoadingRows from "../giniflow/LoadingRows";
@@ -74,7 +75,7 @@ export default function RequestPanel({
               title={`Unable to load ${noun}.`}
               action={{ label: "Try again", onClick: () => list.refetch() }}
             >
-              Please try again. If the problem continues, contact an administrator.
+              {errorText(list.error)}
             </LabEmpty>
           </div>
         ) : rows.length ? (

@@ -25,9 +25,32 @@ test.describe("PH93 what staff see when a save fails", () => {
         { severity: "ERROR", code: "23514", detail: "Failing row contains (private)" },
       ),
     );
-    expect(status).toBe(500);
-    expect(body.error).toMatch(/^Something went wrong on the server/);
+    expect(status).toBe(400);
+    expect(body.error).toMatch(/isn't allowed here/);
     expect(JSON.stringify(body)).not.toMatch(/secret|private|constraint/);
+  });
+
+  test("each kind of failure says what happened and what to do", () => {
+    const raw = (code, extra = {}) =>
+      Object.assign(new Error("secret_table"), { severity: "ERROR", code, ...extra });
+    const cases = [
+      [raw("21000"), 409, /on this list twice/],
+      [raw("23505"), 409, /already been saved/],
+      [raw("23503", { detail: 'Key is still referenced from table "x".' }), 409, /still use it/],
+      [raw("23503"), 409, /no longer exists/],
+      [raw("57014"), 503, /took too long/],
+      [raw("53300"), 503, /server is busy/],
+      [new Error("timeout exceeded when trying to connect"), 503, /server is busy/],
+      [raw("42703"), 500, /fault in the app.*\(ref [0-9a-f]{8}\)$/],
+      [new TypeError("Cannot read properties of undefined"), 500, /fault in the app/],
+    ];
+    for (const [error, status, text] of cases) {
+      const out = shown(error);
+      expect(out.status).toBe(status);
+      expect(out.body.error).toMatch(text);
+      expect(out.body.explained).toBe(true);
+      expect(out.body.error).not.toMatch(/secret|undefined|administrator/);
+    }
   });
 
   test("our own messages still reach the screen", () => {

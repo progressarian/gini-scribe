@@ -1,3 +1,4 @@
+import { errorText } from "../lib/errorText";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Download, SearchX, TriangleAlert, Users } from "lucide-react";
@@ -158,7 +159,7 @@ export default function FindPage() {
                       title="Unable to load patients"
                       action={{ label: "Try again", onClick: () => loadPatientPage(searchPage) }}
                     >
-                      Please try again. If the problem continues, contact an administrator.
+                      {errorText(searchFailed)}
                     </LabEmpty>
                   </div>
                 ) : dbPatients.length === 0 ? (

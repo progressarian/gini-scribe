@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { Fragment, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ChevronRight, Download, History } from "lucide-react";
@@ -228,9 +229,7 @@ export default function StatusChangesView({ doctors = [], renderHistory }) {
       ) : listQuery.isError ? (
         <div className="ghm__empty">
           <div className="ghm__empty-title">Could not load the changes</div>
-          <div className="ghm__empty-sub">
-            Please try again. If it keeps failing, contact an administrator.
-          </div>
+          <div className="ghm__empty-sub">{errorText(listQuery.error)}</div>
           <button type="button" className="btn btn--ghost" onClick={() => listQuery.refetch()}>
             Try again
           </button>

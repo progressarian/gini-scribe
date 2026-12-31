@@ -2380,7 +2380,7 @@ router.post("/sync/backfill/pharmacy-match", async (req, res) => {
     });
   } catch (e) {
     await pool.query("ROLLBACK");
-    res.status(500).json({ error: e.message, detail: e.detail || null });
+    handleError(res, e, "Sync");
   }
 });
 
@@ -2512,7 +2512,7 @@ router.get("/sync/debug/audit-all", async (req, res) => {
       patients,
     });
   } catch (e) {
-    res.status(500).json({ error: e.message, detail: e.detail || null });
+    handleError(res, e, "Sync");
   }
 });
 
@@ -2695,7 +2695,7 @@ router.post("/sync/debug/fix-all", async (req, res) => {
     });
   } catch (e) {
     await pool.query("ROLLBACK");
-    res.status(500).json({ error: e.message, detail: e.detail || null });
+    handleError(res, e, "Sync");
   }
 });
 

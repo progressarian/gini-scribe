@@ -33,10 +33,19 @@ test.describe("V08 a failed API call is shown to the user", () => {
     await call(page, "/api/e2e-probe/server");
     const toast = alerts(page).filter({ hasText: "Home collection plan" });
     await expect(toast).toBeVisible();
-    await expect(toast).toContainText("went wrong on the server");
-    await expect(toast).toContainText("contact an administrator");
+    await expect(toast).toContainText("a fault in the app");
+    await expect(toast).not.toContainText("administrator");
     await expect(alerts(page)).not.toContainText("does not exist");
     await expect(alerts(page)).not.toContainText("42703");
+  });
+
+  test("1b. a server error the server explained is shown as written", async ({ page }) => {
+    const message = "The server took too long to finish this.";
+    await page.route("**/api/e2e-probe/explained", (route) =>
+      route.fulfill({ status: 503, json: { error: message, explained: true, context: "Probe" } }),
+    );
+    await call(page, "/api/e2e-probe/explained");
+    await expect(alerts(page).filter({ hasText: `Probe: ${message}` })).toBeVisible();
   });
 
   test("2. a refusal shows the server's own message, once per burst", async ({ page }) => {

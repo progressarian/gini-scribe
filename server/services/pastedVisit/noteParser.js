@@ -13,7 +13,7 @@ const SECTIONS = [
     /^\W*(?:CURRENT\s+)?(?:TREATMENT(?:\s+PLAN)?|MEDICATIONS?|PRESCRIPTION|RX)\s*:?-?\s*$/i,
   ],
   ["treatment", /^\W*TREATMENT\s*:/i],
-  ["advice", /^\W*(?:ADVICE|GOALS)\b\s*:?/i],
+  ["advice", /^\W*(?:ADVICE(?!\s*:?\s*(?:TAB|CAP|INJ|SYP)\b)|GOALS)\b\s*:?/i],
   ["history", /^\W*(?:MEDICAL|BRIEF|FAMILY|PAST)\s+HISTORY\b/i],
   ["vitals", /^\W*(?:VITAL SIGNS|VITALS|OBSERVATIONS?|EXAMINATION)\b/i],
   ["diagnosis", /^\W*DIAGNOS[IE]S\b/i],
@@ -92,7 +92,7 @@ const LABS = [
 const FORMS = [
   ["Tablet", "TAB(?:LET)?S?"],
   ["Capsule", "CAP(?:SULE)?S?"],
-  ["Injection", "INJ(?:ECTION)?"],
+  ["Injection", "INJ(?:ECTION)?(?!\\s+SITE)"],
   ["Syrup", "SY(?:RU)?P"],
   ["Drops", "(?:EYE\\s+)?DROPS?"],
   ["Sachet", "SACHETS?"],
@@ -103,15 +103,17 @@ const FORMS = [
   ["Powder", "POWDER"],
 ].map(([form, names]) => [form, new RegExp(`^[\\s•*-]*(?:${names})\\b\\.?\\s*`, "i")]);
 const CONTINUES_RE =
-  /^(?:\d+(?:\.\d+)?\s*(?:UNITS?|MG|ML|IU)|BEFORE|AFTER|WITH|AT|ONCE|TWICE|DAILY)\b/i;
+  /^(?:\d+(?:\.\d+)?\s*(?:UNITS?|MG|ML|IU)|BEFORE|AFTER|WITH|AT|ONCE|TWICE|DAILY|SUBCUTANEOUS)\b/i;
 const DOSE_RES = [
   /\(\s*(\d[^)]*)\)\s*(MG|MCG|ML|UNITS?|IU)?/i,
-  /(\d[\d.,]*(?:\s*\+\s*\d[\d.,]*)*\s*(?:K\s*)?(?:UNITS?|MG|MCG|GMS?|G|ML|IU))\b/i,
+  /(\d[\d.,]*(?:\s*[+/]\s*\d[\d.,]*)*\s*(?:K\s*)?(?:UNITS?|MG|MCG|GMS?|G|ML|IU))\b/i,
 ];
+const DOSE_AMOUNT_RE = /\d[\d.,]*\s*(?:K\s*)?(?:UNITS?|MG|MCG|GMS?|G|ML|IU)\b/gi;
+const PART_DOSE_RE = /\bHALF\b|\bTHEN\b|\bFOR\s+\d+\s+(?:DAYS?|WEEKS?|MONTHS?)\b/i;
 const FREQUENCY_RE =
-  /\b(ONCE\s+IN\s+\d+\s+DAYS|(?:ONCE|TWICE|THRICE)\s+(?:DAILY|A\s+DAY|A\s+WEEK|WEEKLY)|(?:THREE|FOUR)\s+TIMES\s+A\s+DAY|ALTERNATE\s+DAYS?|WEEKLY|DAILY|OD|BD|TDS|QID|HS|SOS)\b/i;
+  /\b(ONCE\s+IN\s+\d+\s+DAYS|ONCE\s+IN\s+(?:A\s+)?WEEK|(?:ONCES?|TWICE|THRICE)\s+(?:DAILY|A\s+DAY|A\s+WEEK|WEEKLY)|(?:THREE|FOUR)\s+TIMES\s+A\s+DAY|ALTERNATE\s+DAYS?|WEEKLY|DAILY|OD|BD|TDS|QID|HS|SOS)\b/i;
 const TIMING_RE =
-  /(?:\b\d+\s*(?:MIN(?:UTE)?S?|HOURS?|HRS?)\s+)?\b(?:BEFORE|AFTER|WITH)\s+(?:BREAKFAST|LUNCH|DINNER|MEALS?|FOOD|MILK)\b|\bAT\s+(?:\d{1,2}(?::\d{2})?\s*[AP]M|BEDTIME|NIGHT)\b|\bEMPTY\s+STOMACH\b/gi;
+  /(?:\b\d+\s*(?:MIN(?:UTE)?S?|HOURS?|HRS?)\s+)?\b(?:BEFORE|AFTER|WITH)\s+(?:BREAKFAST|LUNCH|DINNER|MEALS?|FOOD|MILK)\b|\bAT\s+(?:\d{1,2}(?::\d{2})?\s*[AP]M(?:\s*(?:,|&|\bAND\b)\s*(?:AT\s+)?\d{1,2}(?::\d{2})?\s*[AP]M)*|BEDTIME|NIGHT)\b|\bEMPTY\s+STOMACH\b/gi;
 const PILLS = [
   ["Before breakfast", /BEFORE\s+BREAKFAST/i],
   ["After breakfast", /AFTER\s+BREAKFAST/i],
@@ -131,14 +133,31 @@ const pad = (n) => String(n).padStart(2, "0");
 const isoOf = ([, day, month, year]) =>
   `${year.length === 2 ? `20${year}` : year}-${pad(month)}-${pad(day)}`;
 
+const UNIT_DOSE_RE = /(?<!\bBY\s+)\b\d+(?:\.\d+)?\s*UNITS?\b/gi;
+
 function doseOf(text) {
+  const unitDoses = text.match(UNIT_DOSE_RE) ?? [];
+  if (unitDoses.length > 1) {
+    return { index: text.indexOf(unitDoses[0]), dose: unitDoses.join(" + ") };
+  }
   const bracketed = DOSE_RES[0].exec(text);
+  const afterBracket =
+    bracketed && DOSE_RES[1].exec(text.slice(bracketed.index + bracketed[0].length));
+  if (afterBracket?.index <= 1) return { index: bracketed.index, dose: afterBracket[1] };
   if (bracketed) {
     return { index: bracketed.index, dose: [bracketed[1], bracketed[2]].filter(Boolean).join(" ") };
   }
   const plain = DOSE_RES[1].exec(text);
   return plain ? { index: plain.index, dose: plain[1] } : { index: text.length, dose: "" };
 }
+
+const hasUnreadWords = (text, parts) =>
+  /[A-Z]{3}/i.test(parts.filter(Boolean).reduce((left, part) => left.replace(part, " "), text));
+
+const needsFullLine = (text, parts) =>
+  PART_DOSE_RE.test(text) ||
+  (text.match(DOSE_AMOUNT_RE) ?? []).length > 1 ||
+  hasUnreadWords(text, parts);
 
 function medicineOf(form, text) {
   const { index, dose } = doseOf(text);
@@ -149,7 +168,10 @@ function medicineOf(form, text) {
     frequency?.index ?? text.length,
     timings[0]?.index ?? text.length,
   );
-  const name = text.slice(0, nameEnd).replace(/[\s,.:(-]+$/, "");
+  const name = text
+    .slice(0, nameEnd)
+    .replace(/[\s,.:(-]+$/, "")
+    .replace(/\s+S\/?C$/i, "");
   if (!/[A-Z]{3}/i.test(name)) return null;
   return {
     name,
@@ -160,7 +182,9 @@ function medicineOf(form, text) {
     when_to_take: PILLS.filter(([, re]) => re.test(text)).map(([pill]) => pill),
     days_of_week: [],
     route: /\bS\/?C\b/i.test(text) ? "SC" : "",
-    instructions: "",
+    instructions: needsFullLine(text, [name, dose, frequency?.[0], ...timings.map((t) => t[0])])
+      ? text.trim()
+      : "",
   };
 }
 

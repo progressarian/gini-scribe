@@ -30,9 +30,7 @@ test.describe("P1-26 billing route errors", () => {
         );
       })({}, res);
       expect(res.statusCode).toBe(500);
-      expect(res.body.error).toMatch(
-        /^Something went wrong — it has been logged \(ref [0-9a-f]{8}\)$/,
-      );
+      expect(res.body.error).toMatch(/fault in the app.*\(ref [0-9a-f]{8}\)$/);
       expect(JSON.stringify(res.body)).not.toMatch(/secret_table_key|23505|duplicate key/);
       expect(logged.join("\n")).toContain(res.body.ref);
       expect(logged.join("\n")).toContain("secret_table_key");

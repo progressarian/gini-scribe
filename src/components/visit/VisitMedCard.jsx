@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { memo, useState } from "react";
 import { Pill, TriangleAlert } from "lucide-react";
 import MedicineGroup from "../giniflow/MedicineGroup";
@@ -14,7 +15,10 @@ import "../../pages/giniflow/RxStationPage.css";
 
 const VisitMedCard = memo(function VisitMedCard({ patient, appointmentId }) {
   const [viewing, setViewing] = useState(null);
-  const { data, isLoading, isError, refetch } = usePatientMedicineCard(patient?.id, appointmentId);
+  const { data, isLoading, isError, error, refetch } = usePatientMedicineCard(
+    patient?.id,
+    appointmentId,
+  );
   const groups = groupMedicineCard(data);
 
   const view = () => {
@@ -58,7 +62,7 @@ const VisitMedCard = memo(function VisitMedCard({ patient, appointmentId }) {
                 title="Unable to load the medicine card"
                 action={{ label: "Try again", onClick: () => refetch() }}
               >
-                Please try again. If the problem continues, contact an administrator.
+                {errorText(error)}
               </LabEmpty>
             </div>
           )}

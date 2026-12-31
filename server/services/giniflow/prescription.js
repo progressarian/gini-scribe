@@ -1,6 +1,7 @@
 import pool from "../../config/db.js";
 import { consultKey, consultKeyToWrite } from "./consultScope.js";
 import { itemKey, keysHeldByOther } from "./consultMedicines.js";
+import { inTransaction } from "../billing/transaction.js";
 import { stripFormPrefix, canonicalMedKey } from "../medication/normalize.js";
 import {
   SLOT_ORDER,
@@ -351,7 +352,58 @@ export async function approvePendingItems(client, visitId, actorId = null) {
   return rowCount;
 }
 
-export async function addItem(visitId, item, db = pool) {
+async function lockVisit(client, visitId) {
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM giniflow_visits WHERE id = $1 FOR UPDATE`,
+    [visitId],
+  );
+  if (!rowCount) throw Object.assign(new Error("Visit not found"), { status: 404 });
+}
+
+const onOwnVisit = (itemId, work, db) =>
+  inTransaction(async (client) => {
+    const { rows } = await client.query(`SELECT visit_id FROM giniflow_rx_items WHERE id = $1`, [
+      itemId,
+    ]);
+    if (!rows.length) throw Object.assign(new Error("Draft row not found"), { status: 404 });
+    await lockVisit(client, rows[0].visit_id);
+    return work(client);
+  }, db);
+
+async function assertNotActiveElsewhere(client, itemId) {
+  const { rows } = await client.query(
+    `SELECT other.id, other.medicine_name
+       FROM giniflow_rx_items own
+       JOIN giniflow_rx_items other
+         ON other.visit_id = own.visit_id AND other.id <> own.id
+        AND (to_jsonb(other)->>'consult_id') IS NOT DISTINCT FROM (to_jsonb(own)->>'consult_id')
+        AND UPPER(COALESCE(other.pharmacy_match, other.medicine_name))
+            = UPPER(COALESCE(own.pharmacy_match, own.medicine_name))
+      WHERE own.id = $1 AND own.change_type = 'stopped' AND other.change_type <> 'stopped'
+      LIMIT 1`,
+    [itemId],
+  );
+  if (rows.length) {
+    throw Object.assign(
+      new Error(
+        `${rows[0].medicine_name} is already active on another line of this prescription — edit that line, or remove it first`,
+      ),
+      { status: 409, existingItemId: rows[0].id },
+    );
+  }
+}
+
+const reactivate = (itemId, work, db) =>
+  onOwnVisit(
+    itemId,
+    async (client) => {
+      await assertNotActiveElsewhere(client, itemId);
+      return work(client);
+    },
+    db,
+  );
+
+async function addItemOn(db, visitId, item) {
   const n = normaliseItem(item);
   const proposedBy = item.proposedBy ?? null;
   const approvalStatus = proposedBy ? "pending" : null;
@@ -413,7 +465,18 @@ export async function addItem(visitId, item, db = pool) {
   return rows[0];
 }
 
-export async function updateItem(itemId, patch, db = pool) {
+export const addItem = (visitId, item, db = pool) =>
+  inTransaction(async (client) => {
+    await lockVisit(client, visitId);
+    return addItemOn(client, visitId, item);
+  }, db);
+
+export const updateItem = (itemId, patch, db = pool) =>
+  patch.changeType && patch.changeType !== "stopped"
+    ? reactivate(itemId, (client) => updateItemOn(client, itemId, patch), db)
+    : updateItemOn(db, itemId, patch);
+
+async function updateItemOn(db, itemId, patch) {
   const slots = orderSlots(
     patch.timingCategories?.length ? patch.timingCategories : [patch.timingCategory],
   );
@@ -534,11 +597,10 @@ export async function deleteItemPermanently(itemId, actorId = null, db = pool) {
   }
 }
 
-export async function pauseItem(
-  itemId,
-  { weeks = null, until = "date", reason = null } = {},
-  db = pool,
-) {
+export const pauseItem = (itemId, hold = {}, db = pool) =>
+  reactivate(itemId, (client) => pauseItemOn(client, itemId, hold), db);
+
+async function pauseItemOn(db, itemId, { weeks = null, until = "date", reason = null }) {
   if (until === "date" && !(Number.isInteger(weeks) && weeks > 0)) {
     throw Object.assign(new Error("Choose how many weeks to hold the medicine for"), {
       status: 400,
@@ -579,7 +641,10 @@ export async function stopItem(itemId, reason, db = pool) {
   return rows[0];
 }
 
-export async function resumeItem(itemId, db = pool) {
+export const resumeItem = (itemId, db = pool) =>
+  reactivate(itemId, (client) => resumeItemOn(client, itemId), db);
+
+async function resumeItemOn(db, itemId) {
   const { rows } = await db.query(
     `UPDATE giniflow_rx_items
         SET change_type = 'continued', resume_on = NULL, hold_until = NULL, hold_reason = NULL,

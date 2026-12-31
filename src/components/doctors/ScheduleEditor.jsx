@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import LoadingRows from "../giniflow/LoadingRows.jsx";
@@ -185,7 +186,7 @@ export default function ScheduleEditor({
   onClose,
 }) {
   const [loading, setLoading] = useState(true);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(null);
   const [reload, setReload] = useState(0);
   const [data, setData] = useState(null);
   const [draft, setDraft] = useState(EMPTY);
@@ -243,7 +244,7 @@ export default function ScheduleEditor({
 
   useEffect(() => {
     setLoading(true);
-    setLoadFailed(false);
+    setLoadFailed(null);
     const source = bulk ? copyFrom : doctorId;
     const request = source
       ? api.get(`/api/doctors/${source}/slot-templates`)
@@ -259,7 +260,7 @@ export default function ScheduleEditor({
         setCheck(null);
         setServerErrors([]);
       })
-      .catch(() => setLoadFailed(true))
+      .catch((e) => setLoadFailed(e))
       .finally(() => setLoading(false));
   }, [doctorId, reload, bulk, copyFrom]);
 
@@ -582,7 +583,7 @@ export default function ScheduleEditor({
       <div className="docmgmt-empty" role="alert">
         <p>
           Could not load {doctorLabel(doctor?.name) || "this person"}'s schedule, so it can't be
-          edited right now. Try again; if it keeps failing, contact an administrator.
+          edited right now. {errorText(loadFailed)}
         </p>
         <button type="button" className="docmgmt-secondary" onClick={() => setReload((n) => n + 1)}>
           Try again

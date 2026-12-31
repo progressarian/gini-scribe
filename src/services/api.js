@@ -1,4 +1,5 @@
 import axios from "axios";
+import { errorText } from "../lib/errorText.js";
 
 // API base URL — same origin in production
 export const API_URL = import.meta.env.VITE_API_URL || window.location.origin;
@@ -62,17 +63,9 @@ export function notifyIfBlocked(body) {
 }
 
 function errorToastMessage(err) {
-  const status = err.response?.status;
-  const body = err.response?.data;
-  if (!err.response) return "Can't reach the server. Check your connection and try again.";
-  if (status >= 500) {
-    const what = typeof body?.context === "string" && body.context.trim();
-    return `${what ? `${what}: something` : "Something"} went wrong on the server. Please try again — if it keeps happening, contact an administrator.`;
-  }
-  const message = typeof body?.error === "string" ? body.error : body?.message;
-  return typeof message === "string" && message.trim()
-    ? message.trim()
-    : "The request could not be completed. Please try again.";
+  const context = err.response?.data?.context;
+  const named = err.response?.status >= 500 && typeof context === "string" && context.trim();
+  return `${named ? `${named}: ` : ""}${errorText(err)}`;
 }
 
 function notifyApiError(err) {

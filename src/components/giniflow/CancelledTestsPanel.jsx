@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { ageSex } from "./lab/labDisplay";
 import { useRef, useState } from "react";
 import { Ban, Layers, TriangleAlert, Undo2 } from "lucide-react";
@@ -230,7 +231,7 @@ const TILES = [
   { key: "restored", label: "Restored", sub: "after cancelling", icon: Undo2, tone: "reported" },
 ];
 
-function CancelledTab({ rows, ready, loading, failed, onRetry, ...action }) {
+function CancelledTab({ rows, ready, loading, failed, error, onRetry, ...action }) {
   const [view, setView] = useState("all");
   const shown = rows.filter(VIEWS[view].holds);
   const patients = new Set(shown.map((row) => row.patient.id)).size;
@@ -254,7 +255,7 @@ function CancelledTab({ rows, ready, loading, failed, onRetry, ...action }) {
           title="Unable to load cancelled tests"
           action={{ label: "Try again", onClick: onRetry }}
         >
-          Please try again. If the problem continues, contact an administrator.
+          {errorText(error)}
         </LabEmpty>
       ) : !shown.length ? (
         <LabEmpty
@@ -293,7 +294,7 @@ export default function CancelledTestsPanel({
   uploading,
   inTab = false,
 }) {
-  const { data, isLoading, isError, refetch } = useCancelledTests(station);
+  const { data, isLoading, isError, error: loadError, refetch } = useCancelledTests(station);
   const rows = data ?? [];
   const restore = useRestoreTest(station);
   const [open, setOpen] = useState(false);
@@ -334,6 +335,7 @@ export default function CancelledTestsPanel({
           ready={Boolean(data)}
           loading={isLoading}
           failed={isError && !data}
+          error={loadError}
           onRetry={refetch}
           {...action}
         />
@@ -358,7 +360,7 @@ export default function CancelledTestsPanel({
               title="Unable to load cancelled tests"
               action={{ label: "Try again", onClick: () => refetch() }}
             >
-              Please try again. If the problem continues, contact an administrator.
+              {errorText(loadError)}
             </LabEmpty>
           ) : !rows.length ? (
             <LabEmpty icon={Ban} title="No cancelled tests">

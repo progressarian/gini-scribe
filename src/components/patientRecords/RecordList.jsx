@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { TriangleAlert } from "lucide-react";
 import LoadingRows from "../giniflow/LoadingRows";
 import { LabEmpty } from "../giniflow/lab/LabSection";
@@ -31,8 +32,16 @@ function RecordRow({ title, badge, details, amounts, open }) {
 }
 
 function Records({ query, label, icon, emptyText, rowOf }) {
-  const { data, isLoading, isError, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    query;
+  const {
+    data,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = query;
   const name = label.toLowerCase();
   if (isLoading) return <LoadingRows label={`Loading ${name}`} rows={4} />;
   if (isError && !data)
@@ -42,7 +51,7 @@ function Records({ query, label, icon, emptyText, rowOf }) {
         title={`Unable to load ${name}`}
         action={{ label: "Try again", onClick: () => refetch() }}
       >
-        Please try again. If the problem continues, contact an administrator.
+        {errorText(error)}
       </LabEmpty>
     );
   const records = data.pages.flatMap((page) => page.records);

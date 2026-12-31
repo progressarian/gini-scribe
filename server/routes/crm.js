@@ -195,16 +195,13 @@ function doctorError(res, e, context) {
       .status(status)
       .json({ error: message, code, fields, doctor_id, doctor_name, similar });
   }
-  console.error(`${context} error:`, e?.message, e?.detail || "", e?.stack || "");
   if (e?.code === "23505" && e.constraint?.startsWith("days_off_")) {
     return res.status(409).json({ error: "Those days were just added. Refresh and try again." });
   }
   if (e?.code === "23505") {
     return res.status(409).json({ error: "This mobile is already in the CRM." });
   }
-  res.status(500).json({
-    error: `${context} failed. Please try again; if it keeps failing, contact an administrator.`,
-  });
+  handleError(res, e, context);
 }
 
 const doctorRoute = (method, path, context, handler) =>
@@ -443,12 +440,12 @@ function importError(res, e, context) {
   if (e instanceof ImportAssignError || e instanceof AssignmentError) {
     return res.status(e.status).json({ error: e.message });
   }
-  console.error(`${context} error:`, e?.message, e?.detail || "", e?.stack || "");
-  const message =
-    e?.code === "23505"
-      ? "A doctor in this file already exists in the CRM. Build the preview again and retry."
-      : `${context} failed. Try again; if it keeps failing, contact an administrator.`;
-  res.status(e?.code === "23505" ? 409 : 500).json({ error: message });
+  if (e?.code === "23505") {
+    return res.status(409).json({
+      error: "A doctor in this file already exists in the CRM. Build the preview again and retry.",
+    });
+  }
+  handleError(res, e, context);
 }
 
 router.get("/crm/import/assignees", crm, importer, async (req, res) => {
@@ -538,10 +535,7 @@ router.get("/crm/import/batches/:id/failed.xlsx", crm, importer, async (req, res
 
 function visitError(res, e, context) {
   if (e instanceof VisitSheetError) return res.status(e.status).json({ error: e.message });
-  console.error(`${context} error:`, e?.message, e?.detail || "");
-  res.status(500).json({
-    error: `${context} failed. Please try again. If the problem continues, contact an administrator.`,
-  });
+  handleError(res, e, context);
 }
 
 const sendXlsx = (res, buffer, fileName) => {

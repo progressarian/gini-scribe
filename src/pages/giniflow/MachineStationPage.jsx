@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { ageSex, waitText } from "../../components/giniflow/lab/labDisplay";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -830,7 +831,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
       },
       { replace: true },
     );
-  const { data, isLoading, isError, refetch } = useMachineQueue({
+  const { data, isLoading, isError, error, refetch } = useMachineQueue({
     date,
     machine: machineFilter,
     q: debounced,
@@ -1154,7 +1155,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                 title="Unable to load the machine queue"
                 action={{ label: "Try again", onClick: () => refetch() }}
               >
-                Please try again. If the problem continues, contact an administrator.
+                {errorText(error)}
               </LabEmpty>
             )}
 

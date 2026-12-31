@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   useRxQueue,
@@ -305,7 +306,7 @@ function Pane({
   busy,
   onToast,
 }) {
-  const { data, isLoading, isError, refetch } = useRxPatient(visitId);
+  const { data, isLoading, isError, error, refetch } = useRxPatient(visitId);
   const paneRef = useRef(null);
   useDismiss(!!visitId, onClose, paneRef);
   const heldByCoordinator = !!data?.coordinator?.blocking;
@@ -484,7 +485,7 @@ function Pane({
                   title="Unable to load this prescription"
                   action={{ label: "Try again", onClick: () => refetch() }}
                 >
-                  Please try again. If the problem continues, contact an administrator.
+                  {errorText(error)}
                 </LabEmpty>
               </div>
             )}
@@ -684,7 +685,7 @@ export default function RxStationPage() {
   }, [search]);
 
   const { date, setDate, today } = useStationDate();
-  const { data, isLoading, isError, refetch } = useRxQueue(date, debounced);
+  const { data, isLoading, isError, error, refetch } = useRxQueue(date, debounced);
   useGiniflowLive({ date: data?.date });
   const start = useStartRxExplain();
   const explained = useMarkRxExplained();
@@ -913,7 +914,7 @@ export default function RxStationPage() {
                 title="Unable to load the prescription queue"
                 action={{ label: "Try again", onClick: () => refetch() }}
               >
-                Please try again. If the problem continues, contact an administrator.
+                {errorText(error)}
               </LabEmpty>
             </div>
           )}

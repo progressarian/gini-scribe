@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errorText";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -1607,6 +1608,7 @@ export function ArrivalsTab({
   data,
   isLoading,
   isError,
+  error,
   onRetry,
   onAct,
   withVisit,
@@ -1913,7 +1915,7 @@ export function ArrivalsTab({
             title="Unable to load today's arrivals"
             action={{ label: "Try again", onClick: onRetry }}
           >
-            Please try again. If the problem continues, contact an administrator.
+            {errorText(error)}
           </LabEmpty>
         )}
 
@@ -2221,6 +2223,7 @@ export default function ReceptionStationPage() {
     data: arrivals,
     isLoading: arrivalsLoading,
     isError: arrivalsFailed,
+    error: arrivalsError,
     refetch: refetchArrivals,
   } = useArrivals(undefined, term);
   const { data: dayArrivals } = useArrivals(undefined, "");
@@ -2436,6 +2439,7 @@ export default function ReceptionStationPage() {
                   data={arrivals}
                   isLoading={arrivalsLoading}
                   isError={arrivalsFailed}
+                  error={arrivalsError}
                   onRetry={() => refetchArrivals()}
                   onAct={onAct}
                   withVisit={withVisit}

@@ -45,7 +45,7 @@ async function updateVitals(db, ids, visit) {
   return rows[0];
 }
 
-async function insertVitals(db, ids, visit) {
+export async function insertVitals(db, ids, visit) {
   const v = visit.vitals;
   if (!Object.values(v).some((value) => value !== null)) return;
   await db.query(
@@ -70,7 +70,7 @@ async function insertVitals(db, ids, visit) {
   );
 }
 
-async function insertDiagnoses(db, ids, visit, latest) {
+export async function insertDiagnoses(db, ids, visit, latest) {
   const onConflict = latest
     ? `DO UPDATE SET status = EXCLUDED.status, is_active = TRUE, updated_at = NOW(),
          notes = COALESCE(EXCLUDED.notes, diagnoses.notes)`
@@ -131,7 +131,7 @@ async function correctLabs(db, ids, visit) {
   return corrected;
 }
 
-async function insertLabs(db, ids, visit) {
+export async function insertLabs(db, ids, visit) {
   let saved = 0;
   for (const lab of visit.labs) {
     const numeric = NUMBER_RE.test(lab.value);
@@ -190,7 +190,7 @@ async function stopRemovedMedicines(db, ids, visit) {
   return rows.length;
 }
 
-async function insertMedicines(db, ids, visit) {
+export async function insertMedicines(db, ids, visit) {
   for (const raw of visit.medications) {
     const med = enrichMedWithDays(raw, visit.visit_date);
     await db.query(

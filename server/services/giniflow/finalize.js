@@ -7,6 +7,7 @@ import { announceFollowUp, followLatestPlanSafely } from "./ghmFollowUp.js";
 import { assertSideMayStart, consultsOf } from "./visitConsults.js";
 import { atSide, consultKey, consultKeyToWrite, currentSide } from "./consultScope.js";
 import {
+  assertNoRepeatedMedicine,
   itemKey,
   keepStartingMedicines,
   keysHeldByOther,
@@ -71,6 +72,7 @@ export async function writeMedicines(
   client,
   { patientId, consultationId, visitDate, items, replace = false, heldByOther = new Set() },
 ) {
+  assertNoRepeatedMedicine(items);
   // ── 2. Medicines ─────────────────────────────────────────────────────────
   const held = (i) => heldByOther.has(itemKey(i));
   const stopped = items.filter((i) => i.change_type === "stopped" && !held(i));

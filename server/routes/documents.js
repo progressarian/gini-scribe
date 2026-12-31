@@ -21,7 +21,7 @@ const syncLabsToGenie = noop;
 const syncMedicationsToGenie = noop;
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../config/storage.js";
 import { n, safeJson } from "../utils/helpers.js";
-import { handleError } from "../utils/errorHandler.js";
+import { handleError, serviceFailed } from "../utils/errorHandler.js";
 import { getLabCanonical } from "../utils/labCanonical.js";
 import { parseLabDateChecked, isFutureISO, todayISO } from "../utils/labDate.js";
 import { withDayFirstDates } from "../../shared/reportDate.js";
@@ -302,7 +302,7 @@ router.post("/patients/:id/documents", validate(documentCreateSchema), async (re
         })
         .select()
         .single();
-      if (error) return res.status(500).json({ error: error.message });
+      if (error) return serviceFailed(res, "The patient app", error.message);
       return res.json({ ...data, id: data.id, patient_id: patientId });
     }
 
@@ -419,8 +419,7 @@ router.post("/documents/:id/upload-file", validate(fileUploadSchema), async (req
     );
 
     if (!uploadResp.ok) {
-      const err = await uploadResp.text();
-      return res.status(500).json({ error: "Upload failed: " + err });
+      return serviceFailed(res, "File storage", await uploadResp.text());
     }
 
     const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/${STORAGE_BUCKET}/${storagePath}`;

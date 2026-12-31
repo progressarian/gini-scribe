@@ -1,3 +1,4 @@
+import { errorText } from "../lib/errorText";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -59,7 +60,7 @@ const useOpenRows = () => {
 
 export default function MedicineOrderSettingsPage() {
   const queryClient = useQueryClient();
-  const { data, isError, refetch } = useRxOrder();
+  const { data, isError, error, refetch } = useRxOrder();
   const [draft, setDraft] = useState(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [search, setSearch] = useState("");
@@ -196,7 +197,7 @@ export default function MedicineOrderSettingsPage() {
                 title="Unable to load the medicine order"
                 action={{ label: "Try again", onClick: () => refetch() }}
               >
-                Please try again. If the problem continues, contact an administrator.
+                {errorText(error)}
               </LabEmpty>
             </div>
           )}

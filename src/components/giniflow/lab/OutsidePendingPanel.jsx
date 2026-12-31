@@ -1,3 +1,4 @@
+import { errorText } from "../../../lib/errorText";
 import { useState } from "react";
 import {
   useAdvanceSample,
@@ -190,7 +191,7 @@ export default function OutsidePendingPanel({
   const [removing, setRemoving] = useState(null);
   const [removeReason, setRemoveReason] = useState("");
   const [page, setPage] = useState(1);
-  const { data, isLoading, isPlaceholderData, isError, refetch } = useOutsidePending({
+  const { data, isLoading, isPlaceholderData, isError, error, refetch } = useOutsidePending({
     ...filters,
     page,
   });
@@ -313,7 +314,7 @@ export default function OutsidePendingPanel({
           title="Unable to load the outside reports"
           action={{ label: "Try again", onClick: () => refetch() }}
         >
-          Please try again. If the problem continues, contact an administrator.
+          {errorText(error)}
         </LabEmpty>
       ) : !rows.length ? (
         filtered ? (

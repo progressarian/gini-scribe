@@ -10,6 +10,7 @@ import { OPEN_LAB_CASES_SQL } from "./labStation.js";
 import { MISSING_RESULTS_SQL, missingResultsText } from "./missingResults.js";
 import { LAB_SAMPLE_FLOW, UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { finalizeConsult } from "./finalize.js";
+import { assertNoRepeatedMedicine } from "./consultMedicines.js";
 import { acknowledgeBlocking } from "./interactions.js";
 import { applyChiefSuggestions } from "./planSuggestions.js";
 import { seedDraftOn, approvePendingItems } from "./prescription.js";
@@ -1231,6 +1232,13 @@ async function closeAtChiefDesk(visitId, actorId, db, { interactionReason = null
           AND status = 'proposed' ORDER BY created_at`,
       [visitId],
     );
+    const { rows: medicines } = await client.query(
+      `SELECT medicine_name, pharmacy_match, dose, frequency, change_type FROM giniflow_rx_items
+        WHERE visit_id = $1${(await consultKey(client, visitId)).only()}
+        ORDER BY sort_order, created_at`,
+      [visitId],
+    );
+    assertNoRepeatedMedicine(medicines);
     if (openSuggestions.length) {
       const names = openSuggestions.map((r) => r.medicine_name).join(", ");
       throw Object.assign(

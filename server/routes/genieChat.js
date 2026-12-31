@@ -1,5 +1,6 @@
 import { Router } from "express";
 import pool from "../config/db.js";
+import { handleError } from "../utils/errorHandler.js";
 
 // ── Genie AI chat — read-only doctor view ───────────────────────────────────
 // Surfaces the patient↔"Genie" AI assistant transcript (the `chat_messages`
@@ -66,8 +67,7 @@ router.get("/genie-chats", async (req, res) => {
       totalPages: Math.max(1, Math.ceil(total / limit)),
     });
   } catch (e) {
-    console.error("[genie-chats list]", e.message);
-    res.status(500).json({ error: e.message });
+    handleError(res, e, "Genie chats");
   }
 });
 
@@ -102,8 +102,7 @@ router.get("/patients/:id/genie-chat", async (req, res) => {
     );
     res.json({ data: rows.reverse(), hasMore: rows.length === limit });
   } catch (e) {
-    console.error("[genie-chat thread]", e.message);
-    res.status(500).json({ error: e.message });
+    handleError(res, e, "Genie chat");
   }
 });
 

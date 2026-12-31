@@ -1,5 +1,9 @@
-import crypto from "node:crypto";
-import { knownDatabaseFailure } from "../utils/errorHandler.js";
+import {
+  appFaultMessage,
+  knownFailure,
+  newErrorRef,
+  writtenForStaff,
+} from "../utils/errorHandler.js";
 
 const DETAILS = [
   "uses",
@@ -25,16 +29,18 @@ export function sendFailure(context, res, e) {
     const details = Object.fromEntries(DETAILS.filter((k) => k in e).map((k) => [k, e[k]]));
     return res.status(e.status).json({ error: e.message, ...details });
   }
-  const known = knownDatabaseFailure(e);
+  if (writtenForStaff(e)) {
+    console.error(`${context} failed:`, e.message, e.stack || "");
+    return res.status(e.status).json({ error: e.message, explained: true, code: e.code });
+  }
+  const known = knownFailure(e);
   if (known) {
     console.error(`${context} failed:`, e?.message, e?.code || "");
-    return res.status(known.status).json({ error: known.message, code: e.code });
+    return res.status(known.status).json({ error: known.message, explained: true, code: e.code });
   }
-  const ref = crypto.randomBytes(4).toString("hex");
+  const ref = newErrorRef();
   console.error(`${context} failed [ref ${ref}]:`, e?.message, e?.code || "", e?.stack || "");
-  return res
-    .status(500)
-    .json({ error: `Something went wrong — it has been logged (ref ${ref})`, ref });
+  return res.status(500).json({ error: appFaultMessage(ref), explained: true, ref });
 }
 
 export const billingRoute = (context, status, work) => async (req, res) => {
