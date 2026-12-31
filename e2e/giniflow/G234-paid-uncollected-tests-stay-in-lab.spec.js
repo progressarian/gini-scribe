@@ -42,8 +42,9 @@ async function orderFor(label, urgency, { paid = true, daysAgo = 0 } = {}) {
   return { id, visit, name: `P4 ${label} ${tag}` };
 }
 
-const queue = (room = "collection") => lab.getLabQueue(ids.day, null, db, { room });
-const pendingIn = async (order) => (await queue()).pending.find((row) => row.orderId === order.id);
+const queue = (room = "collection", day = ids.day) => lab.getLabQueue(day, null, db, { room });
+const pendingIn = async (order, day) =>
+  (await queue("collection", day)).pending.find((row) => row.orderId === order.id);
 const advance = (order, to) =>
   lab.advanceSample(order.id, { to, actorId: USERS.lab.id, room: "collection" }, db);
 const orderRow = (order) =>
@@ -53,14 +54,23 @@ test.describe.serial("G234 paid tests with no sample stay pending in the lab", (
   let later;
   let unpaid;
   let earlier;
-  let old;
+  let earlierDay;
 
   test.beforeAll(async () => {
     ids = await setUp(tag);
     later = await orderFor("Later", "next_visit");
     unpaid = await orderFor("Unpaid", "next_visit", { paid: false });
-    earlier = await orderFor("Earlier", "today", { daysAgo: 3 });
-    old = await orderFor("Old", "today", { daysAgo: 31 });
+    earlier = await orderFor("Earlier", "next_visit", { daysAgo: 1 });
+    await query(
+      `INSERT INTO giniflow_visit_events (visit_id, status, actor_role, meta)
+       VALUES ($1, 'doctor_done', 'mo_sd',
+               '{"source": "consult_finalize", "consultation_id": 1}'::jsonb)`,
+      [earlier.visit],
+    );
+    ({ day: earlierDay } = await one(
+      `SELECT visit_date::text AS day FROM giniflow_visits WHERE id = $1`,
+      [earlier.visit],
+    ));
   });
 
   test.afterAll(async () => tearDown(ids));
@@ -75,10 +85,19 @@ test.describe.serial("G234 paid tests with no sample stay pending in the lab", (
     expect(await pendingIn(unpaid)).toBeUndefined();
   });
 
-  test("3. a paid test from an earlier day stays for 30 days", async () => {
-    expect((await pendingIn(earlier)).fromDate).toBeTruthy();
-    expect(await pendingIn(old)).toBeUndefined();
-  });
+  for (const urgency of ["today", "next_visit"])
+    test(`3. an uncollected ${urgency} test shows on its own date, not today`, async () => {
+      await query(`UPDATE giniflow_lab_orders SET urgency = $2 WHERE id = $1`, [
+        earlier.id,
+        urgency,
+      ]);
+      const idsIn = async (day) =>
+        (await queue("processing", day)).uncollected.map((row) => row.orderId);
+      expect(await pendingIn(earlier)).toBeUndefined();
+      expect(await idsIn(ids.day)).not.toContain(earlier.id);
+      expect(await pendingIn(earlier, earlierDay)).toBeTruthy();
+      expect(await idsIn(earlierDay)).toContain(earlier.id);
+    });
 
   test("4. the processing room sees them without an action", async () => {
     const { uncollected } = await queue("processing");
@@ -100,7 +119,12 @@ test.describe.serial("G234 paid tests with no sample stay pending in the lab", (
       await expect(card.getByRole("button", { name: "Start collection" })).toHaveCount(
         room === "collection" ? 1 : 0,
       );
-      await page.screenshot({ path: `e2e/.artifacts/G234-${room}.png`, fullPage: true });
+      await expect(group.getByText(earlier.name)).toHaveCount(0);
+      await gotoReady(page, `/giniflow/station/lab/${room}?date=${earlierDay}`, () =>
+        group.getByText(earlier.name),
+      );
+      await expect(group.getByText(later.name)).toHaveCount(0);
+      await page.screenshot({ path: `e2e/.artifacts/G234-${room}.png` });
     }
   });
 
@@ -116,7 +140,7 @@ test.describe.serial("G234 paid tests with no sample stay pending in the lab", (
       await advance(order, "drawing");
       await advance(order, "sample_sent");
       expect(await orderRow(order)).toEqual({ urgency: "today", sample_status: "sample_sent" });
-      const bench = await queue("processing");
+      const bench = await queue("processing", order === earlier ? earlierDay : ids.day);
       expect(bench.sent.some((row) => row.orderId === order.id)).toBe(true);
       expect(bench.uncollected.some((row) => row.orderId === order.id)).toBe(false);
     }

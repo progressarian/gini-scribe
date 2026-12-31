@@ -77,29 +77,9 @@ export async function openTestVisitIds(db, day) {
   return rows.map((row) => row.id);
 }
 
-const LAB_PAYMENT_CLEARED_SQL = (o) => `${o}.payment_status IN ('paid', 'claim_approved')`;
-
 export const PAID_LATER_ORDER_SQL = (o) =>
   `(${o}.urgency <> 'today' AND ${o}.sample_status IN ('paid', 'drawing')
-    AND ${LAB_PAYMENT_CLEARED_SQL(o)})`;
-
-export async function unfinishedPaidLabOrderIds(db, day) {
-  const { rows } = await db.query(
-    `SELECT o.id
-       FROM giniflow_visits v
-       JOIN giniflow_lab_orders o ON o.visit_id = v.id
-      WHERE $1::date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date
-        AND v.visit_date < $1::date
-        AND v.visit_date >= $1::date - $2::int
-        AND v.current_status NOT IN ('no_show', 'cancelled')
-        AND o.kind = 'lab'
-        AND ${LAB_PAYMENT_CLEARED_SQL("o")}
-        AND (o.urgency = 'today' OR ${PAID_LATER_ORDER_SQL("o")})
-        AND ${CARRIED_ORDER_SQL("o", "$1")}`,
-    [day, LAB_RESULT_FOLLOW_UP_DAYS],
-  );
-  return rows.map((row) => row.id);
-}
+    AND ${o}.payment_status IN ('paid', 'claim_approved'))`;
 
 export async function mayLeaveWithTestsOpen(db, visitId) {
   const { rows } = await db.query(

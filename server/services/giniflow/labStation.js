@@ -16,7 +16,6 @@ import {
   TESTS_OPTIONAL_SQL,
   openTestVisitIds,
   PAID_LATER_ORDER_SQL,
-  unfinishedPaidLabOrderIds,
 } from "./testsHold.js";
 import { LAB_SIDE } from "../../../shared/labRoute.js";
 import { testsDoneCount } from "../../../shared/labTestStates.js";
@@ -381,7 +380,6 @@ export async function getLabQueue(visitDate, q = null, db = pool, { room = null 
   const awaiting =
     !room || room === LAB_ROOMS.COLLECTION ? await awaitingRegistration(visitDate, search, db) : [];
   const carried = await openTestVisitIds(db, visitDate);
-  const unfinishedPaid = await unfinishedPaidLabOrderIds(db, visitDate);
   const { rows: queued } = await db.query(
     `SELECT v.visit_date::text AS visit_date, ${TESTS_OPTIONAL_SQL("v")} AS tests_optional,
             o.id, o.case_no AS lab_no, o.visit_id, o.sample_status, o.payment_status, o.urgency,
@@ -444,8 +442,8 @@ export async function getLabQueue(visitDate, q = null, db = pool, { room = null 
           ORDER BY occurred_at DESC LIMIT 1
        ) last_ev ON TRUE
       WHERE (v.visit_date = $1::date
-             OR (v.id = ANY($3::uuid[]) AND ${CARRIED_ORDER_SQL("o", "$1")})
-             OR o.id = ANY($5::uuid[]))
+             OR (v.id = ANY($3::uuid[]) AND ${CARRIED_ORDER_SQL("o", "$1")}
+                 AND o.sample_status <> ALL($5::text[])))
         AND NOT COALESCE(p.is_blocked, FALSE)
         -- The lab's own work only. A machine test is an order like any other —
         -- it is priced, paid for and waited on — but nothing is drawn for it, so
@@ -469,7 +467,7 @@ export async function getLabQueue(visitDate, q = null, db = pool, { room = null 
           )
         )
       ORDER BY o.created_at`,
-    [visitDate, search, carried, phoneDigits(search), unfinishedPaid],
+    [visitDate, search, carried, phoneDigits(search), UNDRAWN_SAMPLE_STATUSES],
   );
   const rows = queued.filter(
     (r) => r.sample_status !== SENT_OUTSIDE && !(room === LAB_ROOMS.PROCESSING && r.is_outsourced),
@@ -523,8 +521,7 @@ export async function getLabQueue(visitDate, q = null, db = pool, { room = null 
       HOME_FROM_STATUSES.includes(r.sample_status) &&
       (!room || room === LAB_ROOMS.COLLECTION) &&
       !r.cancel_held;
-    const fromDate =
-      carried.includes(r.visit_id) || unfinishedPaid.includes(r.id) ? r.visit_date : null;
+    const fromDate = carried.includes(r.visit_id) ? r.visit_date : null;
     const stillDue = r.tests_optional && !NEVER_CAME.includes(r.current_status);
     const finished = !stillDue && FINISHED.includes(r.current_status);
     return {
