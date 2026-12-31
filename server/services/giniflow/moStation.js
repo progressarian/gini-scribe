@@ -63,6 +63,7 @@ import {
   trackConsultRoom,
 } from "./visitConsults.js";
 import { masterRows } from "../billing/masterCache.js";
+import { CATALOG_NAMES_SQL } from "./labCatalog.js";
 
 export const CLOSEABLE_CATEGORY = "in_control";
 
@@ -828,11 +829,13 @@ async function testUsage(db) {
     return testUsageCache.uses;
   }
   const { rows } = await db.query(
-    `SELECT t.test_name, COUNT(*)::int AS uses
+    `SELECT c.test_name, COUNT(*)::int AS uses
        FROM giniflow_lab_order_tests t
        JOIN giniflow_lab_orders o ON o.id = t.lab_order_id
+       JOIN ${CATALOG_NAMES_SQL} n ON n.name = t.test_name
+       JOIN giniflow_test_catalog c ON c.id = n.test_id
       WHERE o.created_at > NOW() - INTERVAL '90 days'
-      GROUP BY t.test_name`,
+      GROUP BY c.test_name`,
   );
   const uses = new Map(rows.map((u) => [u.test_name, u.uses]));
   if (shared) testUsageCache = { at: Date.now(), uses };

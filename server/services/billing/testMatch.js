@@ -1,4 +1,4 @@
-import { FLAT } from "../giniflow/labCatalog.js";
+import { CATALOG_NAMES_SQL, FLAT } from "../giniflow/labCatalog.js";
 
 const LINKED = String.raw`\y(with|plus|and)\y|\+`;
 
@@ -29,6 +29,9 @@ export const TEST_MATCHES_SQL = (namesExpr) => `
            ${BRACKET_KEYS("c.test_name")} AS brackets, ${WORD_KEY("c.test_name")} AS words
       FROM giniflow_test_catalog c
   ),
+  tm_former AS MATERIALIZED (
+    SELECT n.test_id, n.name, n.flat FROM ${CATALOG_NAMES_SQL} n WHERE n.former
+  ),
   tm_reports AS MATERIALIZED (
     SELECT r.id, ${FLAT("k.name")} AS key
       FROM lab_report_catalog r
@@ -42,7 +45,13 @@ export const TEST_MATCHES_SQL = (namesExpr) => `
     UNION ALL
     SELECT w.name, c.id, 1 FROM tm_want w JOIN tm_cat c ON c.test_name = w.name
     UNION ALL
+    SELECT w.name, f.test_id, 1 FROM tm_want w JOIN tm_former f ON f.name = w.name
+    UNION ALL
     SELECT w.name, c.id, 2 FROM tm_want w JOIN tm_cat c ON c.is_active AND c.flat = w.flat
+    UNION ALL
+    SELECT w.name, f.test_id, 2 FROM tm_want w
+      JOIN tm_former f ON f.flat = w.flat
+      JOIN tm_cat c ON c.id = f.test_id AND c.is_active
     UNION ALL
     SELECT w.name, c.id, 3 FROM tm_want w
       JOIN tm_cat c ON c.is_active

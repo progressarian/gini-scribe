@@ -1,6 +1,6 @@
 import pool from "../../config/db.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
-import { FLAT, reportIdsFor } from "../giniflow/labCatalog.js";
+import { CATALOG_NAMES_SQL, FLAT, reportIdsFor } from "../giniflow/labCatalog.js";
 import { writeLabAudit } from "./audit.js";
 
 const LINKS = Object.freeze({
@@ -97,8 +97,8 @@ export async function testSampleTypesByName(names, db = pool) {
   const { rows } = await db.query(
     `SELECT w.name, l.sample_type_id
        FROM unnest($1::text[]) AS w(name)
-       JOIN giniflow_test_catalog c
-         ON c.is_active AND ${FLAT("c.test_name")} = ${FLAT("w.name")}
+       JOIN ${CATALOG_NAMES_SQL} n ON n.flat = ${FLAT("w.name")}
+       JOIN giniflow_test_catalog c ON c.id = n.test_id AND c.is_active
        JOIN lab_test_sample_types l ON l.test_id = c.id
        JOIN lab_sample_types t ON t.id = l.sample_type_id AND t.is_active`,
     [names],
@@ -168,10 +168,11 @@ export function setTestSampleTypes(testId, sampleTypeIds, actorId, db = pool) {
 
 export async function catalogTestIdByName(client, testName) {
   const { rows } = await client.query(
-    `SELECT id FROM giniflow_test_catalog
-      WHERE is_active AND COALESCE(category, 'lab') = 'lab'
-        AND ${FLAT("test_name")} = ${FLAT("$1")}
-      ORDER BY (test_name = $1) DESC, id
+    `SELECT c.id
+       FROM ${CATALOG_NAMES_SQL} n
+       JOIN giniflow_test_catalog c ON c.id = n.test_id
+      WHERE c.is_active AND COALESCE(c.category, 'lab') = 'lab' AND n.flat = ${FLAT("$1")}
+      ORDER BY (n.name = $1) DESC, c.id
       LIMIT 1`,
     [testName],
   );

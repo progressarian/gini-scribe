@@ -1,7 +1,7 @@
 import pool from "../../config/db.js";
 import { MACHINE_SOURCE, ORDER_SEND_DRIVERS, orderCodesOf } from "../../../shared/labBridge.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
-import { FLAT, catalogRowsFor } from "../giniflow/labCatalog.js";
+import { CATALOG_NAMES_SQL, FLAT, catalogRowsFor } from "../giniflow/labCatalog.js";
 import { writeLabAudit } from "../labLabels/audit.js";
 
 const OFFLINE_COPY_WINDOW = "2 days";
@@ -33,7 +33,8 @@ async function rulesByName(names, db) {
   const { rows } = await db.query(
     `SELECT DISTINCT ON (w.name) w.name, r.model_ids
        FROM unnest($1::text[]) AS w(name)
-       JOIN giniflow_test_catalog c ON c.is_active AND ${FLAT("c.test_name")} = ${FLAT("w.name")}
+       JOIN ${CATALOG_NAMES_SQL} n ON n.flat = ${FLAT("w.name")}
+       JOIN giniflow_test_catalog c ON c.id = n.test_id AND c.is_active
        JOIN lab_test_machines r ON r.test_id = c.id
       ORDER BY w.name, (c.test_name = w.name) DESC, c.id`,
     [names],

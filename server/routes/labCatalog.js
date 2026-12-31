@@ -11,6 +11,7 @@ import {
   labLinkReportSchema,
   labMoveFieldSchema,
   labRemoveFieldSchema,
+  labRenameTestSchema,
   labRangesSchema,
   labReportSearchSchema,
   labResultsAsFileSchema,
@@ -25,6 +26,7 @@ import {
   linkReport,
   moveField,
   removeField,
+  renameTest,
   replaceRanges,
   searchReports,
   setFieldPrint,
@@ -70,6 +72,15 @@ router.get(
   "/lab-catalog/tests/:catalogId/history",
   gate,
   route("Lab catalogue history", (req) => readHistory(req.params.catalogId)),
+);
+
+router.put(
+  "/lab-catalog/tests/:catalogId/name",
+  gate,
+  validate(labRenameTestSchema),
+  route("Lab catalogue rename test", (req) =>
+    renameTest(req.params.catalogId, req.body, actor(req)),
+  ),
 );
 
 router.put(

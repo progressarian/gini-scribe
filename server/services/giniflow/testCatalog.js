@@ -1,5 +1,6 @@
 import pool from "../../config/db.js";
 import { catalogBasePriceSql } from "../pricing.js";
+import { CATALOG_NAMES_SQL } from "./labCatalog.js";
 
 export const CATEGORIES = ["lab", "machine"];
 export async function addCatalogTest(
@@ -15,17 +16,19 @@ export async function addCatalogTest(
   }
 
   const { rows: existing } = await db.query(
-    `SELECT c.test_name, ${catalogBasePriceSql("c")} AS price, c.gloss, c.is_active, c.category
-       FROM giniflow_test_catalog c
-      WHERE UPPER(c.test_name) = UPPER($1)`,
+    `SELECT c.id, c.test_name, ${catalogBasePriceSql("c")} AS price, c.gloss, c.is_active, c.category
+       FROM ${CATALOG_NAMES_SQL} n
+       JOIN giniflow_test_catalog c ON c.id = n.test_id
+      WHERE UPPER(n.name) = UPPER($1)
+      ORDER BY n.former
+      LIMIT 1`,
     [clean],
   );
   if (existing.length) {
     if (!existing[0].is_active) {
       await db.query(
-        `UPDATE giniflow_test_catalog SET is_active = true, updated_at = NOW()
-          WHERE UPPER(test_name) = UPPER($1)`,
-        [clean],
+        `UPDATE giniflow_test_catalog SET is_active = true, updated_at = NOW() WHERE id = $1`,
+        [existing[0].id],
       );
     }
     return {
@@ -90,13 +93,14 @@ export async function listCatalog(db = pool) {
        LEFT JOIN service_items item ON item.test_catalog_id = c.id AND item.is_active
        LEFT JOIN service_items off ON off.test_catalog_id = c.id AND NOT off.is_active
        LEFT JOIN (
-         SELECT t.test_name,
+         SELECT n.test_id,
                 COUNT(*) AS times_ordered,
                 MAX(o.created_at)::date AS last_ordered
            FROM giniflow_lab_order_tests t
            JOIN giniflow_lab_orders o ON o.id = t.lab_order_id
-          GROUP BY t.test_name
-       ) u ON u.test_name = c.test_name
+           JOIN ${CATALOG_NAMES_SQL} n ON n.name = t.test_name
+          GROUP BY n.test_id
+       ) u ON u.test_id = c.id
       ORDER BY c.is_active DESC, c.test_name`,
   );
   return rows.map((r) => ({
@@ -123,9 +127,6 @@ export async function listCatalog(db = pool) {
   }));
 }
 
-// Renaming is deliberately not here. Orders store the test NAME, so a rename
-// would orphan every line already placed against the old one; retire it and add
-// the correct name instead.
 export async function updateCatalogTest(id, { price, gloss, isActive, category } = {}, db = pool) {
   if (price != null && (!Number.isFinite(Number(price)) || Number(price) < 0)) {
     throw Object.assign(new Error("Price cannot be negative"), { status: 400 });

@@ -5,7 +5,7 @@ import { applyDiscounts } from "./billing/lineDiscounts.js";
 import { isHomeCollectionVisit } from "./giniflow/homeCollection.js";
 import { HOME_COLLECTION_CODE } from "../../shared/billingVocab.js";
 import { paise } from "../../shared/labPayment.js";
-import { FLAT } from "./giniflow/labCatalog.js";
+import { CATALOG_NAMES_SQL, FLAT } from "./giniflow/labCatalog.js";
 import { TEST_MATCHES_SQL } from "./billing/testMatch.js";
 
 const num = (v) => (v === null || v === undefined ? null : Number(v));
@@ -38,17 +38,18 @@ async function billedTestPrices(testNames, schemeCode, db, date) {
 
   const { rows } = await db.query(
     `WITH m AS (${TEST_MATCHES_SQL("$1::text[]")})
-     SELECT DISTINCT ON (c.test_name)
-            c.test_name, i.id AS item_id, i.test_catalog_id = c.id AS own_item,
+     SELECT DISTINCT ON (n.name)
+            n.name AS test_name, i.id AS item_id, i.test_catalog_id = c.id AS own_item,
             COALESCE(i.base_price, c.price) AS base,
             CASE WHEN i.id IS NULL OR $2::text IS NULL THEN NULL
                  ELSE ${categoryRateSql("i.id", "$2", "$3")} END AS scheme
-       FROM giniflow_test_catalog c
-       LEFT JOIN m ON m.test_name = c.test_name
+       FROM ${CATALOG_NAMES_SQL} n
+       JOIN giniflow_test_catalog c ON c.id = n.test_id
+       LEFT JOIN m ON m.test_name = n.name
        LEFT JOIN service_items i
          ON i.test_catalog_id = COALESCE(m.catalog_id, c.id) AND i.is_active
-      WHERE c.test_name = ANY($1::text[])
-      ORDER BY c.test_name, i.id`,
+      WHERE n.name = ANY($1::text[])
+      ORDER BY n.name, n.former, i.id`,
     [names, schemeCode, date],
   );
   return rows.map((r) => ({
@@ -97,7 +98,10 @@ export async function testCategoriesFor(testNames, db = pool) {
   const names = [...new Set((testNames || []).filter(Boolean))];
   if (!names.length) return {};
   const { rows } = await db.query(
-    `SELECT test_name, category FROM giniflow_test_catalog WHERE test_name = ANY($1::text[])`,
+    `SELECT n.name AS test_name, c.category
+       FROM ${CATALOG_NAMES_SQL} n
+       JOIN giniflow_test_catalog c ON c.id = n.test_id
+      WHERE n.name = ANY($1::text[])`,
     [names],
   );
   return Object.fromEntries(rows.map((r) => [r.test_name, r.category || "lab"]));
@@ -133,9 +137,9 @@ export async function testPricesForVisit(visitId, testNames, db = pool) {
   const { rows } = await db.query(
     `SELECT DISTINCT ON (w.name) w.name AS wanted, c.test_name
        FROM unnest($1::text[]) AS w(name)
-       JOIN giniflow_test_catalog c
-         ON UPPER(c.test_name) = UPPER(w.name) AND COALESCE(c.is_active, TRUE)
-      ORDER BY w.name, c.test_name`,
+       JOIN ${CATALOG_NAMES_SQL} n ON UPPER(n.name) = UPPER(w.name)
+       JOIN giniflow_test_catalog c ON c.id = n.test_id AND COALESCE(c.is_active, TRUE)
+      ORDER BY w.name, n.former, c.test_name`,
     [wanted],
   );
   if (!rows.length) return {};
@@ -173,11 +177,11 @@ export async function withHomeDiscount(visitId, priceOf, db = pool, date = india
   if (!rules.length) return priceOf;
   const rule = { ...rules[0], applies_per: "line" };
   const { rows: items } = await db.query(
-    `SELECT c.test_name, i.id, i.subgroup_id, sg.group_id
-       FROM giniflow_test_catalog c
-       JOIN service_items i ON i.test_catalog_id = c.id AND i.is_active
+    `SELECT n.name AS test_name, i.id, i.subgroup_id, sg.group_id
+       FROM ${CATALOG_NAMES_SQL} n
+       JOIN service_items i ON i.test_catalog_id = n.test_id AND i.is_active
        JOIN service_subgroups sg ON sg.id = i.subgroup_id
-      WHERE c.test_name = ANY($1::text[])`,
+      WHERE n.name = ANY($1::text[])`,
     [names],
   );
   const out = { ...priceOf };

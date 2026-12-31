@@ -1,5 +1,7 @@
 import pool from "../../config/db.js";
-import { FLAT } from "../giniflow/labCatalog.js";
+import { masterChanged } from "../billing/masterCache.js";
+import { CATALOG_NAMES_SQL, FLAT } from "../giniflow/labCatalog.js";
+import { clearMachineCache } from "../giniflow/machineCatalog.js";
 import { rangeProblems } from "../../../shared/labCatalogRules.js";
 import { formulaInputs, formulaSyntaxError } from "../../../shared/labFormula.js";
 import { formatDateTime } from "../../../shared/dateFormat.js";
@@ -136,6 +138,82 @@ export function createAndLinkReport(catalogId, { name, expectedUpdatedAt }, acto
     await setLink(client, test, rows[0], actorId);
     return { linked: rows[0].name, reportId: String(rows[0].id) };
   });
+}
+
+async function refuseTakenTestName(client, test, name) {
+  const { rows } = await client.query(
+    `SELECT ${FLAT("$2::text")} AS flat,
+            (SELECT json_build_object('name', c.test_name, 'former', n.former)
+               FROM ${CATALOG_NAMES_SQL} n JOIN giniflow_test_catalog c ON c.id = n.test_id
+              WHERE n.flat = ${FLAT("$2::text")} AND n.test_id <> $1
+              ORDER BY n.former LIMIT 1) AS other_test,
+            (SELECT i.code || ' — ' || i.name
+               FROM service_item_aliases a JOIN service_items i ON i.id = a.service_item_id
+              WHERE a.flat_name = ${FLAT("$2::text")} AND i.is_active
+                AND i.test_catalog_id IS DISTINCT FROM $1 LIMIT 1) AS billed_as,
+            (SELECT s.name FROM flow_step_catalog s
+              WHERE s.machine
+                AND EXISTS (SELECT 1 FROM unnest(s.bill_names || s.order_test_name) b
+                             WHERE ${FLAT("b")} = ${FLAT("$2::text")})
+                AND NOT EXISTS (SELECT 1 FROM unnest(s.bill_names || s.order_test_name) b
+                                 WHERE ${FLAT("b")} = ${FLAT("$3::text")})
+              LIMIT 1) AS machine`,
+    [test.id, name, test.test_name],
+  );
+  const { flat, other_test: other, billed_as: billedAs, machine } = rows[0];
+  if (!flat) throw fail(400, "The name needs at least one letter or digit");
+  if (other?.former) throw fail(409, `"${name}" is an earlier name of the test "${other.name}"`);
+  if (other) throw fail(409, `A test called "${other.name}" already exists`);
+  if (billedAs) throw fail(409, `"${name}" is already billed as ${billedAs}`);
+  if (machine) throw fail(409, `"${name}" already belongs to the machine ${machine}`);
+}
+
+async function renameInSettings(client, before, after) {
+  await client.query(
+    `UPDATE giniflow_test_panels SET test_names = array_replace(test_names, $1, $2)
+      WHERE $1 = ANY(test_names)`,
+    [before, after],
+  );
+  await client.query(
+    `UPDATE flow_step_catalog
+        SET order_test_name = CASE WHEN ${FLAT("order_test_name")} = ${FLAT("$1::text")}
+                                   THEN $2 ELSE order_test_name END,
+            bill_names = ARRAY(SELECT DISTINCT unnest(bill_names || ARRAY[$1::text, $2::text]))
+      WHERE machine
+        AND EXISTS (SELECT 1 FROM unnest(bill_names || order_test_name) b
+                     WHERE ${FLAT("b")} = ${FLAT("$1::text")})`,
+    [before, after],
+  );
+}
+
+export async function renameTest(catalogId, { name, expectedUpdatedAt }, actorId, db = pool) {
+  const next = name.replace(/\s+/g, " ").trim();
+  const result = await inTransaction(db, async (client) => {
+    const test = await lockCatalogTest(client, catalogId);
+    await refuseIfStale(client, test, expectedUpdatedAt, "link");
+    if (next === test.test_name) return { name: next };
+    await refuseTakenTestName(client, test, next);
+    await client.query(
+      `UPDATE giniflow_test_catalog SET test_name = $2, updated_at = NOW() WHERE id = $1`,
+      [test.id, next],
+    );
+    await renameInSettings(client, test.test_name, next);
+    await audit(
+      client,
+      actorId,
+      "link",
+      test.id,
+      "rename",
+      { test_name: test.test_name },
+      { test_name: next },
+    );
+    return { name: next };
+  }).catch((e) => {
+    throw e.code === "23505" ? fail(409, `A test called "${next}" already exists`) : e;
+  });
+  clearMachineCache();
+  masterChanged();
+  return result;
 }
 
 export function setResultsAsFile(catalogId, { value, expectedUpdatedAt }, actorId, db = pool) {

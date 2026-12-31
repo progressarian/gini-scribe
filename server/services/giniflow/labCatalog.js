@@ -3,6 +3,16 @@ import { rangeText } from "../../../shared/labFormula.js";
 
 export const FLAT = (col) => `lower(regexp_replace(${col}, '[^a-zA-Z0-9]+', '', 'g'))`;
 
+export const CATALOG_NAMES_SQL = `(
+  SELECT c.id AS test_id, c.test_name AS name, ${FLAT("c.test_name")} AS flat, FALSE AS former
+    FROM giniflow_test_catalog c
+  UNION ALL
+  SELECT DISTINCT c.id, a.before->>'test_name', ${FLAT("a.before->>'test_name'")}, TRUE
+    FROM lab_catalog_audit a
+    JOIN giniflow_test_catalog c ON c.id::text = a.entity_id
+   WHERE a.entity = 'link' AND a.action = 'rename' AND a.before->>'test_name' <> c.test_name
+)`;
+
 const REPORT_MATCH_CTES = `
 want AS (
   SELECT ordered.name AS ordered_test, ${FLAT("ordered.name")} AS key
@@ -11,7 +21,8 @@ want AS (
 hits AS (
   SELECT w.ordered_test, c.lab_report_id AS report_id, 0 AS tier
     FROM want w
-    JOIN giniflow_test_catalog c ON c.lab_report_id IS NOT NULL AND ${FLAT("c.test_name")} = w.key
+    JOIN ${CATALOG_NAMES_SQL} n ON n.flat = w.key
+    JOIN giniflow_test_catalog c ON c.id = n.test_id AND c.lab_report_id IS NOT NULL
   UNION
   SELECT w.ordered_test, r.id, 1
     FROM want w
@@ -114,8 +125,8 @@ export async function catalogIdsFor(tests, db = pool) {
   const { rows } = await db.query(
     `SELECT DISTINCT ON (ordered.name) ordered.name, c.id
        FROM unnest($1::text[]) AS ordered(name)
-       JOIN giniflow_test_catalog c
-         ON c.is_active AND ${FLAT("c.test_name")} = ${FLAT("ordered.name")}
+       JOIN ${CATALOG_NAMES_SQL} n ON n.flat = ${FLAT("ordered.name")}
+       JOIN giniflow_test_catalog c ON c.id = n.test_id AND c.is_active
       ORDER BY ordered.name, (c.test_name = ordered.name) DESC, c.id`,
     [tests],
   );

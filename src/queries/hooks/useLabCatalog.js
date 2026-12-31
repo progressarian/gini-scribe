@@ -47,6 +47,9 @@ function useCatalogWrite(request) {
   });
 }
 
+export const useRenameTest = () =>
+  useCatalogWrite(({ catalogId, ...body }) => api.put(`${BASE}/tests/${catalogId}/name`, body));
+
 export const useLinkReport = () =>
   useCatalogWrite(({ catalogId, ...body }) => api.put(`${BASE}/tests/${catalogId}/report`, body));
 

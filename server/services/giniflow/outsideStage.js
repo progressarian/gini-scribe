@@ -1,6 +1,6 @@
 import pool from "../../config/db.js";
 import { SENT_OUTSIDE } from "../../../shared/labStages.js";
-import { FLAT } from "./labCatalog.js";
+import { CATALOG_NAMES_SQL, FLAT } from "./labCatalog.js";
 import { IST_TODAY } from "./statusEngine.js";
 import { LIVE_LAB_CASE_SQL } from "./testsHold.js";
 
@@ -9,8 +9,8 @@ export const CASE_LOOKBACK_DAYS = 30;
 const BATCH_SIZE = 100;
 
 const OUTSIDE_NAMES_SQL = `
-  SELECT ${FLAT("c.test_name")} AS flat
-    FROM service_items i JOIN giniflow_test_catalog c ON c.id = i.test_catalog_id
+  SELECT n.flat
+    FROM service_items i JOIN ${CATALOG_NAMES_SQL} n ON n.test_id = i.test_catalog_id
    WHERE i.is_active AND i.is_outsourced
   UNION
   SELECT a.flat_name

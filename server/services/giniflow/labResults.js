@@ -16,7 +16,13 @@ import { ORDER_HOME_COLLECTED_SQL } from "./homeCollection.js";
 import { RELEASE_APPROVED_SQL } from "./reportRelease.js";
 import { RELEASE_PAYMENT_PENDING } from "../../../shared/reportRelease.js";
 import { syncBiomarkersFromLatestLabs } from "../healthray/db.js";
-import { catalogIdsFor, catalogRowsFor, catalogTestsByIds, patientFor } from "./labCatalog.js";
+import {
+  CATALOG_NAMES_SQL,
+  catalogIdsFor,
+  catalogRowsFor,
+  catalogTestsByIds,
+  patientFor,
+} from "./labCatalog.js";
 import {
   computeFormulas,
   formulaInputs,
@@ -174,7 +180,8 @@ export async function fileOnlyTests(tests, db = pool) {
   const { rows } = await db.query(
     `SELECT ordered.name
        FROM unnest($1::text[]) AS ordered(name)
-       JOIN giniflow_test_catalog c ON lower(c.test_name) = lower(ordered.name)
+       JOIN ${CATALOG_NAMES_SQL} n ON lower(n.name) = lower(ordered.name)
+       JOIN giniflow_test_catalog c ON c.id = n.test_id
       WHERE c.results_as_file AND c.is_active`,
     [tests],
   );

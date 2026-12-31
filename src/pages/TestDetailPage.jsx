@@ -22,6 +22,7 @@ import {
   ReportBar,
   SetUpResults,
 } from "./testDetail/ResultFieldsEditor";
+import RenameTest from "./testDetail/RenameTest";
 import { formatDateTime } from "../../shared/dateFormat.js";
 
 const TABS = [
@@ -42,6 +43,7 @@ const STATION_LABEL = { lab: "Lab", machine: "Machine" };
 
 const ENTITY_LABEL = {
   link: "Result report link",
+  name: "Test name",
   report: "Report",
   field: "Field",
   ranges: "Ranges",
@@ -103,6 +105,7 @@ function changeText(entry) {
   const before = entry.before || {};
   const after = entry.after || {};
   const subject = entry.subject || "a field";
+  if (entry.action === "rename") return `${before.test_name} → ${after.test_name}`;
   if (entry.entity === "link") {
     if (entry.action === "file_only") return "Marked: results come as a file";
     if (entry.action === "fields") return "Switched back to result fields";
@@ -468,7 +471,9 @@ function HistoryTab({ catalogId }) {
               <td data-label="Who">
                 {h.actor || (h.action === "backfill" ? "System (setup)" : "—")}
               </td>
-              <td data-label="What">{ENTITY_LABEL[h.entity] || h.entity}</td>
+              <td data-label="What">
+                {ENTITY_LABEL[h.action === "rename" ? "name" : h.entity] || h.entity}
+              </td>
               <td data-label="Change">{changeText(h)}</td>
             </tr>
           ))}
@@ -540,6 +545,7 @@ export default function TestDetailPage() {
           </InfoTip>
           <span className="fset__count">{STATION_LABEL[test.station] || test.station}</span>
           <StatusPill active={test.active} />
+          {canEdit ? <RenameTest test={test} /> : null}
         </div>
         <div className="set__tabs tdet__tabs" role="tablist" aria-label="Test sections">
           {TABS.map((t) => (

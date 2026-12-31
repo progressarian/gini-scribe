@@ -2488,6 +2488,11 @@ export const labLinkReportSchema = z.object({
   expectedUpdatedAt: labStamp,
 });
 
+export const labRenameTestSchema = z.object({
+  name: z.string().trim().min(2, "Give the test a name").max(120),
+  expectedUpdatedAt: labStamp,
+});
+
 export const labUnlinkReportSchema = z.object({ expectedUpdatedAt: labStamp });
 
 export const labCreateReportSchema = z.object({
