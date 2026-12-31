@@ -337,7 +337,7 @@
 }
 
 .home__appt-chip:active {
-  transform: scale(0.97);
+  opacity: 0.8;
 }
 
 .home__appt-chip--active {

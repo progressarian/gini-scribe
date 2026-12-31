@@ -138,6 +138,11 @@
   white-space: nowrap;
   cursor: pointer;
 }
+.tab-btn:not(.tab-btn--nested)::before {
+  content: "";
+  position: absolute;
+  inset: -1px -8px;
+}
 .tab-btn__icon {
   flex-shrink: 0;
 }

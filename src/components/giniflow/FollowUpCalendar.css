@@ -175,13 +175,11 @@
   transition:
     background 0.12s,
     border-color 0.12s,
-    transform 0.12s,
     box-shadow 0.12s;
 }
 .fu-cal__day:hover:not(:disabled) {
   border-color: var(--fu-blu);
   box-shadow: 0 2px 8px -2px rgba(37, 99, 235, 0.35);
-  transform: translateY(-1px);
 }
 .fu-cal__day:focus-visible {
   outline: 2px solid var(--fu-blu);

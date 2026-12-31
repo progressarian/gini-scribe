@@ -18,12 +18,11 @@
       border-color var(--motion-base) var(--motion-ease),
       color var(--motion-base) var(--motion-ease),
       box-shadow var(--motion-base) var(--motion-ease),
-      opacity var(--motion-base) var(--motion-ease),
-      scale var(--motion-fast) var(--motion-ease);
+      opacity var(--motion-fast) var(--motion-ease);
   }
 
   :where(button, [role="button"]):where(:not(:disabled, [aria-disabled="true"])):active {
-    scale: 0.97;
+    opacity: 0.8;
   }
 
   :where(input, select, textarea) {

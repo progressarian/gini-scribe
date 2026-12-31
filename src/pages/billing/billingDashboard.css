@@ -564,9 +564,6 @@
   color: var(--ui-accent);
   cursor: pointer;
 }
-.bdash-page .bdash-tile__more:active {
-  scale: none;
-}
 .bdash-page .bdash-tile__more::after {
   content: "";
   position: absolute;
