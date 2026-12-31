@@ -240,6 +240,9 @@ const UNREACHABLE_GROUPS = [
   },
 ];
 
+const leftUncollected = ({ source, row }) =>
+  source === "giniflow" && row.paid && row.leftFloor && row.sampleStatus === "paid";
+
 const SENT_LIST = {
   key: "sent",
   label: "Waiting for the lab to receive them",
@@ -269,6 +272,8 @@ const DONE_SPLIT = [
     holds: (r) => !r.onFloor,
   },
 ];
+
+const UNCOLLECTED_GROUP = groupsFor(LAB_ROOMS.COLLECTION)[0];
 
 const GROUP_TO_STAGE = BUCKET_TO_STAGE;
 
@@ -1449,6 +1454,7 @@ export default function LabRoom({ room = null }) {
   // handed on. Both are the collection room's, and both are read-only.
   const awaiting = data?.awaiting || [];
   const doneHere = data?.doneHere || [];
+  const uncollected = data?.uncollected || [];
   // The three-way split of a finished patient — still on the floor, lab-only,
   // gone home — is a statement about who downstream is waiting on the report.
   // The collection room's last column is samples it has SENT, where nothing has
@@ -1463,6 +1469,8 @@ export default function LabRoom({ room = null }) {
       .filter((r) => !gatedOnThePatient || r.collectable)
       .map((row) => ({ source: "healthray", row })),
   ].sort(byTimeAsc);
+  const toCallNow = toCall.filter((r) => !leftUncollected(r));
+  const leftPaid = toCall.filter(leftUncollected);
   const unreachable = gatedOnThePatient
     ? hrFirst
         .filter((r) => !r.collectable)
@@ -1898,7 +1906,7 @@ export default function LabRoom({ room = null }) {
   const resizable = showsEntry && showsLast;
   const nothingToShow =
     !(filter === "all" ? visibleTotal : filterCounts[filter]) &&
-    !(showsEntry && awaiting.length) &&
+    !(showsEntry && (awaiting.length || uncollected.length)) &&
     !(showsLast && doneHere.length);
   const showSections = data && !waiting && !homeView && !nothingToShow;
 
@@ -2181,16 +2189,50 @@ export default function LabRoom({ room = null }) {
                         tone="entry"
                         title={rooming.firstLabel}
                         count={toCall.length}
-                        action={statusToggle("entry", toCall.length + unreachable.length > 0)}
+                        action={statusToggle(
+                          "entry",
+                          toCall.length + unreachable.length + uncollected.length > 0,
+                        )}
                       >
-                        {toCall.length ? (
+                        {toCallNow.length ? (
                           <ul className="pt-list">
-                            {toCall.map((r) =>
+                            {toCallNow.map((r) =>
                               queueRow(r, FIRST_GROUP, false, showsStatus("entry")),
                             )}
                           </ul>
                         ) : (
                           <LabEmpty icon={roomIcons.first} title={rooming.firstEmpty} />
+                        )}
+
+                        {!!leftPaid.length && (
+                          <LabGroup
+                            icon={UserX}
+                            title="Paid, patient left — sample not marked collected"
+                            hint="If the sample was taken, tap Start collection, then Send to lab. If it was not taken, call the patient back."
+                            count={leftPaid.length}
+                          >
+                            {leftPaid.map((r) =>
+                              queueRow(r, FIRST_GROUP, false, showsStatus("entry")),
+                            )}
+                          </LabGroup>
+                        )}
+
+                        {!!uncollected.length && (
+                          <LabGroup
+                            icon={UserX}
+                            title="Paid — sample not marked collected"
+                            hint="These tests are paid, but the collection room has not recorded a sample. If you already have the tube, ask them to mark it collected and send it."
+                            count={uncollected.length}
+                          >
+                            {uncollected.map((row) => (
+                              <LabCard
+                                key={row.orderId}
+                                order={row}
+                                group={UNCOLLECTED_GROUP}
+                                showStatus={showsStatus("entry")}
+                              />
+                            ))}
+                          </LabGroup>
                         )}
 
                         {UNREACHABLE_GROUPS.map((g) => {

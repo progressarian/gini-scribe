@@ -45,6 +45,7 @@ import {
   waitText,
 } from "./labDisplay";
 import { SENT_OUTSIDE, rungFor } from "../../../../shared/labStages.js";
+import { testUrgencyLabel } from "../../../../shared/testUrgency.js";
 
 const UPLOAD_WAIT_AMBER = 15;
 const UNCOLLECTED_WAIT_AMBER = 60;
@@ -303,6 +304,11 @@ export function LabCard({
             <span className="badge b-grn">Uploaded {clock(order.uploadedAt)}</span>
           )}
           <HomeCollectionTag row={order} />
+          {order.urgency !== "today" && (
+            <span className="badge b-ink">
+              Ordered for {testUrgencyLabel(order.urgency).toLowerCase()}
+            </span>
+          )}
         </>
       }
       meta={[

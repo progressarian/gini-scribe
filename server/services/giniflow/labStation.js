@@ -15,6 +15,8 @@ import {
   CARRIED_ORDER_SQL,
   TESTS_OPTIONAL_SQL,
   openTestVisitIds,
+  PAID_LATER_ORDER_SQL,
+  unfinishedPaidLabOrderIds,
 } from "./testsHold.js";
 import { LAB_SIDE } from "../../../shared/labRoute.js";
 import { testsDoneCount } from "../../../shared/labTestStates.js";
@@ -32,7 +34,13 @@ import { t as clipText } from "../../utils/helpers.js";
 import { extractInBackground, promoteLabReport } from "./promote.js";
 import { notifyReportReady, notifyReportReadyQuietly } from "../patientApp/reportLinks.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../../config/storage.js";
-import { cancelPauseTx, pauseVisitTx, resumeVisitTx, visitIsOpen } from "./statusEngine.js";
+import {
+  cancelPauseTx,
+  pauseVisitTx,
+  reopenResultsForNewOrder,
+  resumeVisitTx,
+  visitIsOpen,
+} from "./statusEngine.js";
 import { advanceMachineTest } from "./machineStation.js";
 import { TEAM_NOTE_SQL } from "./orderNotes.js";
 import {
@@ -373,6 +381,7 @@ export async function getLabQueue(visitDate, q = null, db = pool, { room = null 
   const awaiting =
     !room || room === LAB_ROOMS.COLLECTION ? await awaitingRegistration(visitDate, search, db) : [];
   const carried = await openTestVisitIds(db, visitDate);
+  const unfinishedPaid = await unfinishedPaidLabOrderIds(db, visitDate);
   const { rows: queued } = await db.query(
     `SELECT v.visit_date::text AS visit_date, ${TESTS_OPTIONAL_SQL("v")} AS tests_optional,
             o.id, o.case_no AS lab_no, o.visit_id, o.sample_status, o.payment_status, o.urgency,
@@ -435,17 +444,15 @@ export async function getLabQueue(visitDate, q = null, db = pool, { room = null 
           ORDER BY occurred_at DESC LIMIT 1
        ) last_ev ON TRUE
       WHERE (v.visit_date = $1::date
-             OR (v.id = ANY($3::uuid[]) AND ${CARRIED_ORDER_SQL("o", "$1")}))
+             OR (v.id = ANY($3::uuid[]) AND ${CARRIED_ORDER_SQL("o", "$1")})
+             OR o.id = ANY($5::uuid[]))
         AND NOT COALESCE(p.is_blocked, FALSE)
         -- The lab's own work only. A machine test is an order like any other —
         -- it is priced, paid for and waited on — but nothing is drawn for it, so
         -- on this queue it would be a card asking a phlebotomist to take a
         -- sample that does not exist (36-MACHINE-TEST-STATION-PLAN.md §2.7).
         AND o.kind = 'lab'
-        -- Only today's tests are today's work (brief §2.3 trigger 2). A test
-        -- ordered for the next visit would otherwise sit here as a sample that
-        -- never arrives.
-        AND o.urgency = 'today'
+        AND (o.urgency = 'today' OR ${PAID_LATER_ORDER_SQL("o")})
         AND ${NOT_OUTSIDE_REMOVED_SQL("order", "o.id::text")}
         -- No sample to take from a patient who never arrived or has gone home.
         AND v.current_status NOT IN ('no_show', 'cancelled')
@@ -462,7 +469,7 @@ export async function getLabQueue(visitDate, q = null, db = pool, { room = null 
           )
         )
       ORDER BY o.created_at`,
-    [visitDate, search, carried, phoneDigits(search)],
+    [visitDate, search, carried, phoneDigits(search), unfinishedPaid],
   );
   const rows = queued.filter(
     (r) => r.sample_status !== SENT_OUTSIDE && !(room === LAB_ROOMS.PROCESSING && r.is_outsourced),
@@ -516,7 +523,8 @@ export async function getLabQueue(visitDate, q = null, db = pool, { room = null 
       HOME_FROM_STATUSES.includes(r.sample_status) &&
       (!room || room === LAB_ROOMS.COLLECTION) &&
       !r.cancel_held;
-    const fromDate = carried.includes(r.visit_id) ? r.visit_date : null;
+    const fromDate =
+      carried.includes(r.visit_id) || unfinishedPaid.includes(r.id) ? r.visit_date : null;
     const stillDue = r.tests_optional && !NEVER_CAME.includes(r.current_status);
     const finished = !stillDue && FINISHED.includes(r.current_status);
     return {
@@ -587,6 +595,7 @@ export async function getLabQueue(visitDate, q = null, db = pool, { room = null 
       savedCopyCount: r.saved_copy_count,
       visitDate: r.visit_date,
       finished,
+      leftFloor: FINISHED.includes(r.current_status),
       station: FINISHED.includes(r.current_status)
         ? STATUS_LABEL[r.current_status] || r.current_status
         : COLUMN_NAME[columnForStatus(r.current_status)] ||
@@ -602,6 +611,12 @@ export async function getLabQueue(visitDate, q = null, db = pool, { room = null 
   });
 
   const by = (b) => orders.filter((o) => o.bucket === b);
+  const uncollected =
+    room === LAB_ROOMS.PROCESSING
+      ? by("pending")
+          .filter((o) => o.paid)
+          .map((o) => ({ ...o, nextAction: null }))
+      : [];
 
   const unified = [...orders.map(unifiedFromOrder), ...floorHealthray.map(unifiedFromCase)];
   const unifiedCounts = LAB_STAGES.reduce(
@@ -624,6 +639,7 @@ export async function getLabQueue(visitDate, q = null, db = pool, { room = null 
     group: "all",
     room,
     awaiting,
+    uncollected,
     doneHere: doneHereFor(unified, room),
     counts: groupCounts,
     bucketCounts,
@@ -1152,6 +1168,15 @@ export async function cancelDrawing(
 
 const SENDS_FROM_THE_BENCH = ["sample_sent", SENT_OUTSIDE];
 
+async function makeTodaysTest(client, orderId) {
+  const { rows } = await client.query(
+    `UPDATE giniflow_lab_orders SET urgency = 'today'
+      WHERE id = $1 AND urgency <> 'today' RETURNING visit_id`,
+    [orderId],
+  );
+  if (rows[0]?.visit_id) await reopenResultsForNewOrder(client, rows[0].visit_id);
+}
+
 export async function advanceSample(
   orderId,
   {
@@ -1282,6 +1307,7 @@ export async function advanceSample(
         WHERE id = $1`,
       [orderId, to, reportUrl],
     );
+    if (to === "sample_collected") await makeTodaysTest(client, orderId);
     await client.query(
       `INSERT INTO giniflow_lab_order_events (lab_order_id, track, status, actor_role, actor_id, meta)
        VALUES ($1, 'sample', $2, 'lab', $3, $4)`,
@@ -1741,6 +1767,7 @@ async function markOrderAtHome(client, orderId, { meta, actorId, strict }) {
       WHERE id = $1`,
     [orderId],
   );
+  await makeTodaysTest(client, orderId);
   await client.query(
     `INSERT INTO giniflow_lab_order_events (lab_order_id, track, status, actor_role, actor_id, meta)
      VALUES ($1, 'sample', 'sample_collected', 'lab', $2, $3)`,

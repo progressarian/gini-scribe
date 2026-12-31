@@ -41,6 +41,24 @@
   white-space: nowrap;
 }
 
+.gf.lab-room .station-bar {
+  background: color-mix(in srgb, var(--gini) 12%, white);
+  border-bottom: 2px solid var(--gini);
+}
+.gf.lab-room .station-bar-title,
+.gf.lab-room .station-bar-sub {
+  color: var(--gini-d);
+}
+.gf.lab-room .station-bar-btn {
+  color: var(--gini-d);
+  border-color: var(--gini-b);
+}
+.gf.lab-room .station-bar-btn:hover:not(:disabled) {
+  background: var(--gini-l);
+}
+.gf.lab-room .station-bar-btn:focus-visible {
+  outline-color: var(--gini);
+}
 .gf.lab-room .lab-tabs {
   flex-wrap: nowrap;
   gap: 4px;
