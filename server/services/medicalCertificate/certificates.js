@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
 import { tableReady } from "../slots/readiness.js";
@@ -34,8 +35,7 @@ const requireTable = async (db) => {
 const patientOf = async (patientId, db) => {
   const { rows } = await db.query(
     `SELECT name, sex, file_no, health_id, address,
-            COALESCE(date_part('year', age((NOW() AT TIME ZONE 'Asia/Kolkata')::date, dob))::int,
-                     age) AS age
+            ${patientAgeSql("patients")} AS age
        FROM patients WHERE id = $1`,
     [patientId],
   );

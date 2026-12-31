@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { rangeText } from "../../../shared/labFormula.js";
 
@@ -196,7 +197,7 @@ export async function catalogTestsByIds(ids, { sex = null, ageYears = null } = {
 export async function patientFor(patientId, db = pool, onDate = null) {
   const { rows } = await db.query(
     `SELECT p.sex,
-            COALESCE(p.age, date_part('year', age(p.dob))::int) AS age,
+            ${patientAgeSql("p")} AS age,
             (SELECT v.weight FROM giniflow_vitals v
               WHERE v.patient_id = p.id AND v.weight IS NOT NULL
                 AND (v.recorded_at AT TIME ZONE 'Asia/Kolkata')::date =

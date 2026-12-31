@@ -283,7 +283,7 @@ const keyNumbersFor = (biomarkers) => {
 const SECOND_CONSULT_SQL = `
   SELECT a.id AS appointment_id, a.patient_id, COALESCE(p.name, a.patient_name) AS name,
          COALESCE(p.file_no, a.file_no) AS file_no,
-         COALESCE(a.age, ${patientAgeSql("p")}) AS age, COALESCE(a.sex, p.sex) AS sex,
+         COALESCE(${patientAgeSql("p")}, a.age) AS age, COALESCE(a.sex, p.sex) AS sex,
          a.time_slot, a.status,
          a.visit_type,
          (SELECT COALESCE(od.short_name, od.name)

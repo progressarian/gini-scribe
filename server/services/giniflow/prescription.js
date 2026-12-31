@@ -54,6 +54,57 @@ const withStock = async (items, db) => {
   });
 };
 
+export async function getChartMedicines(
+  patientId,
+  db = pool,
+  { chart = "medications", stoppedBefore = null } = {},
+) {
+  const [{ rows: active }, { rows: external }, { rows: lastUpdatedRows }, { rows: stopped }] =
+    await Promise.all([
+      db.query(
+        `SELECT m.id, m.name, m.pharmacy_match, m.composition, m.dose, m.frequency, m.timing,
+                m.timing_category, m.time_of_day::text AS time_of_day, m.times_of_day, m.route,
+                m.form, m.drug_class, m.clinical_note, m.med_group, m.when_to_take, m.sort_order,
+                m.change_type, ${SEEDED_SLOTS} AS timing_categories, hold.hold_until, hold.resume_on::text AS resume_on,
+                hold.hold_reason
+           FROM ${chart} m
+           ${LAST_HOLD_JOIN}
+          WHERE m.patient_id = $1 AND m.is_active = true AND m.external_doctor IS NULL
+          ORDER BY ${CHART_ORDER_SQL}`,
+        [patientId],
+      ),
+      db.query(
+        `SELECT id, name, composition, dose, frequency, timing, timing_category,
+                time_of_day::text AS time_of_day, times_of_day, external_doctor, clinical_note,
+                started_date::text AS since_date, notes, instructions
+           FROM medications
+          WHERE patient_id = $1 AND is_active = true AND external_doctor IS NOT NULL
+          ORDER BY name`,
+        [patientId],
+      ),
+      db.query(
+        `SELECT max(COALESCE(updated_at, created_at))::date::text AS last_updated
+           FROM medications WHERE patient_id = $1`,
+        [patientId],
+      ),
+      db.query(
+        `SELECT name AS medicine_name, stopped_date::text AS stopped_on, stop_reason, prescriber
+           FROM medications
+          WHERE patient_id = $1 AND is_active = false
+            AND ($2::date IS NULL OR stopped_date < $2::date)
+          ORDER BY stopped_date DESC NULLS LAST LIMIT 12`,
+        [patientId, stoppedBefore],
+      ),
+    ]);
+  const ordered = await orderChartMedicines(active.map((m) => ({ ...m, medicine_name: m.name })));
+  return {
+    activeMedications: await withStock(ordered, db),
+    external,
+    lastUpdated: lastUpdatedRows[0]?.last_updated || null,
+    stopped,
+  };
+}
+
 export async function getDraft(visitId, db = pool) {
   const [{ rows: visit }, key] = await Promise.all([
     db.query(
@@ -65,14 +116,7 @@ export async function getDraft(visitId, db = pool) {
   ]);
   if (!visit.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
 
-  const [
-    orderManual,
-    { rows: items },
-    { rows: active },
-    { rows: external },
-    { rows: lastUpdatedRows },
-    { rows: stoppedRows },
-  ] = await Promise.all([
+  const [orderManual, { rows: items }, chart] = await Promise.all([
     rxOrderManual(visitId, db),
     db.query(
       `SELECT ${ITEM_COLUMNS},
@@ -88,57 +132,16 @@ export async function getDraft(visitId, db = pool) {
          FROM giniflow_rx_items WHERE visit_id = $1${key.only()} ORDER BY sort_order, created_at`,
       [visitId],
     ),
-    db.query(
-      `SELECT m.id, m.name, m.pharmacy_match, m.composition, m.dose, m.frequency, m.timing,
-              m.timing_category, m.time_of_day::text AS time_of_day, m.times_of_day, m.route,
-              m.form, m.drug_class, m.clinical_note, m.med_group, m.when_to_take, m.sort_order,
-              m.change_type, hold.hold_until, hold.resume_on::text AS resume_on,
-              hold.hold_reason
-         FROM ${key.chart} m
-         ${LAST_HOLD_JOIN}
-        WHERE m.patient_id = $1 AND m.is_active = true AND m.external_doctor IS NULL
-        ORDER BY ${CHART_ORDER_SQL}`,
-      [visit[0].patient_id],
-    ),
-    // Other doctors' prescriptions. Shown, interaction-flagged, never dispensable.
-    db.query(
-      `SELECT id, name, composition, dose, frequency, timing, timing_category,
-              time_of_day::text AS time_of_day, times_of_day, external_doctor, clinical_note,
-              started_date::text AS since_date, notes, instructions
-         FROM medications
-        WHERE patient_id = $1 AND is_active = true AND external_doctor IS NOT NULL
-        ORDER BY name`,
-      [visit[0].patient_id],
-    ),
-    db.query(
-      `SELECT max(COALESCE(updated_at, created_at))::date::text AS last_updated
-         FROM medications WHERE patient_id = $1`,
-      [visit[0].patient_id],
-    ),
-    db.query(
-      `SELECT name AS medicine_name, stopped_date::text AS stopped_on, stop_reason, prescriber
-         FROM medications
-        WHERE patient_id = $1 AND is_active = false
-          AND ($2::date IS NULL OR stopped_date < $2::date)
-        ORDER BY stopped_date DESC NULLS LAST LIMIT 12`,
-      [visit[0].patient_id, key.id ? visit[0].visit_date : null],
-    ),
-  ]);
-
-  const [stockedItems, activeMedications] = await Promise.all([
-    withStock(items, db),
-    orderChartMedicines(active.map((m) => ({ ...m, medicine_name: m.name }))).then((ordered) =>
-      withStock(ordered, db),
-    ),
+    getChartMedicines(visit[0].patient_id, db, {
+      chart: key.chart,
+      stoppedBefore: key.id ? visit[0].visit_date : null,
+    }),
   ]);
 
   return {
     patientId: visit[0].patient_id,
-    items: stockedItems,
-    activeMedications,
-    external,
-    lastUpdated: lastUpdatedRows[0]?.last_updated || null,
-    stopped: stoppedRows,
+    items: await withStock(items, db),
+    ...chart,
     started: items.length > 0,
     orderManual,
   };

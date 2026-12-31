@@ -1467,7 +1467,7 @@ router.get("/ghm-appointments", async (req, res) => {
                 p.id AS patient_id, p.address, p.email,
                 COALESCE(p.is_blocked, FALSE) AS is_blocked,
                 p.dob AS disp_dob,
-                COALESCE(a.age, ${patientAgeSql("p")}) AS disp_age,
+                COALESCE(${patientAgeSql("p")}, a.age) AS disp_age,
                 COALESCE(a.sex, p.sex) AS disp_sex,
                 a.healthray_follow_up,
                 ${ONLINE_CONSULT_COL("a")} AS online_consult,

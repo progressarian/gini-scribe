@@ -72,24 +72,15 @@ import VisitNotesSection from "../components/visitNotes/VisitNotesSection";
 import VisitAIPanel from "../components/visit/VisitAIPanel";
 import VisitEndModal from "../components/visit/VisitEndModal";
 import PatientConsentPanel from "../components/patient/PatientConsentPanel.jsx";
-import VisitBrief from "../components/visit/VisitBrief";
 import VisitPreVisitSymptoms from "../components/visit/VisitPreVisitSymptoms";
 import VisitPreVisitCompliance from "../components/visit/VisitPreVisitCompliance";
 import VisitDoseChangeRequests from "../components/visit/VisitDoseChangeRequests";
 import DoctorSummarySection from "../components/visit/DoctorSummarySection";
 import PatientSummarySection from "../components/visit/PatientSummarySection";
 import RxPdfModal from "../components/visit/RxPdfModal";
-import SyncStatusBanner from "../components/visit/SyncStatusBanner";
 import {
   AddLabModal,
   AddSymptomModal,
-  AddDiagnosisModal,
-  DiagnosisNoteModal,
-  AddMedicationModal,
-  EditMedicationModal,
-  StopMedicationModal,
-  RestartMedicationModal,
-  DeleteMedicationModal,
   AddReferralModal,
   UploadReportModal,
   ChangeFollowUpModal,
@@ -99,6 +90,8 @@ import {
   ClinicalExtractionReviewModal,
 } from "../components/visit/modals";
 import { isTwoDoctorRefusal, refusalOr } from "../lib/twoDoctorRefusal";
+import { usePatientPrescription } from "../queries/hooks/useMedicineCard";
+import { takenMedicines } from "../lib/prescriptionView";
 import { useVisitMutations } from "../hooks/useVisitMutations";
 import { resolveLabPlan } from "../stores/planStore";
 import { printMedCard } from "../components/visit/medCardPrint";
@@ -839,7 +832,10 @@ export default function VisitPage() {
     async (text) => {
       if (!dbPatientId) return;
       try {
-        await api.patch(`/api/visit/${dbPatientId}/follow-up-with`, { text });
+        await api.patch(`/api/visit/${dbPatientId}/follow-up-with`, {
+          text,
+          appointment_id: opdApptId || null,
+        });
         await visitQuery.refetch();
       } catch (e) {
         if (isTwoDoctorRefusal(e)) toast(refusalOr(e), "error");
@@ -848,7 +844,7 @@ export default function VisitPage() {
     },
     // visitQuery is stable from react-query
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dbPatientId],
+    [dbPatientId, opdApptId],
   );
 
   // ── Hydrate patient context from URL ?patient=&appt= for new-tab opens ──
@@ -894,6 +890,7 @@ export default function VisitPage() {
   // the patient's latest appointment (returned by the visit GET) so summary
   // calls always carry an apptId and the server-side cache is hit.
   const effectiveApptId = opdApptId || visitQuery.data?.latestAppointmentId || null;
+  const prescriptionQuery = usePatientPrescription(dbPatientId, effectiveApptId);
   const workupQuery = useNewPatientWorkup(dbPatientId, effectiveApptId);
   const workupExam = workupQuery.data?.workup || workupQuery.data?.earlier || null;
 
@@ -943,8 +940,10 @@ export default function VisitPage() {
 
   // ── Refresh data after mutations — delegate to React Query ──
   const refreshData = useCallback(async () => {
+    qc.invalidateQueries({ queryKey: qk.visit.medicineCards(dbPatientId) });
+    qc.invalidateQueries({ queryKey: qk.visit.prescriptions(dbPatientId) });
     await visitQuery.refetch();
-  }, [visitQuery]);
+  }, [visitQuery, qc, dbPatientId]);
 
   // ── Poll for new lab data (background sync) and auto-refresh biomarkers ──
   const labCountRef = useRef(null);
@@ -1516,8 +1515,6 @@ export default function VisitPage() {
 
   const {
     patient,
-    activeMeds,
-    stoppedMeds,
     labResults,
     labHistory,
     consultations,
@@ -1529,6 +1526,7 @@ export default function VisitPage() {
     vitals,
     appt_plan,
   } = data;
+  const plannedFollowUp = data.floor_plan?.follow_up || consultations[0]?.con_data?.follow_up;
   const {
     latestV,
     prevV,
@@ -1544,6 +1542,9 @@ export default function VisitPage() {
     anthropoRows,
     anthropoTrend,
   } = derived;
+  const currentMeds = prescriptionQuery.data
+    ? takenMedicines(prescriptionQuery.data)
+    : latestVisitMeds;
 
   return (
     <div className="visit-page">
@@ -1569,7 +1570,7 @@ export default function VisitPage() {
         hba1cFirst={hba1cFirst}
         latestVitals={latestV}
         prevVitals={prevV}
-        activeMeds={uniqueActiveMeds}
+        activeMeds={currentMeds}
         labStatus={data.labStatus}
         tab={tab}
       />
@@ -1707,7 +1708,7 @@ export default function VisitPage() {
           summary={summary}
           latestVitals={latestV}
           activeDx={activeDx}
-          activeMeds={latestVisitMeds}
+          activeMeds={currentMeds}
           flags={flags}
           labResults={labResults}
           vitals={vitals}
@@ -1776,13 +1777,6 @@ export default function VisitPage() {
               </button>
             </div>
             <div className="scrl" ref={scrollRef}>
-              <SyncStatusBanner syncStatus={data.syncStatus} />
-              <VisitBrief
-                patientId={dbPatientId}
-                appointmentId={effectiveApptId}
-                patient={patient}
-                doctor={doctor}
-              />
               <VisitPreVisitSymptoms appointmentId={effectiveApptId} />
               <VisitPreVisitCompliance appointmentId={effectiveApptId} />
               <VisitDoseChangeRequests patientId={dbPatientId} />
@@ -1809,38 +1803,8 @@ export default function VisitPage() {
                 onAddSymptom={() => setModal({ type: "addSymptom" })}
                 onStatusChange={(id, status) => mutations.updateSymptomStatus(id, status)}
               />
-              <VisitDiagnoses
-                activeDx={activeDx}
-                healthrayDiagnoses={data.healthrayDiagnoses}
-                labResults={data.labResults}
-                vitals={data.vitals}
-                onAddDiagnosis={() => setModal({ type: "addDiagnosis" })}
-                onDiagnosisNote={(dx) => setModal({ type: "diagnosisNote", data: dx })}
-                onUpdateDiagnosis={(id, d) => mutations.updateDiagnosis(id, d)}
-              />
-              <VisitMedications
-                activeMeds={uniqueActiveMeds}
-                stoppedMeds={uniqueStoppedMeds}
-                onAddMed={() => setModal({ type: "addMed" })}
-                onAddSubMed={(parent) => setModal({ type: "addMed", data: { parentMed: parent } })}
-                onEditMed={(m) => setModal({ type: "editMed", data: m })}
-                onStopMed={(m) => setModal({ type: "stopMed", data: m })}
-                onMoveToActive={(m) => mutations.moveMedToActive(m.id)}
-                onDeleteMed={(m) => setModal({ type: "deleteMed", data: m })}
-                onRestartMed={(m) => {
-                  const hasStoppedChildren = (uniqueStoppedMeds || []).some(
-                    (c) => c.parent_medication_id === m.id,
-                  );
-                  const isOrphanSubMed =
-                    !!m.parent_medication_id &&
-                    !(uniqueActiveMeds || []).some((p) => p.id === m.parent_medication_id);
-                  if (hasStoppedChildren || isOrphanSubMed) {
-                    setModal({ type: "restartMed", data: m });
-                    return;
-                  }
-                  return mutations.restartMedication(m.id);
-                }}
-              />
+              <VisitDiagnoses patientId={dbPatientId} />
+              <VisitMedications query={prescriptionQuery} />
               <PatientSummarySection
                 patientId={dbPatientId}
                 appointmentId={effectiveApptId}
@@ -1850,6 +1814,7 @@ export default function VisitPage() {
               <VisitPlan
                 consultations={consultations}
                 apptPlan={appt_plan}
+                floorPlan={data.floor_plan}
                 goals={goals}
                 doctorNote={doctorNote}
                 onDoctorNoteChange={handleDoctorNoteChange}
@@ -2228,7 +2193,9 @@ export default function VisitPage() {
             />
           </div>
           <div className={`panel ${tab === "medcard" ? "on" : ""}`}>
-            <VisitMedCard patient={patient} activeMeds={uniqueActiveMeds} />
+            {tab === "medcard" && (
+              <VisitMedCard patient={patient} appointmentId={effectiveApptId} />
+            )}
           </div>
           <div className={`panel ${tab === "logdata" ? "on" : ""}`}>
             <VisitLoggedData loggedData={loggedData} />
@@ -2314,85 +2281,6 @@ export default function VisitPage() {
             const r = existing?.id
               ? await mutations.editLab(existing.id, d)
               : await mutations.addLab(d);
-            if (r.success) closeModal();
-          }}
-        />
-      )}
-      {modal?.type === "addDiagnosis" && (
-        <AddDiagnosisModal
-          onClose={closeModal}
-          onSubmit={async (d) => {
-            const r = await mutations.addDiagnosis(d);
-            if (r.success) closeModal();
-          }}
-        />
-      )}
-      {modal?.type === "diagnosisNote" && (
-        <DiagnosisNoteModal
-          diagnosis={modal.data}
-          onClose={closeModal}
-          onSubmit={async (d) => {
-            const r = await mutations.updateDiagnosis(modal.data.id, d);
-            if (r.success) closeModal();
-          }}
-        />
-      )}
-      {modal?.type === "addMed" && (
-        <AddMedicationModal
-          diagnoses={activeDx}
-          patient={data.patient}
-          labResults={data.labResults}
-          activeMeds={derived.uniqueActiveMeds}
-          parentMed={modal.data?.parentMed}
-          onClose={closeModal}
-          onSubmit={async (d) => {
-            const r = await mutations.addMedication(d);
-            if (r.success) closeModal();
-          }}
-        />
-      )}
-      {modal?.type === "editMed" && (
-        <EditMedicationModal
-          medication={modal.data}
-          diagnoses={activeDx}
-          patient={data.patient}
-          activeMeds={derived.uniqueActiveMeds}
-          onClose={closeModal}
-          onSubmit={async (d) => {
-            const r = await mutations.editMedication(modal.data.id, d);
-            if (r.success) closeModal();
-          }}
-        />
-      )}
-      {modal?.type === "stopMed" && (
-        <StopMedicationModal
-          medication={modal.data}
-          activeMeds={derived.uniqueActiveMeds}
-          onClose={closeModal}
-          onSubmit={async (d) => {
-            const r = await mutations.stopMedication(modal.data.id, d);
-            if (r.success) closeModal();
-          }}
-        />
-      )}
-      {modal?.type === "restartMed" && (
-        <RestartMedicationModal
-          medication={modal.data}
-          activeMeds={derived.uniqueActiveMeds}
-          stoppedMeds={derived.uniqueStoppedMeds}
-          onClose={closeModal}
-          onSubmit={async (d) => {
-            const r = await mutations.restartMedication(modal.data.id, d);
-            if (r.success) closeModal();
-          }}
-        />
-      )}
-      {modal?.type === "deleteMed" && (
-        <DeleteMedicationModal
-          medication={modal.data}
-          onClose={closeModal}
-          onSubmit={async (id) => {
-            const r = await mutations.deleteMedication(id);
             if (r.success) closeModal();
           }}
         />
@@ -2688,8 +2576,8 @@ export default function VisitPage() {
       )}
       {modal?.type === "changeFollowUp" && (
         <ChangeFollowUpModal
-          currentDate={consultations[0]?.con_data?.follow_up?.date || ""}
-          currentLabPlan={resolveLabPlan({}, consultations[0]?.con_data)}
+          currentDate={plannedFollowUp?.date || ""}
+          currentLabPlan={resolveLabPlan({}, { follow_up: plannedFollowUp })}
           onClose={closeModal}
           onSubmit={async (d) => {
             const r = await mutations.updateFollowUp(d);

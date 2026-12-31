@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import crypto from "node:crypto";
 import pool from "../../config/db.js";
 import { REFERRER_NAME_SQL } from "./labReferrer.js";
@@ -93,7 +94,7 @@ const withResults = (base, results) => {
 export async function orderReportData(orderId, db = pool) {
   const { rows } = await db.query(
     `SELECT p.id AS patient_id, p.name, p.sex, p.file_no, p.health_id, p.blood_group, p.phone, p.address, o.case_no,
-            COALESCE(p.age, date_part('year', age(p.dob))::int) AS age,
+            ${patientAgeSql("p")} AS age,
             o.kind = 'lab' AND NOT COALESCE(o.is_outsourced, FALSE)
               AND o.sample_status <> 'cancelled' AS issuable,
             v.visit_date::text AS report_date,
@@ -148,7 +149,7 @@ export async function caseReportData(caseNo, db = pool) {
     `SELECT COALESCE(p.id, uid.id) AS patient_id,
             COALESCE(p.name, uid.name, lc.raw_list_json->'patient'->>'patient_name') AS name,
             COALESCE(p.sex, uid.sex, lc.raw_list_json->'patient'->>'gender') AS sex,
-            COALESCE(p.age, uid.age, date_part('year', age(COALESCE(p.dob, uid.dob)))::int) AS age,
+            COALESCE(${patientAgeSql("p")}, ${patientAgeSql("uid")}) AS age,
             COALESCE(lc.raw_list_json->'patient'->>'healthray_uid', p.file_no, uid.file_no) AS uhid,
             COALESCE(p.health_id, uid.health_id) AS health_id,
             COALESCE(p.blood_group, uid.blood_group) AS blood_group,

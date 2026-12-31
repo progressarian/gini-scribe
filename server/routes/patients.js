@@ -192,7 +192,7 @@ router.get("/patients/check-duplicate", async (req, res) => {
     if (!match && name && age && sex)
       match = (
         await pool.query(
-          `SELECT id, name, phone, file_no, ${patientAgeSql("patients")} AS age, sex FROM patients WHERE LOWER(name)=LOWER($1) AND age=$2 AND sex=$3 LIMIT 1`,
+          `SELECT id, name, phone, file_no, ${patientAgeSql("patients")} AS age, sex FROM patients WHERE LOWER(name)=LOWER($1) AND ${patientAgeSql("patients")}=$2 AND sex=$3 LIMIT 1`,
           [name, parseInt(age), sex],
         )
       ).rows[0];
@@ -528,7 +528,7 @@ router.post("/patients", validate(patientCreateSchema), async (req, res) => {
          email=COALESCE($12,email), phone=COALESCE($13,phone),
          scheme_code=COALESCE(NULLIF($14,''),scheme_code), scheme_ref=COALESCE($15,scheme_ref),
          ref_no=COALESCE($16,ref_no)
-         WHERE id=$1 RETURNING *`,
+         WHERE id=$1 RETURNING *, ${patientAgeSql("patients")} AS age`,
         [
           existing.id,
           n(p.name),
@@ -634,7 +634,10 @@ router.put("/patients/:id", validate(patientCreateSchema), async (req, res) => {
       await pool.query(`SELECT scheme_code FROM patients WHERE id = $1`, [req.params.id])
     ).rows[0]?.scheme_code;
     const result = await pool.query(
-      `UPDATE patients SET name=COALESCE($2,name), dob=COALESCE($3,dob), age=COALESCE($4,age),
+      `UPDATE patients SET name=COALESCE($2,name),
+       dob=CASE WHEN $19::boolean AND $3::date IS NULL AND $4::int <> ${patientAgeSql("patients")}
+                THEN NULL ELSE COALESCE($3::date,dob) END,
+       age=COALESCE($4::int,age),
        sex=COALESCE($5,sex), file_no=COALESCE($6,file_no),
        file_no_auto=CASE WHEN $6::text IS NULL OR $6::text = file_no THEN file_no_auto ELSE FALSE END,
        abha_id=COALESCE($7,abha_id),
@@ -652,7 +655,7 @@ router.put("/patients/:id", validate(patientCreateSchema), async (req, res) => {
                           WHEN $17 = '' THEN NULL ELSE $17 END,
        id_pending  = COALESCE($18, id_pending),
        updated_at=NOW()
-       WHERE id=$1 RETURNING *`,
+       WHERE id=$1 RETURNING *, ${patientAgeSql("patients")} AS age`,
       [
         req.params.id,
         n(p.name),
@@ -679,6 +682,7 @@ router.put("/patients/:id", validate(patientCreateSchema), async (req, res) => {
             : "",
         p.ref_no ?? null,
         idPending,
+        deskEdit,
       ],
     );
     if (!result.rows[0]) return res.status(404).json({ error: "Patient not found" });

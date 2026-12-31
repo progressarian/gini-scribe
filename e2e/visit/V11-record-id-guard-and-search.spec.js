@@ -77,7 +77,6 @@ test("every patient and record address refuses a broken number the same way", as
     `/api/patients/${bad}/outcomes`,
     `/api/patients/${bad}/health-logs`,
     `/api/patients/${bad}/collection`,
-    `/api/patients/${bad}/post-visit-summary`,
     `/api/patients/${bad}/imaging`,
     `/api/consultations/${bad}`,
     `/api/consultations/${bad}/reasoning`,

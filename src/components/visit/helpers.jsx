@@ -1,3 +1,4 @@
+import { curveArea, curvePath } from "../../lib/curvePath";
 import { memo, useState } from "react";
 import { formatDate, formatWeekdayDate } from "../../../shared/dateFormat.js";
 
@@ -441,7 +442,7 @@ function BiomarkerSparkline({ data, color, unit, target }) {
   const range = max - min || 1;
   const getX = (i) => (i / Math.max(values.length - 1, 1)) * W;
   const getY = (v) => H - ((v - min) / range) * H;
-  const points = values.map((v, i) => `${getX(i)},${getY(v)}`).join(" ");
+  const points = values.map((v, i) => [getX(i), getY(v)]);
   const targetY = target != null ? getY(target) : null;
 
   return (
@@ -474,13 +475,10 @@ function BiomarkerSparkline({ data, color, unit, target }) {
           </text>
         </>
       )}
-      <polygon
-        points={`0,${H} ${points} ${W},${H}`}
-        fill={`color-mix(in srgb, ${color} 8%, transparent)`}
-      />
+      <path d={curveArea(points, H)} fill={`color-mix(in srgb, ${color} 8%, transparent)`} />
       {values.length > 1 && (
-        <polyline
-          points={points}
+        <path
+          d={curvePath(points)}
           fill="none"
           stroke={color}
           strokeWidth="2"

@@ -1,3 +1,4 @@
+import { patientAgeSql } from "./patientAgeSql.js";
 import pool from "../config/db.js";
 
 const ATTENDED = `'{"seen","completed","checkedin","in_visit","in-progress"}'::text[]`;
@@ -29,10 +30,7 @@ most_seen AS (
 SELECT NULLIF(BTRIM(regexp_replace(p.name, '[[:space:]]+', ' ', 'g')), '') AS name,
        p.file_no,
        p.sex,
-       COALESCE(
-         CASE WHEN p.dob IS NOT NULL THEN date_part('year', age(p.dob))::int END,
-         p.age
-       ) AS age,
+       ${patientAgeSql("p")} AS age,
        p.dob::text AS dob,
        p.phone,
        ARRAY_TO_STRING(

@@ -2,6 +2,7 @@ import { Printer, RefreshCw } from "lucide-react";
 import Ico from "./Ico";
 import RxVisitDates from "./RxVisitDates";
 import MedicineGroup from "./MedicineGroup";
+import { groupMedicineCard } from "../../../shared/medicineCardGroups.js";
 import { doctorLabel } from "../../../shared/labOnly.js";
 
 const differenceText = (other) =>
@@ -131,7 +132,7 @@ export default function DoctorPrescription({
         <div className="dp-sec">
           <div className="dp-sec-title">Medicines</div>
           {!card?.groups?.length && <div className="empty-note">No medicines prescribed.</div>}
-          {card?.groups?.map((group) => (
+          {groupMedicineCard(card).map((group) => (
             <MedicineGroup
               key={group.key}
               group={group}

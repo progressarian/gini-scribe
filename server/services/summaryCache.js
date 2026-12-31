@@ -12,23 +12,6 @@ export async function savePatientSummaryText(appointmentId, body, db = pool) {
   );
 }
 
-export async function saveVisitNarrative(appointmentId, payload, generatedAt, db = pool) {
-  return db.query(
-    `UPDATE appointments
-        SET post_visit_summary =
-              (CASE WHEN jsonb_typeof(post_visit_summary) = 'object'
-                         AND jsonb_exists(post_visit_summary, 'body')
-                    THEN jsonb_build_object('body', post_visit_summary->'body')
-                    WHEN jsonb_typeof(post_visit_summary) = 'string'
-                    THEN jsonb_build_object('body', post_visit_summary)
-                    ELSE '{}'::jsonb END)
-              || $1::jsonb,
-            post_visit_summary_generated_at = $2
-      WHERE id = $3`,
-    [JSON.stringify(payload), generatedAt, appointmentId],
-  );
-}
-
 export async function invalidateAppointmentSummaries(appointmentId) {
   const aid = Number(appointmentId);
   if (!aid) return;

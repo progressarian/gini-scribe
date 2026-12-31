@@ -1,3 +1,4 @@
+import { patientAgeSql } from "./patientAgeSql.js";
 import pool from "../config/db.js";
 import { IST_TODAY, NOT_LAB_ONLY } from "./ghmDayWindow.js";
 import { slotFullFor } from "./slots/capacityGuard.js";
@@ -37,7 +38,7 @@ export const SHEET_BOOKING_FIELDS = [
 ];
 
 const PLAN_SQL = `
-  SELECT a.id, a.patient_id, a.file_no, a.patient_name, a.phone, a.alt_phone, a.age, a.sex,
+  SELECT a.id, a.patient_id, a.file_no, a.patient_name, a.phone, a.alt_phone, COALESCE(${patientAgeSql("p")}, a.age) AS age, a.sex,
          a.appointment_type, a.home_collection,
          COALESCE(a.patient_category, p.scheme_code) AS patient_category,
          COALESCE(NULLIF(TRIM(a.preferred_doctor), ''), a.doctor_name) AS doctor_name,

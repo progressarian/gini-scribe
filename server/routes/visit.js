@@ -4,7 +4,17 @@ import {
   oneDoctorVisit,
   twoDoctorVisit,
 } from "../services/giniflow/consultGuard.js";
-import { privateChart } from "../services/giniflow/consultPrivacy.js";
+import { hiddenFromViewer, privateChart } from "../services/giniflow/consultPrivacy.js";
+import {
+  patientMedicineCard,
+  patientMedicineCardPdf,
+  patientPrescription,
+} from "../services/giniflow/patientMedicineCard.js";
+import {
+  saveVisitPageFollowUp,
+  saveVisitPageFollowUpNote,
+  visitPagePlan,
+} from "../services/giniflow/visitPagePlan.js";
 import { Router } from "express";
 import pool from "../config/db.js";
 import { LIVE_LAB_CASE_SQL } from "../services/giniflow/testsHold.js";
@@ -102,6 +112,24 @@ router.use("/visit/:patientId", (req, res, next) => {
   next();
 });
 
+const VISIT_APPOINTMENT_SQL = `
+  SELECT id, status, prep_steps, checked_in_at, appointment_date
+    FROM appointments
+   WHERE patient_id=$1
+   ORDER BY
+     CASE WHEN id = $2 THEN 0 ELSE 1 END,
+     CASE WHEN appointment_date = CURRENT_DATE THEN 0 ELSE 1 END,
+     appointment_date DESC NULLS LAST,
+     id DESC
+   LIMIT 1`;
+
+const planScope = async (req, patientId, given) => ({
+  appointmentId:
+    (await pool.query(VISIT_APPOINTMENT_SQL, [patientId, recordIdOrNull(given)])).rows[0]?.id ??
+    null,
+  hidden: await hiddenFromViewer(req, patientId),
+});
+
 // GET /api/visit/:patientId — comprehensive visit-page data
 router.get("/visit/:patientId", privateChart("patientId"), async (req, res) => {
   const pid = Number(req.params.patientId);
@@ -144,8 +172,6 @@ router.get("/visit/:patientId", privateChart("patientId"), async (req, res) => {
       latestApptR,
       labOrdersR,
       healthrayDxApptR,
-      healthraySyncR,
-      labSyncR,
       _patientMedsGenieRetired,
       patientCondsGenieR,
       latestAnyApptR,
@@ -381,22 +407,6 @@ router.get("/visit/:patientId", privateChart("patientId"), async (req, res) => {
         [pid],
       ),
 
-      // 20. HealthRay sync status (latest synced appointment)
-      pool.query(
-        `SELECT id, appointment_date, healthray_id, updated_at
-         FROM appointments WHERE patient_id=$1 AND ${HEALTHRAY_NOTES_SQL("appointments")}
-         ORDER BY appointment_date DESC NULLS LAST LIMIT 1`,
-        [pid],
-      ),
-
-      // 21. Lab sync status (synced lab cases)
-      pool.query(
-        `SELECT case_no, patient_case_no, case_date, synced_at
-         FROM lab_cases WHERE patient_id=$1 AND results_synced = TRUE
-         ORDER BY case_date DESC LIMIT 5`,
-        [pid],
-      ),
-
       // 22. Genie master medications mirror — retired 2026-05-06.
       //     Genie sync is disabled (dual-DB routing replaces it) and the mirror
       //     was producing duplicate "genie:<id>" rows that shadowed real
@@ -421,18 +431,7 @@ router.get("/visit/:patientId", privateChart("patientId"), async (req, res) => {
       //       1. The exact appointment id when ?appt=<id> is passed.
       //       2. Today's appointment (OPD list is keyed on today).
       //       3. Most recent appointment overall (fallback).
-      pool.query(
-        `SELECT id, status, prep_steps, checked_in_at, appointment_date
-           FROM appointments
-          WHERE patient_id=$1
-          ORDER BY
-            CASE WHEN id = $2 THEN 0 ELSE 1 END,
-            CASE WHEN appointment_date = CURRENT_DATE THEN 0 ELSE 1 END,
-            appointment_date DESC NULLS LAST,
-            id DESC
-          LIMIT 1`,
-        [pid, apptIdParam],
-      ),
+      pool.query(VISIT_APPOINTMENT_SQL, [pid, apptIdParam]),
 
       // 25. Latest appointment that carries a biomarkers.followup value.
       //     Mirrors the OPD page, which reads appt.biomarkers.followup per row,
@@ -858,8 +857,17 @@ router.get("/visit/:patientId", privateChart("patientId"), async (req, res) => {
       return seq(b) - seq(a); // tie-break: higher id first (within a source)
     });
 
+    const floorPlan = await visitPagePlan(pid, {
+      appointmentId: latestAnyApptR.rows[0]?.id ?? null,
+      hidden: await hiddenFromViewer(req, pid),
+    }).catch((e) => {
+      console.warn("[Visit] Station plan not loaded:", e.message);
+      return null;
+    });
+
     res.json({
       patient,
+      floor_plan: floorPlan,
       vitals: mergedVitals,
       diagnoses: sortedDiagnoses,
       healthrayDiagnoses: healthrayDxAppt?.healthray_diagnoses || null,
@@ -957,13 +965,44 @@ router.get("/visit/:patientId", privateChart("patientId"), async (req, res) => {
             appointment_date: latestAnyApptR.rows[0].appointment_date || null,
           }
         : null,
-      syncStatus: {
-        healthray: healthraySyncR.rows[0] || null,
-        labs: labSyncR.rows || [],
-      },
     });
   } catch (err) {
     handleError(res, err, "Failed to load visit data");
+  }
+});
+
+const medicineCardScope = async (req) => ({
+  appointmentId: recordIdOrNull(req.query.appointment_id),
+  hidden: await hiddenFromViewer(req, Number(req.params.patientId)),
+});
+
+router.get("/visit/:patientId/prescription", async (req, res) => {
+  try {
+    res.json(await patientPrescription(Number(req.params.patientId), await medicineCardScope(req)));
+  } catch (e) {
+    handleError(res, e, "Visit prescription");
+  }
+});
+
+router.get("/visit/:patientId/medicine-card", async (req, res) => {
+  try {
+    res.json(await patientMedicineCard(Number(req.params.patientId), await medicineCardScope(req)));
+  } catch (e) {
+    handleError(res, e, "Medicine card");
+  }
+});
+
+router.get("/visit/:patientId/medicine-card.pdf", async (req, res) => {
+  try {
+    const { pdf, fileName } = await patientMedicineCardPdf(
+      Number(req.params.patientId),
+      await medicineCardScope(req),
+    );
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename="${fileName}"`);
+    res.send(Buffer.from(pdf));
+  } catch (e) {
+    handleError(res, e, "Medicine card PDF");
   }
 });
 
@@ -2367,6 +2406,13 @@ router.patch(
     if (!pid) return res.status(400).json({ error: "Invalid patient ID" });
     try {
       const { date, notes, labAtGini, labTestDate } = req.body;
+      const saved = await saveVisitPageFollowUp(
+        pid,
+        await planScope(req, pid, req.body.appointment_id),
+        req.body,
+        req.doctor?.doctor_id ?? null,
+      );
+      if (saved) return res.json({ follow_up: saved });
       const followUp = {
         date,
         notes: notes || null,
@@ -2409,28 +2455,36 @@ router.patch("/visit/:patientId/follow-up-with", oneDoctorVisit, async (req, res
   try {
     const raw = req.body?.text;
     const text = typeof raw === "string" ? raw.trim() : null;
+    const saved = await saveVisitPageFollowUpNote(
+      pid,
+      await planScope(req, pid, req.body?.appointment_id),
+      text,
+      req.doctor?.doctor_id ?? null,
+    );
     // Empty / null / whitespace = delete (strip key)
-    const r = text
-      ? await pool.query(
-          `UPDATE consultations
+    const r = saved
+      ? { rows: [{ id: null }] }
+      : text
+        ? await pool.query(
+            `UPDATE consultations
              SET con_data = jsonb_set(COALESCE(con_data, '{}'::jsonb), '{follow_up_with}', $1::jsonb),
                  updated_at = NOW()
              WHERE id = (
                SELECT id FROM consultations WHERE patient_id = $2
                ORDER BY visit_date DESC, created_at DESC LIMIT 1
              ) RETURNING *`,
-          [JSON.stringify(text), pid],
-        )
-      : await pool.query(
-          `UPDATE consultations
+            [JSON.stringify(text), pid],
+          )
+        : await pool.query(
+            `UPDATE consultations
              SET con_data = COALESCE(con_data, '{}'::jsonb) - 'follow_up_with',
                  updated_at = NOW()
              WHERE id = (
                SELECT id FROM consultations WHERE patient_id = $1
                ORDER BY visit_date DESC, created_at DESC LIMIT 1
              ) RETURNING *`,
-          [pid],
-        );
+            [pid],
+          );
     if (!r.rows[0]) return res.status(404).json({ error: "No consultation found" });
     // Denormalise onto the patient's upcoming appointment row so the patient
     // app (giniSupabase → vuukipgdegewpwucdgxa) can render it without a JSONB

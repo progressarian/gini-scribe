@@ -773,20 +773,7 @@ async function qProfile(pool, patientId) {
        FROM patients WHERE id = $1`,
     [patientId],
   );
-  const row = rows[0];
-  if (!row) return null;
-
-  if (row.dob) {
-    const d = new Date(row.dob);
-    if (!isNaN(d.getTime())) {
-      const now = new Date();
-      let years = now.getUTCFullYear() - d.getUTCFullYear();
-      const m = now.getUTCMonth() - d.getUTCMonth();
-      if (m < 0 || (m === 0 && now.getUTCDate() < d.getUTCDate())) years -= 1;
-      if (years >= 0 && years < 130) row.age = years;
-    }
-  }
-  return row;
+  return rows[0] ?? null;
 }
 
 // Patient vitals live in TWO tables in the scribe DB:

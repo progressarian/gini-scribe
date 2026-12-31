@@ -3559,7 +3559,7 @@ router.get("/flow/appointments", async (req, res) => {
       `SELECT a.id, a.patient_name, a.file_no, a.phone, a.time_slot,
               a.reporting_time_slot, a.visit_type, a.appointment_type,
               a.doctor_name, a.status, a.is_walkin, a.condition, a.chief_complaint,
-              COALESCE(a.age, ${patientAgeSql("p")}) AS age,
+              COALESCE(${patientAgeSql("p")}, a.age) AS age,
               COALESCE(a.sex, p.sex) AS sex,
               p.id AS patient_db_id,
               (a.preferred_date = $1 AND a.appointment_date <> $1) AS via_preferred,

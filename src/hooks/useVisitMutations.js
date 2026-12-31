@@ -39,146 +39,6 @@ export function useVisitMutations(patientId, refreshData, appointmentId) {
     [patientId, refreshData],
   );
 
-  const addDiagnosis = useCallback(
-    async (data, opts = {}) => {
-      try {
-        await api.post(`/api/visit/${patientId}/diagnosis`, data);
-        if (!opts.silent) toast("Diagnosis added", "success");
-        if (!opts.skipRefresh) await refreshData();
-        return { success: true };
-      } catch {
-        if (!opts.silent) toast("Failed to add diagnosis", "error");
-        return { success: false };
-      }
-    },
-    [patientId, refreshData],
-  );
-
-  const updateDiagnosis = useCallback(
-    async (id, data) => {
-      try {
-        await api.patch(`/api/visit/${patientId}/diagnosis/${id}`, data);
-        toast("Diagnosis updated", "success");
-        await refreshData();
-        return { success: true };
-      } catch {
-        toast("Failed to update diagnosis", "error");
-        return { success: false };
-      }
-    },
-    [patientId, refreshData],
-  );
-
-  const addMedication = useCallback(
-    async (data, opts = {}) => {
-      try {
-        await api.post(`/api/visit/${patientId}/medication`, { ...data, ...extra });
-        if (!opts.silent) toast("Medication added", "success");
-        if (!opts.skipRefresh) await refreshData();
-        return { success: true };
-      } catch (err) {
-        if (!opts.silent) toast(refusalOr(err, "Failed to add medication"), "error");
-        return { success: false };
-      }
-    },
-    [patientId, refreshData, extra],
-  );
-
-  const editMedication = useCallback(
-    async (id, data) => {
-      try {
-        await api.patch(`/api/visit/${patientId}/medication/${id}`, data);
-        toast("Medication updated", "success");
-        await refreshData();
-        return { success: true };
-      } catch (err) {
-        toast(refusalOr(err, "Failed to update medication"), "error");
-        return { success: false };
-      }
-    },
-    [patientId, refreshData],
-  );
-
-  // Bumps last_prescribed_date to today so a "Previous visit" med flips into
-  // the current-visit bucket on /visit. Stop button is unaffected.
-  const moveMedToActive = useCallback(
-    async (id) => {
-      try {
-        const today = new Date().toISOString().slice(0, 10);
-        await api.patch(`/api/visit/${patientId}/medication/${id}`, {
-          last_prescribed_date: today,
-        });
-        toast("Moved to active", "success");
-        await refreshData();
-        return { success: true };
-      } catch (err) {
-        toast(refusalOr(err, "Failed to move medication to active"), "error");
-        return { success: false };
-      }
-    },
-    [patientId, refreshData],
-  );
-
-  const stopMedication = useCallback(
-    async (id, data, opts = {}) => {
-      try {
-        await api.patch(`/api/visit/${patientId}/medication/${id}/stop`, data);
-        if (!opts.silent) toast("Medication stopped", "success");
-        if (!opts.skipRefresh) await refreshData();
-        return { success: true };
-      } catch (err) {
-        if (!opts.silent) toast(refusalOr(err, "Failed to stop medication"), "error");
-        return { success: false };
-      }
-    },
-    [patientId, refreshData],
-  );
-
-  const restartMedication = useCallback(
-    async (id, body = {}, opts = {}) => {
-      try {
-        const { data } = await api.patch(`/api/visit/${patientId}/medication/${id}/restart`, body);
-        if (!opts.silent) {
-          const skipped = data?.cascadeSkipped?.length || 0;
-          if (skipped > 0) {
-            toast(
-              `Medication restarted, ${skipped} support med${skipped === 1 ? "" : "s"} skipped (already active)`,
-              "warning",
-            );
-          } else {
-            toast("Medication restarted", "success");
-          }
-        }
-        if (!opts.skipRefresh) await refreshData();
-        return { success: true, data };
-      } catch (err) {
-        const status = err?.response?.status;
-        const msg =
-          status === 409
-            ? refusalOr(err, "An active prescription with this name already exists")
-            : "Failed to restart medication";
-        if (!opts.silent) toast(msg, "error");
-        return { success: false, status };
-      }
-    },
-    [patientId, refreshData],
-  );
-
-  const deleteMedication = useCallback(
-    async (id) => {
-      try {
-        await api.delete(`/api/visit/${patientId}/medication/${id}`);
-        toast("Medication deleted", "success");
-        await refreshData();
-        return { success: true };
-      } catch (err) {
-        toast(refusalOr(err, "Failed to delete medication"), "error");
-        return { success: false };
-      }
-    },
-    [patientId, refreshData],
-  );
-
   const addSymptom = useCallback(
     async (data, opts = {}) => {
       try {
@@ -255,16 +115,20 @@ export function useVisitMutations(patientId, refreshData, appointmentId) {
   const updateFollowUp = useCallback(
     async (data) => {
       try {
-        await api.patch(`/api/visit/${patientId}/followup`, data);
+        await api.patch(`/api/visit/${patientId}/followup`, { ...data, ...extra });
         toast("Follow-up date updated", "success");
         await refreshData();
         return { success: true };
       } catch (err) {
-        toast(refusalOr(err, "Failed to update follow-up date"), "error");
+        toast(
+          (err.response?.status < 500 && err.response.data?.error) ||
+            "Failed to update follow-up date",
+          "error",
+        );
         return { success: false };
       }
     },
-    [patientId, refreshData],
+    [patientId, refreshData, extra],
   );
 
   const updateVitals = useCallback(
@@ -310,16 +174,8 @@ export function useVisitMutations(patientId, refreshData, appointmentId) {
   return {
     addLab,
     editLab,
-    addDiagnosis,
-    updateDiagnosis,
     addSymptom,
     updateSymptomStatus,
-    addMedication,
-    editMedication,
-    moveMedToActive,
-    stopMedication,
-    restartMedication,
-    deleteMedication,
     addInvestigations,
     addReferral,
     uploadDocument,

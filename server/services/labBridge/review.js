@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
 import {
@@ -64,7 +65,7 @@ const resultShape = (row) => ({
 export async function pendingReview({ analyzerId = null } = {}, db = pool) {
   const { rows } = await db.query(
     `SELECT ${RESULT_COLUMNS}, p.name AS patient_name, p.health_id, p.file_no, p.sex,
-            COALESCE(p.age, date_part('year', age(p.dob))::int) AS age
+            ${patientAgeSql("p")} AS age
        FROM lab_analyzer_results r
        JOIN lab_analyzers a ON a.id = r.analyzer_id
        LEFT JOIN lab_test_catalog c ON c.id = r.lab_test_catalog_id

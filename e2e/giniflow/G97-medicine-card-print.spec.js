@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
-const { buildMedicineCardHtml, groupForPrint } =
-  await import("../../server/services/giniflow/medicineCardPdf.js");
+const { buildMedicineCardHtml } = await import("../../server/services/giniflow/medicineCardPdf.js");
+const { groupMedicineCard } = await import("../../shared/medicineCardGroups.js");
 
 const card = {
   groups: [
@@ -70,7 +70,7 @@ const html = () =>
 test.describe("G97 the printed medicine card", () => {
   test("1. once-weekly and fortnightly medicines group by their repeat, not a time of day", () => {
     const groups = Object.fromEntries(
-      groupForPrint(card).map((g) => [g.label, g.medicines.map((m) => m.name)]),
+      groupMedicineCard(card).map((g) => [g.label, g.medicines.map((m) => m.name)]),
     );
     expect(groups["Bedtime"]).toEqual(["Telma"]);
     expect(groups["Weekly"]).toEqual(["Semalix XL", "IMPD3"]);

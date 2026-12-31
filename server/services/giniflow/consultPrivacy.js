@@ -120,7 +120,7 @@ const hideOtherMedicines = async (medicines, hidden) =>
 
 export const viewerDoctorId = (req) => req.assistedDoctor?.id ?? req.doctor?.doctor_id ?? null;
 
-const hiddenFromViewer = (req, patientId) =>
+export const hiddenFromViewer = (req, patientId) =>
   hasCapability(req.doctor?.role, CAP.ADMIN)
     ? null
     : hiddenFromDoctor(pool, patientId, viewerDoctorId(req));

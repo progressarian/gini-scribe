@@ -15,24 +15,23 @@ feature and model**, plus failures, without reading logs.
 
 ## 2. Features to tag
 
-| Feature key | What | Model | Code |
-|---|---|---|---|
-| `healthray_notes` | HealthRay clinical notes → structured Rx (inline) | Haiku | `services/healthray/parser.js` `parsePrescriptionWithAi` |
-| `healthray_notes_batch` | Same, via the Batches API (50% price) | Haiku | `services/batch/batchQueue.js` `applyOne` |
-| `scanned_rx` | Scanned prescription PDF/image | Sonnet | `services/healthray/prescriptionExtractor.js` |
-| `doc_classify` | HealthRay document → tab | Haiku | `services/documentClassifier.js` |
-| `scanned_bill` | Scanned bill PDF | Haiku | `services/healthray/billingExtractor.js` |
-| `patient_summary` | Patient summary (auto on Rx save + button) | Sonnet | `services/patientSummaryAI.js` |
-| `visit_summary` | Visit summary button | Sonnet | `services/visitSummaryAI.js` |
-| `post_visit_summary` | Post-visit summary | Sonnet | `routes/postVisitSummary.js` |
-| `consult_extract` | Voice transcript / document → structured data | Sonnet | `services/extraction.js` |
-| `referral_letter` | Referral letter | Sonnet | `routes/visit.js` (`/visit/:patientId/referral`) |
-| `side_effects` | Common side effects of a medicine | Sonnet | `services/medication/commonSideEffectsAI.js` |
-| `ai_complete` | Generic helper used by screens | Haiku / Sonnet | `routes/ai.js` `/ai/complete` |
-| `gini_agent` | Dr. Gini chat agent (patient app), every loop turn | Haiku / Sonnet | `routes/ai.js` `/ai/agent` |
-| `gini_agent_checkpoint` | Chat thread summarising | Haiku | `services/agent/conversations.js` |
-| `flow_plan` | Gini Flow plan → steps | Haiku | `services/giniflow/planExtract.js` |
-| `flow_rx_paste` | Gini Flow Rx paste | Haiku | `services/giniflow/rxPaste.js` |
+| Feature key             | What                                               | Model          | Code                                                     |
+| ----------------------- | -------------------------------------------------- | -------------- | -------------------------------------------------------- |
+| `healthray_notes`       | HealthRay clinical notes → structured Rx (inline)  | Haiku          | `services/healthray/parser.js` `parsePrescriptionWithAi` |
+| `healthray_notes_batch` | Same, via the Batches API (50% price)              | Haiku          | `services/batch/batchQueue.js` `applyOne`                |
+| `scanned_rx`            | Scanned prescription PDF/image                     | Sonnet         | `services/healthray/prescriptionExtractor.js`            |
+| `doc_classify`          | HealthRay document → tab                           | Haiku          | `services/documentClassifier.js`                         |
+| `scanned_bill`          | Scanned bill PDF                                   | Haiku          | `services/healthray/billingExtractor.js`                 |
+| `patient_summary`       | Patient summary (auto on Rx save + button)         | Sonnet         | `services/patientSummaryAI.js`                           |
+| `visit_summary`         | Visit summary button                               | Sonnet         | `services/visitSummaryAI.js`                             |
+| `consult_extract`       | Voice transcript / document → structured data      | Sonnet         | `services/extraction.js`                                 |
+| `referral_letter`       | Referral letter                                    | Sonnet         | `routes/visit.js` (`/visit/:patientId/referral`)         |
+| `side_effects`          | Common side effects of a medicine                  | Sonnet         | `services/medication/commonSideEffectsAI.js`             |
+| `ai_complete`           | Generic helper used by screens                     | Haiku / Sonnet | `routes/ai.js` `/ai/complete`                            |
+| `gini_agent`            | Dr. Gini chat agent (patient app), every loop turn | Haiku / Sonnet | `routes/ai.js` `/ai/agent`                               |
+| `gini_agent_checkpoint` | Chat thread summarising                            | Haiku          | `services/agent/conversations.js`                        |
+| `flow_plan`             | Gini Flow plan → steps                             | Haiku          | `services/giniflow/planExtract.js`                       |
+| `flow_rx_paste`         | Gini Flow Rx paste                                 | Haiku          | `services/giniflow/rxPaste.js`                           |
 
 Manual re-parse paths in `routes/sync.js` / `routes/extract.js` call
 `parsePrescriptionWithAi`; they pass `feature: "healthray_notes_manual"` so a manual
@@ -96,10 +95,10 @@ CREATE TABLE ai_usage_daily (
 `shared/aiPricing.js` — price per million tokens per model (input, output, cache
 write, cache read), batch = 50%. Today:
 
-| Model | Input | Output | Cache write | Cache read |
-|---|---|---|---|---|
-| Sonnet 4.6 | $3 | $15 | $3.75 | $0.30 |
-| Haiku 4.5 | $1 | $5 | $1.25 | $0.10 |
+| Model      | Input | Output | Cache write | Cache read |
+| ---------- | ----- | ------ | ----------- | ---------- |
+| Sonnet 4.6 | $3    | $15    | $3.75       | $0.30      |
+| Haiku 4.5  | $1    | $5     | $1.25       | $0.10      |
 
 The page shows cost as **"Estimated"**; the Anthropic Console bill is the truth. An
 unknown model shows tokens with cost "—", never a guessed price.

@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../services/patientAgeSql.js";
 import { Router } from "express";
 import pool from "../config/db.js";
 import { oneDoctorFinish, oneDoctorPrep } from "../services/giniflow/consultGuard.js";
@@ -105,7 +106,7 @@ router.get("/opd/appointments", async (req, res) => {
     const { rows } = await pool.query(
       `SELECT a.*,
               COALESCE(p.id, a.patient_id) AS patient_id,
-              COALESCE(a.age, EXTRACT(YEAR FROM AGE(p.dob))::INTEGER, p.age) AS age,
+              COALESCE(${patientAgeSql("p")}, a.age) AS age,
               COALESCE(a.sex, p.sex) AS sex,
               p.file_no AS _resolved_file_no
          FROM appointments a
@@ -486,7 +487,7 @@ router.get("/opd/appointments-range", async (req, res) => {
               COALESCE(a.patient_name, p.name) AS patient_name,
               COALESCE(a.file_no, p.file_no) AS file_no,
               COALESCE(a.phone, p.phone) AS phone,
-              COALESCE(a.age, EXTRACT(YEAR FROM AGE(p.dob))::INTEGER, p.age) AS age,
+              COALESCE(${patientAgeSql("p")}, a.age) AS age,
               COALESCE(a.sex, p.sex) AS sex,
               (a.appointment_date BETWEEN $1 AND $2) AS in_period
          FROM appointments a

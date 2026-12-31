@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import { catalogRowsFor } from "../giniflow/labCatalog.js";
 import { CASE_NOT_CANCELLED_SQL } from "../giniflow/testsHold.js";
 import { prepareSamples } from "../labLabels/samples.js";
@@ -11,7 +12,7 @@ const TUBE_SQL = `
          st.suffix,
          COALESCE((SELECT array_agg(x->>'name') FROM jsonb_array_elements(s.tests) x), '{}')
            AS test_names,
-         COALESCE(p.age, date_part('year', age(p.dob))::int) AS age
+         ${patientAgeSql("p")} AS age
     FROM giniflow_lab_samples s
     JOIN lab_sample_types st ON st.id = s.sample_type_id
     LEFT JOIN patients p ON p.id = s.patient_id`;

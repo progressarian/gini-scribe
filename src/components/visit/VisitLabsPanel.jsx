@@ -1,3 +1,4 @@
+import { curveArea, curvePath } from "../../lib/curvePath";
 import {
   ClipboardList,
   Droplet,
@@ -297,8 +298,7 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
     }
   }
 
-  const polyline = points.map((p) => `${p.cx},${p.cy}`).join(" ");
-  const polygon = `0,${H} ${polyline} ${W},${H}`;
+  const line = points.map((p) => [p.cx, p.cy]);
 
   // Goal text from range
   let goalText = displayRange || "—";
@@ -404,10 +404,10 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
                 opacity={0.5}
               />
             )}
-            {n > 1 && <polygon points={polygon} fill={accentMuted} />}
+            {n > 1 && <path d={curveArea(line, H)} fill={accentMuted} />}
             {n > 1 && (
-              <polyline
-                points={polyline}
+              <path
+                d={curvePath(line)}
                 fill="none"
                 stroke={accent}
                 strokeWidth={2}

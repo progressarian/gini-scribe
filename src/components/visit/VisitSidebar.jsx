@@ -8,7 +8,8 @@ import {
   fmtLabVal,
   getLatestFbsMerged,
 } from "./helpers";
-import { autoDetectGroup, getGroupLabel } from "./VisitMedications";
+import { autoDetectGroup } from "./medGroups";
+import { getCategoryLabel as getGroupLabel } from "../../server-utils/medicationCategories";
 import { formatWhenToTake } from "../../config/medicationTimings";
 import { cleanNote } from "../../utils/cleanNote";
 

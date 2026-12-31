@@ -2,15 +2,10 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
-  CirclePause,
-  CirclePlus,
-  CircleStop,
   ClipboardPaste,
   GripVertical,
   Pencil,
   Pill,
-  RefreshCw,
-  Stethoscope,
   TriangleAlert,
   X,
 } from "lucide-react";
@@ -35,6 +30,12 @@ import {
   useParsePaste,
 } from "../../../queries/hooks/useGiniflowPrescription";
 import { VoiceBar, VoiceButton } from "../../../components/giniflow/VoiceInput";
+import RxMedicineCells, {
+  CHANGE_CHIP,
+  TIMINGS,
+  holdLabel,
+  timingsOf,
+} from "../../../components/giniflow/RxMedicineCells";
 import InteractionPanel from "./InteractionPanel";
 import RemarksField from "../../../components/giniflow/RemarksField";
 import DoseTimesField, {
@@ -45,7 +46,6 @@ import DoseTimesField, {
 } from "../../../components/giniflow/DoseTimesField";
 import ConfirmModal from "../../../components/ui/ConfirmModal";
 import Dropdown from "../../../components/ui/Dropdown";
-import { timeText } from "../../../components/ui/TimePicker";
 import useDismissOnOutside from "../../../hooks/useDismissOnOutside";
 import useSortableRows from "../../../hooks/useSortableRows";
 import { extractDose } from "../../../lib/medName";
@@ -59,27 +59,6 @@ import { formatDate } from "../../../../shared/dateFormat.js";
 //
 // Nothing here reaches the patient's chart until Finalize: every edit lands in
 // the draft. A consultation interrupted by a phone call loses nothing.
-
-export const TIMINGS = [
-  // Seeding reads `when_to_take` back off the patient's medicines, and those
-  // two values live there — without them a seeded row shows a slot the picker
-  // cannot display or clear.
-  ["fasting", "Empty stomach"],
-  ["before_breakfast", "Before breakfast"],
-  ["with_breakfast", "With breakfast"],
-  ["after_breakfast", "After breakfast"],
-  ["before_lunch", "Before lunch"],
-  ["with_lunch", "With lunch"],
-  ["after_lunch", "After lunch"],
-  ["evening", "Evening"],
-  ["before_dinner", "Before dinner"],
-  ["with_dinner", "With dinner"],
-  ["after_dinner", "After dinner"],
-  ["bedtime", "At bedtime"],
-  ["with_meals", "With meals"],
-  ["sos", "As needed (SOS)"],
-  ["any_time", "Any time"],
-];
 
 const FREQUENCIES = [
   "OD",
@@ -139,22 +118,6 @@ const withDefaultTimings = (prev, frequency) => ({
     : DEFAULT_TIMINGS[frequency] || [],
 });
 
-const timingsOf = (item) =>
-  item.timing_categories?.length
-    ? item.timing_categories
-    : item.timing_category
-      ? [item.timing_category]
-      : [];
-
-// Weekly and fortnightly are how OFTEN a medicine is taken, not when in the
-// day — they are offered on Frequency. They stay in the label map so a draft
-// that already carries one still reads as itself.
-const TIMING_LABEL = {
-  ...Object.fromEntries(TIMINGS),
-  weekly: "Weekly",
-  fortnightly: "Fortnightly",
-};
-
 // gini-doctor-final.html s-rx, verbatim. Voice dictates into the search box
 // today; the parser that would act on these is §4b step 3.
 const RX_VOICE_EXAMPLES = [
@@ -163,13 +126,6 @@ const RX_VOICE_EXAMPLES = [
   "Stop Montair",
   "Pause Lipaglyn 2 weeks",
 ];
-
-const CHANGE_CHIP = {
-  new: { cls: "ch-new", label: "Added this visit", icon: CirclePlus },
-  changed: { cls: "ch-changed", label: "Changed", icon: RefreshCw },
-  paused: { cls: "ch-paused", label: "On hold", icon: CirclePause },
-  stopped: { cls: "ch-stopped", label: "Stopped", icon: CircleStop },
-};
 
 const HOLD_OPTIONS = [
   ["1", "1 week"],
@@ -191,20 +147,6 @@ const holdRequest = (choice, reason = "") => ({
     : { until: "date", weeks: Number(choice) }),
   reason: reason.trim() || null,
 });
-
-const holdPeriodLabel = (item) => {
-  if (item.hold_until === "indefinite") return "On hold until resumed";
-  if (item.hold_until === "next_visit")
-    return item.resume_on
-      ? `On hold until next visit (${dateText(item.resume_on)})`
-      : "On hold until next visit";
-  return item.resume_on ? `On hold until ${dateText(item.resume_on)}` : "On hold";
-};
-
-const holdLabel = (item) =>
-  item.hold_reason ? `${holdPeriodLabel(item)} — ${item.hold_reason}` : holdPeriodLabel(item);
-
-const dateText = (iso) => formatDate(iso);
 
 const plainOptions = (values) => values.map((value) => ({ value, label: value }));
 const FREQUENCY_OPTIONS = plainOptions(FREQUENCIES);
@@ -1226,7 +1168,6 @@ export default function RxSection({
       )}
 
       {items.map((item, i) => {
-        const chip = CHANGE_CHIP[item.change_type];
         const sortState = sortable.rowState(i);
         return (
           <div
@@ -1280,71 +1221,7 @@ export default function RxSection({
                   </div>
                 )}
               </div>
-              <div className="rx-main">
-                <div className="rx-name">
-                  {item.form && (
-                    <span className="rx-type">
-                      {medicineTypeFor({ form: item.form }) || item.form}
-                    </span>
-                  )}{" "}
-                  {item.medicine_name}
-                  {chip && (
-                    <span className={`rx-chip ${chip.cls}`}>
-                      <Ico as={chip.icon} size={11} />{" "}
-                      {item.change_type === "paused" ? holdLabel(item) : chip.label}
-                    </span>
-                  )}
-                  {item.typed_by_doctor && (
-                    <span
-                      className="rx-chip ch-adjusted"
-                      title="Not in our medicine list — the pharmacy has been told it is needed"
-                    >
-                      Typed by doctor
-                    </span>
-                  )}
-                  {item.approval_status === "pending" && (
-                    <span className="rx-chip ch-proposed">
-                      <Ico as={Stethoscope} size={11} /> Proposed by{" "}
-                      {item.proposed_by_name || "the Chief Endocrinologist"}
-                    </span>
-                  )}
-                  {item.approval_status === "approved" && (
-                    <span className="rx-chip ch-approved">
-                      <Ico as={Check} size={11} /> Approved
-                    </span>
-                  )}
-                  {item.approval_status === "adjusted" && (
-                    <span className="rx-chip ch-adjusted">
-                      <Ico as={Pencil} size={11} /> Adjusted
-                    </span>
-                  )}
-                </div>
-                {/* composition · why — the column a consultant scans. */}
-                <div className="rx-sub">{item.composition || "—"}</div>
-                {(item.previous_dose || item.stop_reason) && (
-                  <div className="rx-meta">
-                    {item.previous_dose ? `was ${item.previous_dose}` : ""}
-                    {item.previous_dose && item.stop_reason ? " · " : ""}
-                    {item.stop_reason || ""}
-                  </div>
-                )}
-              </div>
-              {/* Dose and timing are columns now, as the prototype has them: a
-                consultant compares them down the list, not across a sentence. */}
-              <div className="rx-col-dose">
-                {[item.dose, item.frequency].filter(Boolean).join(" ") || "—"}
-              </div>
-              <div className="rx-col-timing">
-                {timingsOf(item)
-                  .map((k) => TIMING_LABEL[k] || k)
-                  .join(" · ") || "not set"}
-                {timesOfItem(item).length > 0 && (
-                  <em>{timesOfItem(item).map(timeText).join(" · ")}</em>
-                )}
-              </div>
-              <div className="rx-col-for">
-                {item.reason ? <span className="rx-for">{item.reason}</span> : "—"}
-              </div>
+              <RxMedicineCells item={item} />
               {!readOnly && (
                 <div className="rx-rowacts">
                   {item.approval_status === "pending" && !proposing && (

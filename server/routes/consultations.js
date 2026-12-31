@@ -73,7 +73,7 @@ router.post("/consultations", validate(consultationCreateSchema), async (req, re
     if (!existing && n(patient.name) && patient.age && patient.sex) {
       existing = (
         await client.query(
-          "SELECT id FROM patients WHERE LOWER(name)=LOWER($1) AND age=$2 AND sex=$3 LIMIT 1",
+          `SELECT id FROM patients WHERE LOWER(name)=LOWER($1) AND ${patientAgeSql("patients")}=$2 AND sex=$3 LIMIT 1`,
           [patient.name, int(patient.age), patient.sex],
         )
       ).rows[0];

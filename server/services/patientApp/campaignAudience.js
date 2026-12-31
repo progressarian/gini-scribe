@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { pushDefault } from "../../../shared/patientNotifications.js";
 import { patientsRefusingMessages } from "../compliance/consents.js";
@@ -115,7 +116,7 @@ function filterConditions(filters) {
   }
 
   if (patient) {
-    const age = `COALESCE(date_part('year', age(${TODAY}, p.dob))::int, p.age)`;
+    const age = patientAgeSql("p");
     if (patient.scheme_codes?.length)
       where.push(`COALESCE(p.scheme_code, 'general') = ANY(${bind(patient.scheme_codes)}::text[])`);
     if (patient.diagnosis_ids?.length)

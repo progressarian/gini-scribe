@@ -1,3 +1,4 @@
+import { patientAgeSql } from "./patientAgeSql.js";
 import { NOT_LAB_ONLY, latestPlanJoin, latestPlan } from "./ghmDayWindow.js";
 import { SHEET_SYNC_ACTOR } from "./appointmentHistory.js";
 import { STATUS_CHANGE_KINDS } from "../../shared/statusChanges.js";
@@ -161,7 +162,7 @@ export async function listStatusChanges(db, { from, to, kind, q, doctor, by, lim
        LEFT JOIN LATERAL (
          SELECT r.id, r.kind, r.field, r.changed_at, r.changed_by, r.changes, r.was_date,
                 r.day::text AS change_day,
-                a.patient_name, a.file_no, a.phone, a.alt_phone, a.age, a.sex,
+                a.patient_name, a.file_no, a.phone, a.alt_phone, COALESCE(${patientAgeSql("p")}, a.age) AS age, a.sex,
                 a.visit_type, a.appointment_type, a.doctor_name, a.status,
                 p.id AS patient_id,
                 COALESCE(${latestPlan("date")},

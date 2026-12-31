@@ -43,6 +43,20 @@ export const qk = {
     ],
     labCount: (patientId) => ["visit", String(patientId), "lab-count"],
     notes: (patientId) => ["visit", String(patientId), "notes"],
+    prescriptions: (patientId) => ["visit", String(patientId), "prescription"],
+    prescription: (patientId, appointmentId) => [
+      "visit",
+      String(patientId),
+      "prescription",
+      appointmentId ? String(appointmentId) : null,
+    ],
+    medicineCards: (patientId) => ["visit", String(patientId), "medicine-card"],
+    medicineCard: (patientId, appointmentId) => [
+      "visit",
+      String(patientId),
+      "medicine-card",
+      appointmentId ? String(appointmentId) : null,
+    ],
     workup: (patientId, appointmentId, visitId) => [
       "visit",
       String(patientId),

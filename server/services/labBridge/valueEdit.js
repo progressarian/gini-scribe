@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
 import { catalogTestsByIds } from "../giniflow/labCatalog.js";
@@ -10,7 +11,7 @@ async function lockResult(client, id) {
   const { rows } = await client.query(
     `SELECT r.id, r.status, r.value_text, r.value_numeric, r.comparator, r.qualitative,
             r.range_flag, r.is_critical, r.lab_test_catalog_id, c.name AS test_name, p.sex,
-            COALESCE(p.age, date_part('year', age(p.dob))::int) AS age,
+            ${patientAgeSql("p")} AS age,
             COALESCE(m.qualitative, FALSE) AS text_allowed
        FROM lab_analyzer_results r
        JOIN lab_test_catalog c ON c.id = r.lab_test_catalog_id

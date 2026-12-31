@@ -1,3 +1,4 @@
+import { patientAgeSql } from "./patientAgeSql.js";
 import pool from "../config/db.js";
 import { readReferralSource } from "../crm/registration.js";
 import { decryptAadhaarFull, encryptionReady } from "../utils/aadhaarCrypt.js";
@@ -34,7 +35,7 @@ const sealedOnFile = (stored) =>
 
 export async function registrationDetails(patientId, db = pool) {
   const { rows } = await db.query(
-    `SELECT p.id, p.name, p.phone, p.age, p.dob, p.sex, p.address, p.email, p.file_no, p.ref_no,
+    `SELECT p.id, p.name, p.phone, ${patientAgeSql("p")} AS age, p.dob, p.sex, p.address, p.email, p.file_no, p.ref_no,
             p.abha_id, p.scheme_code, s.label AS scheme_label, p.scheme_ref, p.aadhaar, p.govt_id,
             p.govt_id_type, p.id_doc_id, p.scheme_card_doc_id
        FROM patients p LEFT JOIN patient_schemes s ON s.code = p.scheme_code

@@ -1,3 +1,4 @@
+import { billPatientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { paise } from "../../../shared/labPayment.js";
 import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
@@ -33,7 +34,7 @@ import { activePackages, listPriceOf } from "./packages.js";
 
 const BILL_COLUMNS = `id, bill_no, series, fy, bill_type, original_bill_id, patient_id, visit_id,
   appointment_id, bill_date::text AS bill_date, status, scheme_code, scheme_label, payer_name,
-  patient_age, actual_amount, discount_amount, tax_amount, patient_payable, claim_amount,
+  ${billPatientAgeSql("bills")} AS patient_age, actual_amount, discount_amount, tax_amount, patient_payable, claim_amount,
   adjustment_amount, round_off, paid_amount, claim_status, version, finalised_by, finalised_at,
   created_at, credit_kind, manual_discount_kind, manual_discount_value, manual_discount_reason,
   manual_discount_by`;

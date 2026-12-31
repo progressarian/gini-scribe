@@ -1,4 +1,4 @@
-import { patientAgeSql } from "../patientAgeSql.js";
+import { billPatientAgeSql, patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { BILL_CONSULTANT_SQL, billConsultantOf, HOSPITAL_ADMIN_ID_SQL } from "./billConsultant.js";
 import { paise } from "../../../shared/labPayment.js";
@@ -85,7 +85,7 @@ import { doctorLabel } from "../../../shared/labOnly.js";
 export const BILL_COLUMNS = `id, bill_no, series, fy, bill_type, original_bill_id, patient_id, visit_id,
   appointment_id,
   bill_date::text AS bill_date, status, scheme_code, scheme_label, payer_name,
-  scheme_ref_enc, referral_no_enc, referral_doc_id, patient_age, pay_later,
+  scheme_ref_enc, referral_no_enc, referral_doc_id, ${billPatientAgeSql("bills")} AS patient_age, pay_later,
   actual_amount, discount_amount, tax_amount, patient_payable, claim_amount,
   adjustment_amount, round_off, paid_amount, claim_status, version,
   finalised_by, finalised_at, cancelled_by, cancelled_at, cancel_reason, created_at, saved_at,

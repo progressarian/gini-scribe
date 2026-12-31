@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../services/patientAgeSql.js";
 // Patient-side authentication — dual-DB.
 //
 //   • Hospital DB (`vuukipgdegewpwucdgxa`, scribe's pool)         → existing patients
@@ -80,7 +81,7 @@ async function findHospitalPatient(phone) {
   const { hospital: unlinked } = await unlinkedIdsForPhone(phone);
 
   const { rows } = await pool.query(
-    `SELECT * FROM patients
+    `SELECT *, ${patientAgeSql("patients")} AS age FROM patients
        WHERE (phone = ANY($1)
           OR regexp_replace(COALESCE(phone, ''), '\\D', '', 'g') = $2
           OR right(regexp_replace(COALESCE(phone, ''), '\\D', '', 'g'), 10) = $2)
@@ -584,9 +585,10 @@ router.post("/patient/auth/refresh", loginLimiter, async (req, res) => {
     const db = result.row.patient_db || "hospital";
     let patient;
     if (db === "hospital") {
-      const { rows } = await pool.query("SELECT * FROM patients WHERE id=$1", [
-        result.row.patient_ref,
-      ]);
+      const { rows } = await pool.query(
+        `SELECT *, ${patientAgeSql("patients")} AS age FROM patients WHERE id=$1`,
+        [result.row.patient_ref],
+      );
       patient = rows[0];
     } else {
       const sb = getGenieDb();
@@ -647,7 +649,10 @@ router.get("/patient/auth/me", async (req, res) => {
 
     let patient;
     if (db === "hospital") {
-      const { rows } = await pool.query("SELECT * FROM patients WHERE id=$1", [req.patient.id]);
+      const { rows } = await pool.query(
+        `SELECT *, ${patientAgeSql("patients")} AS age FROM patients WHERE id=$1`,
+        [req.patient.id],
+      );
       patient = rows[0];
     } else {
       const sb = getGenieDb();
@@ -725,7 +730,10 @@ router.post("/patient/auth/change-password", async (req, res) => {
     const db = req.patient.db || "hospital";
     let patient;
     if (db === "hospital") {
-      const { rows } = await pool.query("SELECT * FROM patients WHERE id=$1", [req.patient.id]);
+      const { rows } = await pool.query(
+        `SELECT *, ${patientAgeSql("patients")} AS age FROM patients WHERE id=$1`,
+        [req.patient.id],
+      );
       patient = rows[0];
     } else {
       const sb = getGenieDb();

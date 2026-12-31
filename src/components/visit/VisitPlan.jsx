@@ -18,7 +18,7 @@ import Ico from "../giniflow/Ico";
 import { memo, useCallback, useState, useEffect, useMemo } from "react";
 import { fmtDate, fmtDateLong, fmtDateShort, getLabVal } from "./helpers";
 import ChangesPopover from "./ChangesPopover";
-import { TIME_SLOTS, getTimeSlots, buildMedCardPrintHTML } from "./VisitMedCard";
+import { TIME_SLOTS, getTimeSlots, buildMedCardPrintHTML } from "./medCardPrint";
 import { formatWhenToTake } from "../../config/medicationTimings";
 import { LAB_ORDER_CHIPS } from "../../config/chips";
 import VisitGoals from "./VisitGoals";
@@ -39,6 +39,8 @@ function openPrintWindow(html) {
   }, 300);
 }
 
+const URGENCY_LABEL = { urgent: "Urgent", today: "Today" };
+
 const DX_STATUS_ICON = (status) => {
   if (!status) return { icon: "·", color: "var(--t3)" };
   const s = status.toLowerCase();
@@ -51,6 +53,7 @@ const DX_STATUS_ICON = (status) => {
 const VisitPlan = memo(function VisitPlan({
   consultations,
   apptPlan,
+  floorPlan,
   goals,
   doctorNote,
   onDoctorNoteChange,
@@ -76,12 +79,15 @@ const VisitPlan = memo(function VisitPlan({
   printingRx,
 }) {
   const latestCon = consultations[0]?.con_data;
-  const tests = latestCon?.investigations_to_order?.length
-    ? latestCon.investigations_to_order
-    : latestCon?.tests_ordered?.length
-      ? latestCon.tests_ordered
-      : apptPlan?.investigations_to_order || [];
-  const followUp = pickNextVisit([latestCon?.follow_up, apptPlan?.follow_up]);
+  const tests = floorPlan?.tests?.length
+    ? floorPlan.tests
+    : latestCon?.investigations_to_order?.length
+      ? latestCon.investigations_to_order
+      : latestCon?.tests_ordered?.length
+        ? latestCon.tests_ordered
+        : apptPlan?.investigations_to_order || [];
+  const followUp =
+    floorPlan?.follow_up || pickNextVisit([latestCon?.follow_up, apptPlan?.follow_up]);
   const today = new Date().toISOString().split("T")[0];
   const hba1c = getLabVal(labResults, "HbA1c");
   const fbs = getLabVal(labResults, "FBS");
@@ -106,7 +112,8 @@ const VisitPlan = memo(function VisitPlan({
   // FOLLOW UP WITH — free-text patient instructions for the next visit
   // (fasting / tests to bring / preparations). Inline editor with save +
   // delete; persists via onChangeFollowUpWith → PATCH /visit/:id/follow-up-with.
-  const followUpWith = latestCon?.follow_up_with || apptPlan?.follow_up_with || "";
+  const followUpWith =
+    floorPlan?.follow_up_with ?? (latestCon?.follow_up_with || apptPlan?.follow_up_with || "");
   const [fuwEditing, setFuwEditing] = useState(false);
   const [fuwDraft, setFuwDraft] = useState(followUpWith);
   const [fuwSaving, setFuwSaving] = useState(false);
@@ -284,7 +291,7 @@ const VisitPlan = memo(function VisitPlan({
                   <div key={i} className="ti">
                     <span className="ti-nm">{typeof t === "string" ? t : t.name || t.test}</span>
                     <span className={`urg ${t.urgency === "urgent" ? "u-u" : "u-n"}`}>
-                      {t.urgency === "urgent" ? "Urgent" : "Next visit"}
+                      {URGENCY_LABEL[t.urgency] || "Next visit"}
                     </span>
                   </div>
                 ))

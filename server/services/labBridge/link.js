@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
 import { patientSearchCondition } from "../patientSearch.js";
@@ -14,7 +15,7 @@ export async function linkCandidates(q, db = pool) {
   if (!search || String(q).trim().length < 2) return { patients: [] };
   const { rows } = await db.query(
     `SELECT p.id, p.name, p.file_no, p.health_id, p.sex,
-            COALESCE(p.age, date_part('year', age(p.dob))::int) AS age
+            ${patientAgeSql("p")} AS age
        FROM patients p WHERE ${search.sql}
       ORDER BY p.name LIMIT ${MAX_PATIENTS}`,
     search.params,

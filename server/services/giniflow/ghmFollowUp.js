@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { NEW_FOLLOW_UP_ACTOR, logAppointmentEvent } from "../appointmentHistory.js";
 import { NOT_LAB_ONLY, preferredSetAt } from "../ghmDayWindow.js";
@@ -81,7 +82,7 @@ async function addWalkInAppointment(client, plan) {
     `INSERT INTO appointments
        (patient_id, patient_name, file_no, phone, alt_phone, age, sex, patient_category,
         doctor_id, doctor_name, appointment_date, visit_type, is_walkin, status, source)
-     SELECT p.id, p.name, p.file_no, p.phone, p.alt_phone, p.age, p.sex, p.scheme_code,
+     SELECT p.id, p.name, p.file_no, p.phone, p.alt_phone, ${patientAgeSql("p")}, p.sex, p.scheme_code,
             d.id, d.name, $2::date, 'New', TRUE, 'completed', '${WALK_IN_SOURCE}'
        FROM patients p, doctors d
       WHERE p.id = $1 AND d.id = $3

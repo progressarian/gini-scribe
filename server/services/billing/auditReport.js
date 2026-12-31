@@ -313,7 +313,7 @@ const AUDIT_ROWS_SQL = (range, scribeWhere) => `
   SELECT sd.*, sl.departments, COALESCE(sl.modes, '{}') AS modes,
          sd.pid || ':' || sd.bday AS row_key,
          p.id AS patient_id, p.name AS patient_name, p.file_no, p.health_id, p.sex, p.phone, p.address,
-         COALESCE(sd.patient_age, ${patientAgeSql("p")}) AS age,
+         COALESCE(${patientAgeSql("p", "sd.bday")}, sd.patient_age) AS age,
          sd.bday::text AS day_text,
          sd.scribe_payment_state AS payment_state,
          ${KIND_OF("sl.kinds")} AS bill_kind,

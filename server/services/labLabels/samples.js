@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
 import { reportIdsFor } from "../giniflow/labCatalog.js";
@@ -328,7 +329,7 @@ async function patientSummary(client, patientId) {
   if (!patientId) return null;
   const { rows } = await client.query(
     `SELECT id, name, health_id, file_no, sex,
-            COALESCE(age, date_part('year', age(dob))::int) AS age
+            ${patientAgeSql("patients")} AS age
        FROM patients WHERE id = $1`,
     [patientId],
   );
@@ -507,7 +508,7 @@ export async function labelSheetData(sampleIds, db = pool) {
   const first = rows[0];
   const { rows: context } = await db.query(
     `SELECT p.name, p.health_id, p.file_no, p.sex, p.phone,
-            COALESCE(p.age, date_part('year', age(p.dob))::int) AS age,
+            ${patientAgeSql("p")} AS age,
             v.token_no, d.name AS consultant,
             btrim(COALESCE(lc.raw_list_json->'referral_doctor'->>'title', '') || ' ' ||
                   COALESCE(lc.raw_list_json->'referral_doctor'->>'first_name', '') || ' ' ||

@@ -3011,34 +3011,3 @@ textarea.nf:focus {
     transform: rotate(360deg);
   }
 }
-
-/* ── SYNC STATUS BANNER ── */
-.sync-banner {
-  display: flex;
-  gap: 12px;
-  padding: 8px 12px;
-  background: var(--grn-lt);
-  border: 1px solid var(--grn-bd);
-  border-radius: var(--rs);
-  margin-bottom: 12px;
-}
-
-.sync-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-}
-
-.sync-icon {
-  font-size: 14px;
-}
-
-.sync-label {
-  font-weight: 600;
-  color: var(--green);
-}
-
-.sync-date {
-  color: var(--t3);
-}

@@ -4,8 +4,7 @@ import { DEFAULT_PATIENT_SORT, NO_SCHEME } from "../../shared/patientListFilters
 import { patientSearchCondition } from "./patientSearch.js";
 import { consultationStaffSql, resolveStaffFilter } from "./staffFilter.js";
 
-const AGE_SQL = `COALESCE(
-  CASE WHEN p.dob IS NOT NULL THEN date_part('year', age(p.dob))::int END, p.age)`;
+const AGE_SQL = patientAgeSql("p");
 const REGISTERED_SQL = `(p.created_at AT TIME ZONE 'Asia/Kolkata')::date`;
 const FILE_NUMBER_SQL = `substring(p.file_no from '[0-9]+')::numeric`;
 const NAME_SQL = `regexp_replace(lower(btrim(p.name)),

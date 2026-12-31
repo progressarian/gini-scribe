@@ -7,8 +7,8 @@ import { db } from "../billing/phase4b/p4b-refunds.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 const { buildCard } = await import("../../server/services/giniflow/medicineCard.js");
-const { buildMedicineCardHtml, groupForPrint } =
-  await import("../../server/services/giniflow/medicineCardPdf.js");
+const { buildMedicineCardHtml } = await import("../../server/services/giniflow/medicineCardPdf.js");
+const { groupMedicineCard } = await import("../../shared/medicineCardGroups.js");
 
 const tag = newTag();
 let ids;
@@ -75,7 +75,7 @@ test.describe.serial("G93 the Rx counter prints the medicine card", () => {
   });
 
   test("1. a twice-a-day medicine is printed under each of its times, in clock order", async () => {
-    const groups = groupForPrint(await buildCard(made.full.patient, db));
+    const groups = groupMedicineCard(await buildCard(made.full.patient, db));
     expect(groups.map((g) => g.label)).toEqual([
       "Empty Stomach",
       "After Breakfast",

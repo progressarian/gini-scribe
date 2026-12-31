@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { CONSENT_PURPOSES, CONSENT_STATUS_LABEL } from "../../../shared/privacyConsent.js";
 import { DATA_RECIPIENTS } from "../../../shared/serviceProviders.js";
@@ -151,7 +152,7 @@ function recordSections(patient, chart, rows, consents) {
 
 export async function recordCopyHtml(patientId, db = pool) {
   const { rows } = await db.query(
-    `SELECT name, file_no, phone, dob, age, sex, address, email, blood_group, allergy_status,
+    `SELECT name, file_no, phone, dob, ${patientAgeSql("patients")} AS age, sex, address, email, blood_group, allergy_status,
             allergy_note, (COALESCE(aadhaar, '') <> '' OR COALESCE(govt_id, '') <> '') AS has_id
        FROM patients WHERE id = $1`,
     [patientId],
