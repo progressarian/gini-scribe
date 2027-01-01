@@ -17,6 +17,7 @@ import StationBar from "../../components/giniflow/StationBar";
 import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
 import LabViewTabs from "../../components/giniflow/lab/LabViewTabs";
 import SearchBox from "../../components/ui/SearchBox";
+import TableLoading from "../../components/ui/TableLoading";
 import "../../styles/flow.css";
 import "../../styles/giniflow-station.css";
 import "../../components/giniflow/lab/labRoom.css";
@@ -173,6 +174,7 @@ export default function MembershipRegisterPage() {
                     aria-label="Membership list"
                     tabIndex={0}
                   >
+                    <TableLoading loading={register.isFetching} />
                     <MembershipTable
                       rows={data.rows}
                       onOpen={(id) => setOpenCard({ id, edit: false })}

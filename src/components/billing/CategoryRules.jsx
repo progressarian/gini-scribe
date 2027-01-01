@@ -12,6 +12,7 @@ import { toast } from "../../stores/uiStore";
 import InfoTip from "../ui/InfoTip.jsx";
 import Dropdown from "../ui/Dropdown.jsx";
 import { digitsTyped, errorOf } from "./format";
+import TableLoading from "../ui/TableLoading";
 
 const MODE_LABEL = { suggest: "Suggest — the desk confirms", auto: "Automatic" };
 const GENDER_OPTIONS = [
@@ -338,6 +339,7 @@ export default function CategoryRules({ category }) {
   const {
     data: rules = [],
     isLoading,
+    isFetching,
     isError,
   } = useBillingCategoryRules({
     schemeCode: category.code,
@@ -381,6 +383,7 @@ export default function CategoryRules({ category }) {
         <>
           {rules.length ? (
             <div className="fset__scroll">
+              <TableLoading loading={isFetching} />
               <table className="flow-table" aria-label="Rules">
                 <thead>
                   <tr>

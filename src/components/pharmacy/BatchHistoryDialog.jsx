@@ -7,6 +7,7 @@ import { showDate } from "./format";
 import { useBatchMovements } from "../../queries/hooks/usePharmacyBatches";
 import { MOVEMENT_KIND_LABEL } from "../../../shared/pharmacyVocab";
 import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
+import TableLoading from "../ui/TableLoading";
 
 const PAGE_SIZE = 20;
 
@@ -48,6 +49,7 @@ export default function BatchHistoryDialog({ batch, location, onClose }) {
           ) : (
             <>
               <div className="fset__scroll">
+                <TableLoading loading={history.isFetching} />
                 <table
                   className="flow-table phs-table"
                   aria-label={`History of batch ${batch.batch_no}`}

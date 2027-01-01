@@ -12,6 +12,7 @@ import ImportSession from "../../components/billing/ImportSession";
 import InfoTip from "../../components/ui/InfoTip.jsx";
 import { requestErrorOf } from "../../components/billing/format";
 import { saveBlob, when } from "../../components/billing/importText";
+import TableLoading from "../../components/ui/TableLoading";
 import "../../styles/flow.css";
 import "../flow/FlowSettings.css";
 import "./billing.css";
@@ -33,7 +34,9 @@ const savedSummary = (counts) =>
 
 function History() {
   const [offset, setOffset] = useState(0);
-  const { data, isLoading, isError } = useBillingImportHistory({ offset: offset || undefined });
+  const { data, isLoading, isFetching, isError } = useBillingImportHistory({
+    offset: offset || undefined,
+  });
   const imports = data?.imports ?? [];
   return (
     <section className="flow-card bill-stack" aria-labelledby="import-history-title">
@@ -52,6 +55,7 @@ function History() {
       ) : (
         <>
           <div className="fset__scroll">
+            <TableLoading loading={isFetching} />
             <table className="flow-table" aria-label="Past imports">
               <thead>
                 <tr>

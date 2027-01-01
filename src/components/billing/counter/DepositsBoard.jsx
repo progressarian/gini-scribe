@@ -10,6 +10,7 @@ import { when } from "../importText";
 import DepositPanel from "./DepositPanel";
 import DepositTotals from "./DepositTotals";
 import PatientPicker, { idLine } from "./PatientPicker";
+import TableLoading from "../../ui/TableLoading";
 import "./shift/shift.css";
 import "./deposits.css";
 
@@ -135,7 +136,10 @@ export default function DepositsBoard({ onOpenPatient }) {
   const [adding, setAdding] = useState(false);
   const [patient, setPatient] = useState(null);
   const q = useDebounced(search, 300).trim();
-  const { data, isLoading, isPlaceholderData, error, refetch } = useDepositHolders({ q, page });
+  const { data, isLoading, isFetching, isPlaceholderData, error, refetch } = useDepositHolders({
+    q,
+    page,
+  });
   const openBill = (chosen) => onOpenPatient(chosen.id);
 
   if (patient) {
@@ -207,6 +211,7 @@ export default function DepositsBoard({ onOpenPatient }) {
           <h3 className="bc-card__title" id={`${pickerId}-holders`}>
             Patients <span className="shc-count">{totals.patients.toLocaleString("en-IN")}</span>
           </h3>
+          <TableLoading loading={isFetching} />
           {totals.patients ? (
             <HoldersTable rows={data.rows} onView={view} onOpenBill={openBill} />
           ) : (

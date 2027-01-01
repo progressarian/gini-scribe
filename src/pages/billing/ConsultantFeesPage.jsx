@@ -34,6 +34,7 @@ import "./billingUi.css";
 import "./consultantFees.css";
 import { doctorLabel } from "../../../shared/labOnly.js";
 import { formatDate } from "../../../shared/dateFormat.js";
+import TableLoading from "../../components/ui/TableLoading";
 
 const RESERVED = "general";
 
@@ -468,6 +469,7 @@ export default function ConsultantFeesPage() {
             </div>
           ) : (
             <div className="fset__scroll cf-scroll">
+              <TableLoading loading={isFetching} />
               <table className="flow-table cf-grid" aria-label="Consultant fees">
                 <thead>
                   <tr>

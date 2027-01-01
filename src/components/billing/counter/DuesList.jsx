@@ -7,6 +7,7 @@ import { errorOf, fromPaise } from "../format";
 import { dueAgeText } from "./lineText";
 import "./shift/shift.css";
 import { formatDate } from "../../../../shared/dateFormat.js";
+import TableLoading from "../../ui/TableLoading";
 
 const LISTS = [
   { show: "due", label: "Due", none: "No unpaid bills are waiting to be finalised." },
@@ -41,7 +42,7 @@ export default function DuesList({ onTakePayment }) {
   const [all, setAll] = useState(false);
   const [search, setSearch] = useState("");
   const q = useDebounced(search, 300);
-  const { data, isLoading, error } = useDeskDues({ all, q, show: list.show });
+  const { data, isLoading, isFetching, error } = useDeskDues({ all, q, show: list.show });
   const title = `${list.label} ${all ? "on all days" : "today"}`;
   const rows = data?.rows || [];
   const count = data?.totals.bills ?? 0;
@@ -85,6 +86,7 @@ export default function DuesList({ onTakePayment }) {
       )}
       {!!rows.length && (
         <div className="ltablewrap bc-stack">
+          <TableLoading loading={isFetching} />
           <table className="ltable" aria-label={title}>
             <thead>
               <tr>

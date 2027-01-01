@@ -13,6 +13,7 @@ import InfoTip from "../ui/InfoTip.jsx";
 import ToggleSwitch from "../ui/ToggleSwitch";
 import { requestErrorOf } from "./format";
 import { formatDate } from "../../../shared/dateFormat.js";
+import TableLoading from "../ui/TableLoading";
 
 const valueText = (o) =>
   o.kind === "percent" ? `${Number(o.value)}% off` : `₹${Number(o.value)} off`;
@@ -116,7 +117,7 @@ function OfferRow({ offer, onEdit }) {
 
 export default function AppOffersCard() {
   const [editing, setEditing] = useState(null);
-  const { data: offers = [], isLoading, isError, refetch } = useAppOffers();
+  const { data: offers = [], isLoading, isFetching, isError, refetch } = useAppOffers();
   const close = (message) => {
     setEditing(null);
     if (message) toast(message, "success");
@@ -147,6 +148,7 @@ export default function AppOffersCard() {
           <AppListError what="the offers" onRetry={refetch} />
         ) : offers.length ? (
           <div className="fset__scroll fset__scroll--wide disc-list">
+            <TableLoading loading={isFetching} />
             <table className="flow-table" aria-label="App offers">
               <thead>
                 <tr>

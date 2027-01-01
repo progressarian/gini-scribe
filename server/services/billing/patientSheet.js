@@ -1,6 +1,10 @@
 import pool from "../../config/db.js";
 import { paise, rupeesFromPaise } from "../../../shared/labPayment.js";
-import { AUDIT_EXPORT_MAX } from "../../../shared/billingAudit.js";
+import {
+  AUDIT_EXPORT_MAX,
+  AUDIT_PAYMENT_MODES,
+  AUDIT_PAYMENT_STATES,
+} from "../../../shared/billingAudit.js";
 import { DEPOSIT_MODE, MONEY_COLUMNS } from "../../../shared/billingVocab.js";
 import { monthLabel } from "../../../shared/billingDashboardText.js";
 import {
@@ -11,10 +15,12 @@ import {
 import {
   balanceOf,
   CHARGE_HEADS,
+  filterValues,
   headOfLine,
   isSummed,
   OPTIONAL_KEYS,
   SHEET_GROUPS,
+  SHEET_VISIT_TYPES,
   sheetColumns,
   STATUS_TESTS,
 } from "../../../shared/patientSheet.js";
@@ -24,6 +30,9 @@ import {
   billPage,
   billQuery,
   cleanAuditBillFilters,
+  cleanChoice,
+  cleanCode,
+  cleanId,
   cleanPaging,
   optionsOf,
   shapeAuditBill,
@@ -49,24 +58,45 @@ const STAGE_LABEL = {
   reported: "Reported",
 };
 
+const LIST_FILTERS = {
+  consultant: (value) => cleanId(value, "Doctor"),
+  visit_type: (value) => cleanChoice(value, SHEET_VISIT_TYPES, "Visit type"),
+  category: (value) => cleanCode(value, "Category"),
+  sub_category: (value) => cleanCode(value, "Sub-category"),
+  payment: (value) => cleanChoice(value, AUDIT_PAYMENT_STATES, "Payment status"),
+  mode: (value) => cleanChoice(value, AUDIT_PAYMENT_MODES, "Payment mode"),
+};
+
 function cleanFilters(input) {
-  const { visit_type: visitType, payment, mode, ...rest } = input ?? {};
-  const shared = cleanAuditBillFilters({ ...rest, payment, mode });
-  return { ...shared, visit_type: VISIT_TYPE_SQL[visitType] ? visitType : null };
+  const lists = {};
+  const single = { ...input };
+  for (const [key, clean] of Object.entries(LIST_FILTERS)) {
+    const values = filterValues(single[key]).map(clean);
+    lists[key] = values.length ? values : null;
+    delete single[key];
+  }
+  return { ...cleanAuditBillFilters(single), ...lists };
 }
 
 const PAID_STATE = `(payment_state = 'paid' OR (payment_state = 'not_applicable' AND draft_count > 0))`;
+
+const paymentSql = (states, bind) => {
+  const listed = `payment_state = ANY(${bind(states)}::text[])`;
+  return states.includes("paid") ? `(${listed} OR ${PAID_STATE})` : listed;
+};
 
 function sheetQuery(filters) {
   const { payment, mode, visit_type: visitType, ...forBills } = filters;
   return billQuery(
     { ...forBills, payment: null, mode: null },
     {
-      bills: [BILLED, ...(visitType ? [VISIT_TYPE_SQL[visitType]] : [])],
+      bills: [
+        BILLED,
+        ...(visitType ? [`(${visitType.map((type) => VISIT_TYPE_SQL[type]).join(" OR ")})`] : []),
+      ],
       days: (bind) => [
-        ...(payment === "paid" ? [PAID_STATE] : []),
-        ...(payment && payment !== "paid" ? [`payment_state = ${bind(payment)}`] : []),
-        ...(mode ? [`${bind(mode)} = ANY(modes)`] : []),
+        ...(payment ? [paymentSql(payment, bind)] : []),
+        ...(mode ? [`modes::text[] && ${bind(mode)}::text[]`] : []),
       ],
     },
   );

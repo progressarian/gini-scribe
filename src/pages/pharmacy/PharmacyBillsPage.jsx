@@ -11,6 +11,7 @@ import PharmacyShell from "../../components/pharmacy/PharmacyShell";
 import CardTitle from "../../components/pharmacy/CardTitle";
 import SearchBox from "../../components/ui/SearchBox";
 import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
+import TableLoading from "../../components/ui/TableLoading";
 
 const STATUSES = [
   { key: "all", label: "All" },
@@ -104,6 +105,7 @@ export default function PharmacyBillsPage() {
         ) : (
           <>
             <div className="fset__scroll">
+              <TableLoading loading={list.isFetching} />
               <table className="flow-table phs-table" aria-label="Pharmacy bills">
                 <thead>
                   <tr>

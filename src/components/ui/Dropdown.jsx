@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import AnchoredPopover from "./AnchoredPopover.jsx";
 import useDismissOnOutside from "../../hooks/useDismissOnOutside.js";
 import "./Dropdown.css";
@@ -40,6 +40,7 @@ export default function Dropdown({
   variant,
   placeholder,
   disabled = false,
+  multiple = false,
   title,
   className = "",
   listClassName = "",
@@ -61,6 +62,11 @@ export default function Dropdown({
     open,
   );
 
+  const isSelected = (option) => {
+    if (!multiple) return option.value === value;
+    return option.value === "" ? !value.length : value.includes(option.value);
+  };
+
   const optionButtons = () => [...(listRef.current?.querySelectorAll('[role="option"]') ?? [])];
 
   const focusOption = (index) => {
@@ -73,7 +79,7 @@ export default function Dropdown({
   useEffect(() => {
     if (!open) return;
     typed.current = { text: "", at: 0 };
-    const selected = options.findIndex((o) => o.value === value && !o.disabled);
+    const selected = options.findIndex((o) => isSelected(o) && !o.disabled);
     const first = options.findIndex((o) => !o.disabled);
     const frame = requestAnimationFrame(() => {
       if (listRef.current?.contains(document.activeElement)) return;
@@ -98,7 +104,7 @@ export default function Dropdown({
     };
     const onKey = (e) => {
       const focused = optionButtons().indexOf(document.activeElement);
-      const current = focused >= 0 ? focused : options.findIndex((o) => o.value === value);
+      const current = focused >= 0 ? focused : options.findIndex(isSelected);
       if (e.key === "Escape") {
         e.preventDefault();
         return close();
@@ -134,27 +140,43 @@ export default function Dropdown({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, options, value]);
 
+  const toggle = (val) => {
+    if (val === "") return onChange([]);
+    onChange(value.includes(val) ? value.filter((v) => v !== val) : [...value, val]);
+  };
   const select = (val) => {
+    if (multiple) return toggle(val);
     onChange(val);
     setOpen(false);
     buttonRef.current?.focus();
   };
-  const current = options.find((o) => o.value === value);
+  const chosen = options.filter(isSelected);
+  const current = chosen[0];
   const color = current?.color;
-  const label = current?.label || placeholder || options[0]?.label;
+  const severalChosen = multiple && value.length > 0 && (value.length > 1 || !current);
+  const label = severalChosen
+    ? `${value.length} selected`
+    : current?.label || placeholder || options[0]?.label;
+  const hoverText =
+    title ?? (severalChosen ? chosen.map((o) => o.label).join(", ") || undefined : undefined);
 
   const renderOption = (o) => (
     <button
       key={o.value}
       type="button"
       role="option"
-      aria-selected={value === o.value}
+      aria-selected={isSelected(o)}
       aria-disabled={o.disabled || undefined}
       disabled={o.disabled}
       title={o.title}
-      className={`doc-dd__item ${value === o.value ? "doc-dd__item--active" : ""}`}
+      className={`doc-dd__item ${isSelected(o) ? "doc-dd__item--active" : ""}`}
       onClick={() => select(o.value)}
     >
+      {multiple ? (
+        <span className="doc-dd__tick" aria-hidden="true">
+          {isSelected(o) ? <Check size={12} strokeWidth={3} /> : null}
+        </span>
+      ) : null}
       <span className="doc-dd__item-label">{o.label}</span>
       {o.badge ? (
         <span
@@ -185,7 +207,7 @@ export default function Dropdown({
           setOpen(!open);
         }}
         disabled={disabled}
-        title={title}
+        title={hoverText}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={ariaLabel}
@@ -212,7 +234,11 @@ export default function Dropdown({
           minWidth
           gap={4}
         >
-          <div className="doc-dd__list" role="listbox">
+          <div
+            className={`doc-dd__list ${multiple ? "doc-dd__list--multiple" : ""}`}
+            role="listbox"
+            aria-multiselectable={multiple || undefined}
+          >
             {groupedOptions(options).map(({ group, items }) =>
               group ? (
                 <div

@@ -7,6 +7,7 @@ import { errorOf } from "../../billing/format";
 import AnalyzerFilters from "./AnalyzerFilters";
 import LoadingRows from "../LoadingRows";
 import { istToday, time } from "./analyzerDisplay";
+import TableLoading from "../../ui/TableLoading";
 
 const STATUS = {
   [ORDER_SEND_STATUS.WAITING]: { label: "Waiting to send", tone: "warn" },
@@ -58,7 +59,7 @@ export default function AnalyzerSendsView({ onToast }) {
   const [only, setOnly] = useState("");
   const [confirm, setConfirm] = useState(null);
   const [error, setError] = useState("");
-  const { data, isLoading, isError, refetch } = useAnalyzerSends({ analyzerId, date });
+  const { data, isLoading, isFetching, isError, refetch } = useAnalyzerSends({ analyzerId, date });
   const again = useSendOrderAgain();
   const sends = data?.sends || [];
   const rows = only ? sends.filter(isNotSent) : sends;
@@ -112,6 +113,7 @@ export default function AnalyzerSendsView({ onToast }) {
         </div>
       ) : (
         <div className="ltablewrap">
+          <TableLoading loading={isFetching} />
           <table className="op-table arv-table" aria-label="Orders sent to machines">
             <thead>
               <tr>

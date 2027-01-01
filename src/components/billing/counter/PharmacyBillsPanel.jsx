@@ -12,6 +12,7 @@ import {
 } from "../../../queries/hooks/usePharmacyDepartments";
 import { toPaise, toRupees } from "../../../../shared/pharmacyMoney";
 import { SALE_TYPE_LABEL } from "../../../../shared/pharmacyVocab";
+import TableLoading from "../../ui/TableLoading";
 import "../../../pages/pharmacy/pharmacyStock.css";
 import "../../../pages/pharmacy/pharmacyVendors.css";
 import "../../../pages/pharmacy/pharmacyBills.css";
@@ -153,6 +154,7 @@ export default function PharmacyBillsPanel() {
       ) : (
         <>
           <div className="fset__scroll">
+            <TableLoading loading={query.isFetching} />
             <table className="flow-table phs-table" aria-label="Pharmacy bills to collect">
               <thead>
                 <tr>

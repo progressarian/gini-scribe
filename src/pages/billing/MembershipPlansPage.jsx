@@ -13,6 +13,7 @@ import InfoTip from "../../components/ui/InfoTip.jsx";
 import Dropdown from "../../components/ui/Dropdown.jsx";
 import MembershipPlanForm from "../../components/billing/MembershipPlanForm";
 import { fromPaise, requestErrorOf } from "../../components/billing/format";
+import TableLoading from "../../components/ui/TableLoading";
 import "../../styles/flow.css";
 import "../flow/FlowSettings.css";
 import "./billing.css";
@@ -158,7 +159,7 @@ function DietitianService() {
 
 export default function MembershipPlansPage() {
   const [editing, setEditing] = useState(null);
-  const { data: plans = [], isLoading, isError, refetch } = useMembershipPlans();
+  const { data: plans = [], isLoading, isFetching, isError, refetch } = useMembershipPlans();
   const close = (message) => {
     setEditing(null);
     if (message) toast(message, "success");
@@ -197,6 +198,7 @@ export default function MembershipPlansPage() {
           </div>
         ) : plans.length ? (
           <div className="fset__scroll fset__scroll--wide disc-list">
+            <TableLoading loading={isFetching} />
             <table className="flow-table" aria-label="Membership plans">
               <thead>
                 <tr>

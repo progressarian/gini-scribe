@@ -17,6 +17,7 @@ import CodeImport from "./CodeImport";
 import IgnoredCodes from "./IgnoredCodes";
 import { isCalculatedCode } from "../../../shared/labBridge";
 import { dateTime, plural } from "./display";
+import TableLoading from "../ui/TableLoading";
 import "./labAnalyzers.css";
 
 const matches = (code, q) => {
@@ -122,6 +123,7 @@ function CodeList({ model }) {
   const {
     data: codes = [],
     isLoading,
+    isFetching,
     isError,
     refetch,
   } = useAnalyzerCodes(model.id, { includeRetired: showRetired });
@@ -267,6 +269,7 @@ function CodeList({ model }) {
         </div>
       ) : shown.length ? (
         <div className="fset__scroll">
+          <TableLoading loading={isFetching} />
           <table className="flow-table lan-codes" aria-label={`${model.name} codes`}>
             <thead>
               <tr>

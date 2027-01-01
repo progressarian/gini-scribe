@@ -25,6 +25,7 @@ import CardTitle from "../../components/pharmacy/CardTitle";
 import SearchBox from "../../components/ui/SearchBox";
 import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
 import SummaryTiles from "../../components/pharmacy/SummaryTiles";
+import TableLoading from "../../components/ui/TableLoading";
 
 const PERIODS = [
   { key: "7", label: "7 days" },
@@ -235,6 +236,7 @@ export default function PharmacyNeededPage() {
           )
         ) : (
           <div className="fset__scroll">
+            <TableLoading loading={query.isFetching} />
             <table className="flow-table phs-table" aria-label="Medicines needed in stock">
               <thead>
                 <tr>

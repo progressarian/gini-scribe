@@ -8,6 +8,7 @@ import { requestErrorOf } from "../billing/format";
 import InfoTip from "../ui/InfoTip.jsx";
 import ToggleSwitch from "../ui/ToggleSwitch";
 import { whenText } from "./text";
+import TableLoading from "../ui/TableLoading";
 
 function CategoryRow({ item }) {
   const save = useSetNotificationCategory();
@@ -50,7 +51,7 @@ function CategoryRow({ item }) {
 }
 
 export default function CategoriesCard() {
-  const { data = [], isLoading, isError, refetch } = useNotificationCategories();
+  const { data = [], isLoading, isFetching, isError, refetch } = useNotificationCategories();
   return (
     <div className="flow-card bill-stack">
       <div className="fset__cardhead">
@@ -67,6 +68,7 @@ export default function CategoriesCard() {
         <AppListError what="the categories" onRetry={refetch} />
       ) : (
         <div className="fset__scroll fset__scroll--wide disc-list">
+          <TableLoading loading={isFetching} />
           <table className="flow-table" aria-label="Notification categories">
             <thead>
               <tr>

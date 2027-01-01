@@ -17,6 +17,7 @@ import useUrlState, { useUrlSearch, asNumber } from "../../hooks/useUrlState";
 import PharmacyShell from "../../components/pharmacy/PharmacyShell";
 import CardTitle from "../../components/pharmacy/CardTitle";
 import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
+import TableLoading from "../../components/ui/TableLoading";
 
 const GROUPS = [
   { key: "item", label: "Merge suppliers" },
@@ -229,6 +230,7 @@ export default function PharmacyTopItemsPage() {
         ) : (
           <>
             <div className="fset__scroll">
+              <TableLoading loading={query.isFetching} />
               <table className="flow-table phs-table psl-table" aria-label="Top selling items">
                 <thead>
                   <tr>

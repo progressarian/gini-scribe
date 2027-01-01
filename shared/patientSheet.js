@@ -134,3 +134,13 @@ export const SHEET_VISIT_TYPES = [
   { value: "new", label: "New" },
   { value: "follow_up", label: "Follow Up" },
 ];
+
+export const filterValues = (value) => [
+  ...new Set(
+    [value ?? []]
+      .flat()
+      .flatMap((entry) => String(entry).split(","))
+      .map((entry) => entry.trim())
+      .filter(Boolean),
+  ),
+];

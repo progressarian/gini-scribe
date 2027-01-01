@@ -11,6 +11,7 @@ import InfoTip from "../ui/InfoTip.jsx";
 import { requestErrorOf, rupees } from "./format";
 import "../../pages/billing/paymentRules.css";
 import { formatDate, formatDateRange } from "../../../shared/dateFormat.js";
+import TableLoading from "../ui/TableLoading";
 
 const SCOPE_NOUN = { group: "Group", subgroup: "Subgroup", item: "Item" };
 
@@ -155,6 +156,7 @@ export default function PaymentRules({ category, parent }) {
   const {
     data: rules = [],
     isLoading,
+    isFetching,
     isError,
   } = useBillingPaymentRules({
     schemeCode: category.code,
@@ -202,6 +204,7 @@ export default function PaymentRules({ category, parent }) {
         <>
           {own.length ? (
             <div className="fset__scroll fset__scroll--wide">
+              <TableLoading loading={isFetching} />
               <table className="flow-table" aria-label="Payment rules">
                 <Head actions={category.is_active} />
                 <tbody>

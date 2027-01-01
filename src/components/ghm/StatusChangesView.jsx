@@ -13,6 +13,7 @@ import { STATUS_CHANGE_KINDS, changeKindLabel } from "../../../shared/statusChan
 import { toast } from "../../stores/uiStore";
 import { doctorLabel } from "../../../shared/labOnly.js";
 import { formatWeekdayDate, formatDateTime } from "../../../shared/dateFormat.js";
+import TableLoading from "../ui/TableLoading";
 
 const MAX_DAYS = 90;
 const COLS = 9;
@@ -253,6 +254,7 @@ export default function StatusChangesView({ doctors = [], renderHistory }) {
         </div>
       ) : (
         <div className="tbl-wrap">
+          <TableLoading loading={listQuery.isFetching} />
           <table className="tbl chg-tbl">
             <thead>
               <tr>

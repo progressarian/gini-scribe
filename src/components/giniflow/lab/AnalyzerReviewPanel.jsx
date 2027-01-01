@@ -25,6 +25,7 @@ import LinkTubeDialog from "./LinkTubeDialog";
 import ResultInfoTip from "./ResultInfoTip";
 import ReviewToolbar from "./ReviewToolbar";
 import { istToday, plural, time, valueText } from "./analyzerDisplay";
+import TableLoading from "../../ui/TableLoading";
 import "./AnalyzerReviewPanel.css";
 
 const FLAG = {
@@ -537,7 +538,13 @@ function UnmatchedList({
 function QcView() {
   const [date, setDate] = useState(istToday());
   const [analyzerId, setAnalyzerId] = useState("");
-  const { data: rows = [], isLoading, isError, refetch } = useAnalyzerQc({ analyzerId, date });
+  const {
+    data: rows = [],
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useAnalyzerQc({ analyzerId, date });
   return (
     <section aria-label="Quality control runs">
       <AnalyzerFilters
@@ -559,6 +566,7 @@ function QcView() {
         <div className="empty-note">No QC runs came in on this day.</div>
       ) : (
         <div className="ltablewrap">
+          <TableLoading loading={isFetching} />
           <table className="op-table arv-table" aria-label="QC runs">
             <thead>
               <tr>

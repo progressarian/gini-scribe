@@ -10,6 +10,7 @@ import useUrlState, { useUrlSearch, asNumber } from "../../hooks/useUrlState";
 import PharmacyShell from "./PharmacyShell";
 import CardTitle from "./CardTitle";
 import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
+import TableLoading from "../ui/TableLoading";
 
 const STATUSES = [
   { key: "active", label: "Active" },
@@ -160,6 +161,7 @@ export default function MasterListPage({
         ) : (
           <>
             <div className="fset__scroll">
+              <TableLoading loading={list.isFetching} />
               <table className="flow-table phs-table" aria-label={title}>
                 <thead>
                   <tr>

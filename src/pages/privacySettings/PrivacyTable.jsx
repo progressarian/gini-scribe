@@ -1,6 +1,7 @@
 import LoadingRows from "../../components/giniflow/LoadingRows";
 import Pagination from "../../components/ui/Pagination";
 import { formatDateTime, formatDate } from "../../../shared/dateFormat.js";
+import TableLoading from "../../components/ui/TableLoading";
 
 export default function PrivacyTable({
   query,
@@ -47,6 +48,7 @@ export default function PrivacyTable({
   return (
     <>
       <div className="priv__scroll" tabIndex={0} role="region" aria-label={label}>
+        <TableLoading loading={isFetching} />
         <table className="priv__table">
           <thead>
             <tr>

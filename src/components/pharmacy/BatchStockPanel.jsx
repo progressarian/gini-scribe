@@ -29,6 +29,7 @@ import CardTitle from "./CardTitle";
 import SearchBox from "../ui/SearchBox";
 import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
 import SummaryTiles from "./SummaryTiles";
+import TableLoading from "../ui/TableLoading";
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -275,6 +276,7 @@ export default function BatchStockPanel({ withCost, canAdjust }) {
         ) : (
           <>
             <div className="fset__scroll">
+              <TableLoading loading={stock.isFetching} />
               <table className="flow-table phs-table" aria-label={`Stock at ${location?.name}`}>
                 <thead>
                   <tr>

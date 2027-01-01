@@ -88,6 +88,7 @@ import FormField from "../components/ui/FormField.jsx";
 import SuggestInput from "../components/ui/SuggestInput.jsx";
 import useBodyScrollLock from "../hooks/useBodyScrollLock.js";
 import useViewportFill from "../hooks/useViewportFill.js";
+import TableLoading from "../components/ui/TableLoading";
 import {
   PAGE_SIZE,
   refreshGhmRows,
@@ -2621,6 +2622,7 @@ function ReassignNeededView({ search }) {
         </div>
       ) : (
         <div className="tbl-wrap">
+          <TableLoading loading={conflictsQuery.isFetching} />
           <table className="tbl">
             <thead>
               <tr>
@@ -4086,6 +4088,7 @@ export default function GHMPage() {
             {/* ── Table ── */}
             {showRows && (
               <div className="tbl-wrap">
+                <TableLoading loading={listQuery.isFetching} />
                 <table className={`tbl ${compact ? "tbl--compact" : ""}`}>
                   <thead>
                     <tr>

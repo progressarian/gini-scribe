@@ -15,6 +15,7 @@ import {
 import TubeHexInput from "./TubeHexInput";
 import TubeSwatch from "./TubeSwatch";
 import { LABEL_LIMITS, SAMPLE_SUFFIX_PATTERN, TUBE_HEX_PATTERN } from "../../../shared/labLabels";
+import TableLoading from "../ui/TableLoading";
 import "./labLabels.css";
 
 const EMPTY = { name: "", suffix: "", tubeColour: "", tubeHex: "", defaultStickers: "1" };
@@ -267,6 +268,7 @@ export default function SampleTypesCard() {
   const {
     data: types = [],
     isLoading,
+    isFetching,
     isError,
     refetch,
   } = useSampleTypes({ includeInactive: true });
@@ -314,6 +316,7 @@ export default function SampleTypesCard() {
         </div>
       ) : types.length ? (
         <div className="fset__scroll">
+          <TableLoading loading={isFetching} />
           <table className="flow-table" aria-label="Sample types">
             <thead>
               <tr>

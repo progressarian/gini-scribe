@@ -174,6 +174,7 @@ export default function LabReportsPage({ only = null, title = "Lab report" }) {
                       <ReportSection
                         key={part.key}
                         part={part}
+                        loading={result.isFetching}
                         icon={TAB_ICONS[report.key]}
                         onClear={clearAll}
                         cleared={cleared}

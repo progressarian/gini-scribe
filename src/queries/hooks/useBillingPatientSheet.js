@@ -6,7 +6,9 @@ const SHEET = "/api/billing/patient-sheet";
 
 const cleanParams = (filters) =>
   Object.fromEntries(
-    Object.entries(filters ?? {}).filter(([, value]) => value !== "" && value !== null),
+    Object.entries(filters ?? {})
+      .map(([key, value]) => [key, Array.isArray(value) ? value.join(",") : value])
+      .filter(([, value]) => value !== "" && value !== null),
   );
 
 const retryUnlessRefused = (count, error) => {

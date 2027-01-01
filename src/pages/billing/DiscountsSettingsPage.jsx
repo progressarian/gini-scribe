@@ -21,6 +21,7 @@ import {
   whoOf,
 } from "../../components/billing/discountText";
 import { requestErrorOf } from "../../components/billing/format";
+import TableLoading from "../../components/ui/TableLoading";
 import "../../styles/flow.css";
 import "../flow/FlowSettings.css";
 import "./billing.css";
@@ -168,7 +169,12 @@ export default function DiscountsSettingsPage() {
   const [editing, setEditing] = useState(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const { data: rules = [], isLoading, isError } = useBillingDiscounts({ method, activeOnly });
+  const {
+    data: rules = [],
+    isLoading,
+    isFetching,
+    isError,
+  } = useBillingDiscounts({ method, activeOnly });
   const id = useId();
 
   const needle = q.trim().toLowerCase();
@@ -246,6 +252,7 @@ export default function DiscountsSettingsPage() {
         ) : shown.length ? (
           <>
             <div className="fset__scroll fset__scroll--wide disc-list">
+              <TableLoading loading={isFetching} />
               <table className="flow-table" aria-label="Discounts">
                 <thead>
                   <tr>

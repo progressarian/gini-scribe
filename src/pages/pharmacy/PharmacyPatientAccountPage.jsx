@@ -19,6 +19,7 @@ import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/Li
 import PharmacyShell from "../../components/pharmacy/PharmacyShell";
 import SummaryTiles from "../../components/pharmacy/SummaryTiles";
 import { formatDateTime } from "../../../shared/dateFormat.js";
+import TableLoading from "../../components/ui/TableLoading";
 
 export default function PharmacyPatientAccountPage() {
   const { patientId } = useParams();
@@ -160,6 +161,7 @@ export default function PharmacyPatientAccountPage() {
               <ListEmpty>Nothing on this account yet.</ListEmpty>
             ) : (
               <div className="fset__scroll">
+                <TableLoading loading={query.isFetching} />
                 <table className="flow-table phs-table psl-table" aria-label="Account statement">
                   <thead>
                     <tr>

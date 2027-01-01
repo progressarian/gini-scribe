@@ -67,6 +67,65 @@ test.describe.serial("PS-02 OPD master sheet page", () => {
     await expect(page).toHaveURL(/\/billing\/patient-sheet$/);
   });
 
+  test("3b. a filter takes several choices and keeps them after a reload", async ({
+    page,
+  }, info) => {
+    await loginAs(page, "admin");
+    await open(page);
+    await page.getByRole("button", { name: /^Filters/ }).click();
+    const mode = page.getByRole("button", { name: "Payment mode", exact: true });
+    const option = (name) => page.getByRole("option", { name, exact: true });
+    await mode.click();
+    await option("UPI").click();
+    await option("Card").click();
+    await expect(option("UPI")).toHaveAttribute("aria-selected", "true");
+    await expect(option("Card")).toHaveAttribute("aria-selected", "true");
+    await expect(option("Any mode")).toHaveAttribute("aria-selected", "false");
+    await expect(mode).toHaveText("2 selected");
+    await expect(mode).toHaveAttribute("title", "Card, UPI");
+    await expect(table(page).locator("tbody tr")).toHaveCount(1);
+    await page.screenshot({ path: info.outputPath("several.png") });
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Filters (1)" })).toBeVisible();
+    await expect(table(page).locator("tbody tr")).toHaveCount(1);
+    await page.getByRole("button", { name: "Filters (1)" }).click();
+    await expect(mode).toHaveText("2 selected");
+    await mode.click();
+    await option("Card").click();
+    await expect(mode).toHaveText("UPI");
+    await option("Any mode").click();
+    await expect(mode).toHaveText("Any mode");
+    await expect(table(page).locator("tbody tr")).toHaveCount(3);
+  });
+
+  test("3c. removing a category drops only its own sub-categories", async ({ page }) => {
+    await loginAs(page, "admin");
+    await page.route("**/api/billing/patient-sheet?**", async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.options = {
+        ...body.options,
+        categories: ["a", "b"].map((value) => ({ value, label: `Cat ${value}` })),
+        sub_categories: ["a", "b"].map((parent) => ({
+          value: `${parent}1`,
+          label: `Sub ${parent}`,
+          parent,
+        })),
+      };
+      await route.fulfill({ response, json: body });
+    });
+    await gotoReady(page, link("&category=a,b&sub_category=a1,b1"), () =>
+      page.getByText("No patient visits match these filters"),
+    );
+    await page.getByRole("button", { name: "Filters (2)" }).click();
+    await page.getByRole("button", { name: "Category", exact: true }).click();
+    await page.getByRole("option", { name: "Cat a", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Sub-category", exact: true })).toHaveText(
+      "Sub b",
+    );
+    await expect(page).toHaveURL(/[?&]category=b&sub_category=b1/);
+  });
+
   test("4. a failed load offers a retry, and a bad range is explained", async ({ page }) => {
     await loginAs(page, "admin");
     await page.route("**/api/billing/patient-sheet?**", (route) =>

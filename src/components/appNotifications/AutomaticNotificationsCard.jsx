@@ -8,6 +8,7 @@ import InfoTip from "../ui/InfoTip.jsx";
 import Pagination from "../ui/Pagination";
 import SearchBox from "../ui/SearchBox";
 import { whenText } from "./text";
+import TableLoading from "../ui/TableLoading";
 
 export default function AutomaticNotificationsCard() {
   const [q, setQ] = useState("");
@@ -15,12 +16,13 @@ export default function AutomaticNotificationsCard() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
   const search = useDebounced(q.trim(), 350);
-  const { data, isLoading, isError, refetch, isPlaceholderData } = useAutomaticNotifications({
-    q: search || undefined,
-    category: category || undefined,
-    page,
-    limit,
-  });
+  const { data, isLoading, isFetching, isError, refetch, isPlaceholderData } =
+    useAutomaticNotifications({
+      q: search || undefined,
+      category: category || undefined,
+      page,
+      limit,
+    });
 
   return (
     <div className="flow-card bill-stack">
@@ -62,6 +64,7 @@ export default function AutomaticNotificationsCard() {
         <AppListError what="the notifications" onRetry={refetch} />
       ) : data.items.length ? (
         <div className="fset__scroll fset__scroll--wide disc-list">
+          <TableLoading loading={isFetching} />
           <table className="flow-table" aria-label="Automatic notifications">
             <thead>
               <tr>
