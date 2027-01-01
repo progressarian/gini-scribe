@@ -36,6 +36,21 @@ export const useSetQueueStage = () =>
     api.patch(`/api/queue-screen/visits/${visitId}/stage`, { stage }, { silentError: true }),
   );
 
+export const useSetQueueToken = () =>
+  useQueueMutation(({ visitId, token }) =>
+    api.patch(`/api/queue-screen/visits/${visitId}/token`, { token }, { silentError: true }),
+  );
+
+export const useSetCurrentToken = () =>
+  useQueueMutation(({ token }) =>
+    api.patch("/api/queue-screen/current-token", { token }, { silentError: true }),
+  );
+
+export const useSetQueueMo = () =>
+  useQueueMutation(({ visitId, rxMoId }) =>
+    api.patch(`/api/giniflow/triage/${visitId}`, { rxMoId }, { silentError: true }),
+  );
+
 export const usePlaceInQueue = () =>
   useQueueMutation(({ visitId, beforeVisitId }) =>
     api.patch(

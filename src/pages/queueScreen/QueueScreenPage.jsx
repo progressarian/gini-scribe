@@ -7,6 +7,7 @@ import useQueueScreenSettings from "../../hooks/useQueueScreenSettings";
 import { useQueueLive, useQueueScreen } from "../../queries/hooks/useQueueScreen";
 import useAuthStore from "../../stores/authStore";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { NO_CURRENT_TOKEN, currentTokens } from "../../../shared/chiefQueue.js";
 import { isEmergencyToken } from "../../../shared/giniflowStatus.js";
 import { ROLES, normalizeRole } from "../../../shared/permissions.js";
 import QueueScreenSettings from "./QueueScreenSettings";
@@ -70,19 +71,13 @@ function Token({ token }) {
 
 const HOSPITAL_NAME = "Gini Advanced Care Hospital";
 
-const currentTokens = (rows) =>
-  rows
-    .filter((row) => row.token != null)
-    .map((row) => (isEmergencyToken(row.token) ? "Emergency" : row.token))
-    .join(", ");
-
 const details = (row, show) =>
   [show.fileNo && row.fileNo, show.gender && row.sex].filter(Boolean).join(" · ");
 
-function NowPanel({ tone, title, rows, show }) {
+function NowPanel({ rows, show }) {
   return (
-    <section className={`qs-now qs-now--${tone}`} aria-label={title}>
-      <h2>{title}</h2>
+    <section className="qs-now" aria-label="Now with doctor">
+      <h2>Now with doctor</h2>
       <ul className={rows.length > 1 ? "is-many" : undefined}>
         {rows.map((row) => (
           <li key={row.visitId}>
@@ -238,8 +233,7 @@ export default function QueueScreenPage() {
   );
   const [settings, changeSettings] = useQueueScreenSettings();
   const { show } = settings;
-  const showDoctor = data?.withDoctor.length > 0;
-  const showRx = data?.rxExplain.length > 0;
+  const currentToken = data && currentTokens(data);
   useScreenAwake();
   const compact = Math.min(data?.waiting.length ?? 0, settings.perScreen) > ONE_COLUMN_UP_TO;
 
@@ -254,63 +248,49 @@ export default function QueueScreenPage() {
           </div>
         </div>
         {data && show.currentToken && (
-          <p className="qs-current" aria-label="Current token number">
+          <p
+            className={`qs-current${currentToken === NO_CURRENT_TOKEN ? " is-none" : ""}`}
+            aria-label="Current token number"
+          >
             <span>Current token</span>
-            <strong>{currentTokens(data.withDoctor) || "—"}</strong>
+            <strong>{currentToken}</strong>
           </p>
         )}
         <div className="qs-head__tools">
           <LiveBadge stale={live === false} failed={isError} className="qs-live" />
           <Clock />
-          <QueueScreenSettings settings={settings} onChange={changeSettings} />
-          <button
-            type="button"
-            className="qs-tool"
-            aria-label="Full screen"
-            title="Full screen"
-            onClick={() =>
-              document.fullscreenElement
-                ? document.exitFullscreen()
-                : document.documentElement.requestFullscreen?.()
-            }
-          >
-            <Ico as={Maximize} size={18} />
-          </button>
-          {isDisplay && (
+          <div className="qs-tools">
+            <QueueScreenSettings settings={settings} onChange={changeSettings} />
             <button
               type="button"
               className="qs-tool"
-              aria-label="Sign out"
-              title="Sign out"
-              onClick={() => logout()}
+              aria-label="Full screen"
+              title="Full screen"
+              onClick={() =>
+                document.fullscreenElement
+                  ? document.exitFullscreen()
+                  : document.documentElement.requestFullscreen?.()
+              }
             >
-              <Ico as={LogOut} size={18} />
+              <Ico as={Maximize} size={18} />
             </button>
-          )}
+            {isDisplay && (
+              <button
+                type="button"
+                className="qs-tool"
+                aria-label="Sign out"
+                title="Sign out"
+                onClick={() => logout()}
+              >
+                <Ico as={LogOut} size={18} />
+              </button>
+            )}
+          </div>
         </div>
       </header>
       {data ? (
         <main className="qs-main">
-          {(showDoctor || showRx) && (
-            <div className="qs-top">
-              {showDoctor && (
-                <NowPanel
-                  tone="doctor"
-                  title="Now with doctor"
-                  rows={data.withDoctor}
-                  show={show}
-                />
-              )}
-              {showRx && (
-                <NowPanel
-                  tone="rx"
-                  title="Prescription explain"
-                  rows={data.rxExplain}
-                  show={show}
-                />
-              )}
-            </div>
-          )}
+          {data.withDoctor.length > 0 && <NowPanel rows={data.withDoctor} show={show} />}
           <WaitingList rows={data.waiting} settings={settings} />
         </main>
       ) : (

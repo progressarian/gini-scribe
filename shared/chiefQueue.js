@@ -1,11 +1,10 @@
 import { CHAIN, compareTokenQueue, isEmergencyToken } from "./giniflowStatus.js";
 
-export const QUEUE_STAGES = ["waiting", "with_doctor", "rx_explain", "done"];
+export const QUEUE_STAGES = ["waiting", "with_doctor", "done"];
 
 export const QUEUE_STAGE_LABEL = {
   waiting: "Waiting",
   with_doctor: "With doctor",
-  rx_explain: "Prescription explain",
   done: "Done",
 };
 
@@ -17,6 +16,14 @@ export const IN_BUILDING_STATUSES = [
   ...CHAIN.slice(CHAIN.indexOf("checked_in"), CHAIN.indexOf("dispensed")),
   "blocked_reports",
 ];
+
+export const NO_CURRENT_TOKEN = "—";
+
+export const currentTokens = ({ manualToken, withDoctor }) =>
+  (manualToken == null ? withDoctor.map((row) => row.token) : [manualToken])
+    .filter((token) => token != null)
+    .map((token) => (isEmergencyToken(token) ? "Emergency" : token))
+    .join(", ") || NO_CURRENT_TOKEN;
 
 const arrival = (row) => (row.arrivedAt ? new Date(row.arrivedAt).getTime() : Infinity);
 

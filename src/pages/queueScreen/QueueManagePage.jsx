@@ -5,7 +5,6 @@ import {
   ArrowUp,
   ArrowUpToLine,
   Check,
-  FileText,
   GripVertical,
   ListRestart,
   Monitor,
@@ -16,21 +15,27 @@ import {
 } from "lucide-react";
 import Ico from "../../components/giniflow/Ico";
 import LoadingRows from "../../components/giniflow/LoadingRows";
+import TokenInput from "../../components/giniflow/TokenInput";
 import StationBar from "../../components/giniflow/StationBar";
-import TokenChip from "../../components/giniflow/TokenChip";
+import Dropdown from "../../components/ui/Dropdown";
 import { LabEmpty } from "../../components/giniflow/lab/LabSection";
 import {
   usePlaceInQueue,
   useQueueLive,
   useQueueManager,
   useResetQueueOrder,
+  useSetCurrentToken,
+  useSetQueueMo,
   useSetQueueStage,
+  useSetQueueToken,
 } from "../../queries/hooks/useQueueScreen";
+import { useTriageStaff } from "../../queries/hooks/useGiniflowTriage";
+import { rxMosForDoctor } from "../giniflow/triage/AssignMenu";
 import { errorOf } from "../../components/billing/format";
 import { toast } from "../../stores/uiStore";
 import { istClock } from "../../../shared/homeCollection.js";
 import { doctorLabel } from "../../../shared/labOnly.js";
-import { QUEUE_STAGE_LABEL } from "../../../shared/chiefQueue.js";
+import { QUEUE_STAGE_LABEL, currentTokens } from "../../../shared/chiefQueue.js";
 import "../../styles/giniflow-station.css";
 import "../../components/giniflow/lab/labRoom.css";
 import "./QueueManagePage.css";
@@ -38,7 +43,6 @@ import "./QueueManagePage.css";
 const COLUMNS = [
   { stage: "waiting", list: "waiting", empty: "No patients are waiting." },
   { stage: "with_doctor", list: "withDoctor", empty: "Drag the patient who is with the doctor." },
-  { stage: "rx_explain", list: "rxExplain", empty: "No patient is at prescription explain." },
 ];
 
 const STAGE_ACTIONS = {
@@ -47,13 +51,8 @@ const STAGE_ACTIONS = {
     { stage: "done", label: "Done", icon: Check },
   ],
   with_doctor: [
-    { stage: "rx_explain", label: "Prescription explain", icon: FileText, primary: true },
-    { stage: "waiting", label: "Back to waiting", icon: Undo2 },
-    { stage: "done", label: "Done", icon: Check },
-  ],
-  rx_explain: [
     { stage: "done", label: "Done", icon: Check, primary: true },
-    { stage: "with_doctor", label: "Back to doctor", icon: Undo2 },
+    { stage: "waiting", label: "Back to waiting", icon: Undo2 },
   ],
   done: [{ stage: "waiting", label: "Bring back to waiting", icon: Undo2 }],
 };
@@ -80,7 +79,79 @@ function PlaceButtons({ row, index, rows, busy, onPlace }) {
   ));
 }
 
-function PatientCard({ row, index, rows, busy, dropBefore, dragging, drag, onStage, onPlace }) {
+const NO_MO = "Not assigned";
+
+function MoSelect({ row, mos }) {
+  const setMo = useSetQueueMo();
+  const known = row.moId == null || mos.some((mo) => mo.id === row.moId);
+  const options = [
+    { value: "", label: NO_MO },
+    ...(known ? [] : [{ value: row.moId, label: doctorLabel(row.moName) }]),
+    ...mos.map((mo) => ({ value: mo.id, label: doctorLabel(mo.name) })),
+  ];
+
+  const pick = (rxMoId) =>
+    setMo.mutate(
+      { visitId: row.visitId, rxMoId },
+      {
+        onSuccess: ({ rxMo }) =>
+          toast(
+            rxMo.rxMoName
+              ? `${doctorLabel(rxMo.rxMoName)} assigned to ${row.name}`
+              : `MO removed from ${row.name}`,
+          ),
+        onError: (e) => toast(errorOf(e, "The MO was not saved. Try again."), "error"),
+      },
+    );
+
+  return (
+    <div className="qm-mo">
+      <span aria-hidden="true">Assigned MO</span>
+      <Dropdown
+        className="qm-mo__pick"
+        ariaLabel={`Assigned MO for ${row.name}: ${row.moName ? doctorLabel(row.moName) : NO_MO}`}
+        value={row.moId ?? ""}
+        options={options}
+        disabled={setMo.isPending}
+        onChange={(moId) => pick(moId || null)}
+      />
+    </div>
+  );
+}
+
+function CurrentToken({ data }) {
+  const setCurrent = useSetCurrentToken();
+  const names = data.withDoctor.map((row) => row.name).join(", ");
+  return (
+    <section className="qm-current" aria-label="Current token number">
+      <span>Current token</span>
+      <strong>{currentTokens(data)}</strong>
+      <span className="qm-current__who">{data.manualToken == null ? names : "Set by hand"}</span>
+      <div className="qm-token">
+        <span aria-hidden="true">Set by hand</span>
+        <TokenInput
+          row={{ token: data.manualToken, name: "the screen" }}
+          setToken={setCurrent}
+          label="Set the current token by hand"
+        />
+      </div>
+    </section>
+  );
+}
+
+function PatientCard({
+  mos,
+  row,
+  index,
+  rows,
+  busy,
+  dropBefore,
+  dragging,
+  drag,
+  onStage,
+  onPlace,
+}) {
+  const setToken = useSetQueueToken();
   return (
     <li
       className={`qm-card${dragging ? " is-dragging" : ""}${dropBefore ? " is-drop-before" : ""}`}
@@ -103,18 +174,17 @@ function PatientCard({ row, index, rows, busy, dropBefore, dragging, drag, onSta
             {[row.fileNo, row.sex, row.age != null && `${row.age} yrs`].filter(Boolean).join(" · ")}
           </span>
         </div>
-        {row.token == null ? (
-          <span className="qm-notoken">No token</span>
-        ) : (
-          <TokenChip token={row.token} />
-        )}
+        <div className="qm-token">
+          <span aria-hidden="true">Token</span>
+          <TokenInput row={row} setToken={setToken} />
+        </div>
       </div>
       <p className="qm-meta">
         {row.arrivedAt && <span>Arrived {istClock(row.arrivedAt)}</span>}
-        <span>{row.moName ? doctorLabel(row.moName) : "No MO assigned"}</span>
         <span>Floor: {row.floorStatus}</span>
         {row.moved && <span className="qm-moved">Moved by hand</span>}
       </p>
+      <MoSelect row={row} mos={mos} />
       <div className="qm-actions">
         {STAGE_ACTIONS[row.stage].map(({ stage, label, icon, primary }) => (
           <button
@@ -147,7 +217,7 @@ const beforeIdAt = (e, rows) => {
   return at === -1 ? null : rows[at].visitId;
 };
 
-function QueueColumn({ column, rows, busy, dragged, drag, onStage, onPlace }) {
+function QueueColumn({ mos, column, rows, busy, dragged, drag, onStage, onPlace }) {
   const [over, setOver] = useState(null);
   const sortable = column.stage === "waiting";
   const accepts = !!dragged && !busy && (sortable || dragged.stage !== column.stage);
@@ -192,6 +262,7 @@ function QueueColumn({ column, rows, busy, dragged, drag, onStage, onPlace }) {
           {rows.map((row, index) => (
             <PatientCard
               key={row.visitId}
+              mos={mos}
               row={row}
               index={index}
               rows={rows}
@@ -212,6 +283,7 @@ function QueueColumn({ column, rows, busy, dragged, drag, onStage, onPlace }) {
 export default function QueueManagePage() {
   const live = useQueueLive();
   const { data, isLoading, isError, refetch } = useQueueManager(live);
+  const mos = rxMosForDoctor(useTriageStaff().data?.staff);
   const setStage = useSetQueueStage();
   const place = usePlaceInQueue();
   const reset = useResetQueueOrder();
@@ -245,7 +317,7 @@ export default function QueueManagePage() {
         icon={<Ico as={MonitorUp} size={16} />}
         title="Queue screen"
         sub={data?.doctorName ? `${doctorLabel(data.doctorName)} — today` : undefined}
-        info="Changes here only update the hospital screen. They do not move the patient at the doctor, MO, prescription or pharmacy stations."
+        info="A token entered here is the patient's token everywhere. Moving a patient here only updates the hospital screen. It does not move the patient at the doctor, MO, prescription or pharmacy stations."
         stale={live === false}
         failed={isError}
         showStations={false}
@@ -282,10 +354,12 @@ export default function QueueManagePage() {
           </div>
         ) : (
           <>
+            <CurrentToken data={data} />
             <div className="qm-cols">
               {COLUMNS.map((column) => (
                 <QueueColumn
                   key={column.stage}
+                  mos={mos}
                   column={column}
                   rows={data[column.list]}
                   busy={busy}
@@ -303,6 +377,7 @@ export default function QueueManagePage() {
                   {data.done.map((row) => (
                     <PatientCard
                       key={row.visitId}
+                      mos={mos}
                       row={row}
                       busy={busy}
                       dragging={dragged?.visitId === row.visitId}

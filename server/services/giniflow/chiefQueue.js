@@ -4,6 +4,7 @@ import { STATUS_LABEL } from "../../../shared/giniflowStatus.js";
 import {
   IN_BUILDING_STATUSES,
   QUEUE_SIGNAL,
+  QUEUE_STAGES,
   orderQueue,
   placeBefore,
 } from "../../../shared/chiefQueue.js";
@@ -16,6 +17,7 @@ import {
 } from "./labOnlyVisits.js";
 import { patientAgeSql } from "../patientAgeSql.js";
 import { publish } from "./eventHub.js";
+import { setToken } from "./token.js";
 
 export class QueueScreenError extends Error {
   constructor(message, status = 409) {
@@ -28,8 +30,10 @@ export class QueueScreenError extends Error {
 const CHIEF_SQL = `
   SELECT name FROM doctors WHERE is_chief AND COALESCE(is_active, TRUE) ORDER BY id LIMIT 1`;
 
+const MANUAL_TOKEN_KEY = "chief_queue_current_token";
+
 const QUEUE_SQL = `
-  SELECT v.id, v.current_status, v.token_no, p.name, p.file_no, p.sex,
+  SELECT v.id, v.current_status, v.token_no, v.rx_mo_id, p.name, p.file_no, p.sex,
          ${patientAgeSql("p")} AS age,
          COALESCE(mo.name, mo.short_name) AS mo_name,
          COALESCE(${APPOINTMENT_ARRIVED_AT_SQL("v")}, ${FIRST_CHECK_IN_SQL("v")}) AS arrived_at,
@@ -70,10 +74,11 @@ const toRow = (r) => ({
   fileNo: r.file_no,
   sex: r.sex,
   age: r.age,
+  moId: r.rx_mo_id,
   moName: r.mo_name || null,
   arrivedAt: iso(r.arrived_at),
   floorStatus: STATUS_LABEL[r.current_status] || r.current_status,
-  stage: r.stage,
+  stage: QUEUE_STAGES.includes(r.stage) ? r.stage : "done",
   stageAt: iso(r.stage_at),
   position: r.placed ? r.position : null,
   moved: !!(r.placed && r.moved),
@@ -81,6 +86,14 @@ const toRow = (r) => ({
 
 const loadRows = async (db, date) =>
   (await db.query(QUEUE_SQL, [date, IN_BUILDING_STATUSES, LAB_ONLY_DOCTOR])).rows.map(toRow);
+
+const loadManualToken = async (db, date) => {
+  const { rows } = await db.query(`SELECT value FROM app_kv WHERE key = $1`, [MANUAL_TOKEN_KEY]);
+  const saved = rows[0]?.value;
+  return saved?.date === date ? saved.token : null;
+};
+
+const clearManualToken = (db) => db.query(`DELETE FROM app_kv WHERE key = $1`, [MANUAL_TOKEN_KEY]);
 
 const byStageTime = (a, b) => new Date(a.stageAt) - new Date(b.stageAt);
 
@@ -101,13 +114,17 @@ const forManager = ({ position, ...row }) => row;
 
 async function loadQueue(db, shape) {
   const date = istToday();
-  const [chief, rows] = await Promise.all([db.query(CHIEF_SQL), loadRows(db, date)]);
+  const [chief, rows, manualToken] = await Promise.all([
+    db.query(CHIEF_SQL),
+    loadRows(db, date),
+    loadManualToken(db, date),
+  ]);
   return {
     date,
     doctorName: chief.rows[0]?.name ?? null,
+    manualToken,
     waiting: waitingInOrder(rows).map(shape),
     withDoctor: inStage(rows, "with_doctor").sort(byStageTime).map(shape),
-    rxExplain: inStage(rows, "rx_explain").sort(byStageTime).map(shape),
     done: inStage(rows, "done").sort(byStageTime).reverse().map(shape),
   };
 }
@@ -126,6 +143,25 @@ const audit = (client, actorId, action, details) =>
     [actorId, action, JSON.stringify(details)],
   );
 
+const requireInQueue = (rows, visitId) => {
+  const row = rows.find((r) => r.visitId === visitId);
+  if (!row)
+    throw new QueueScreenError(
+      "This patient is no longer in the doctor's queue. The list has been refreshed.",
+    );
+  return row;
+};
+
+export async function setQueueToken(visitId, token, actorId, db = pool) {
+  const row = requireInQueue(await loadRows(db, istToday()), visitId);
+  const result = await setToken(visitId, token, actorId, db, { inChiefQueue: true });
+  if (row.stage === "with_doctor") {
+    await clearManualToken(db);
+    publish({ kind: QUEUE_SIGNAL, visitId });
+  }
+  return result;
+}
+
 async function changeQueue(db, visitId, work) {
   const date = istToday();
   const client = await db.connect();
@@ -133,11 +169,7 @@ async function changeQueue(db, visitId, work) {
     await client.query("BEGIN");
     await client.query(`SELECT pg_advisory_xact_lock(hashtext('giniflow_chief_queue'))`);
     const rows = await loadRows(client, date);
-    const row = visitId ? rows.find((r) => r.visitId === visitId) : null;
-    if (visitId && !row)
-      throw new QueueScreenError(
-        "This patient is no longer in the doctor's queue. The list has been refreshed.",
-      );
+    const row = visitId ? requireInQueue(rows, visitId) : null;
     const result = await work(client, rows, row, date);
     await client.query("COMMIT");
     publish({ kind: QUEUE_SIGNAL, visitId, date });
@@ -164,6 +196,7 @@ export const setQueueStage = (visitId, stage, actorId, db = pool) =>
   changeQueue(db, visitId, async (client, _rows, row, date) => {
     if (row.stage !== stage) {
       await setStageRow(client, visitId, stage, actorId);
+      if ([row.stage, stage].includes("with_doctor")) await clearManualToken(client);
       await audit(client, actorId, "chief_queue_stage", {
         visitId,
         visitDate: date,
@@ -179,6 +212,7 @@ export const placeInQueue = (visitId, beforeVisitId, actorId, db = pool) =>
     const fromStage = row.stage;
     if (fromStage !== "waiting") {
       await setStageRow(client, visitId, "waiting", actorId);
+      if (fromStage === "with_doctor") await clearManualToken(client);
       Object.assign(row, { stage: "waiting", position: null, moved: false });
     }
     const before = waitingInOrder(rows);
@@ -211,6 +245,20 @@ export const placeInQueue = (visitId, beforeVisitId, actorId, db = pool) =>
       to: place(after),
     });
     return { visitId, place: place(after) };
+  });
+
+export const setCurrentToken = (token, actorId, db = pool) =>
+  changeQueue(db, null, async (client, _rows, _row, date) => {
+    const from = await loadManualToken(client, date);
+    if (token == null) await clearManualToken(client);
+    else
+      await client.query(
+        `INSERT INTO app_kv (key, value, updated_at) VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+        [MANUAL_TOKEN_KEY, JSON.stringify({ date, token })],
+      );
+    await audit(client, actorId, "chief_queue_current_token", { date, from, to: token });
+    return { manualToken: token };
   });
 
 export const resetQueueOrder = (actorId, db = pool) =>

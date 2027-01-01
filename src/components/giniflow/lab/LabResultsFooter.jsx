@@ -212,6 +212,7 @@ export default function LabResultsFooter({
             patient={patient}
             unsaved={unsavedNames}
             busy={finishing}
+            isOrder={Boolean(target.orderId)}
             onFinish={onFinish}
           />
         ) : null}

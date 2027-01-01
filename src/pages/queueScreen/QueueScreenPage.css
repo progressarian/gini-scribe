@@ -21,75 +21,103 @@
   list-style: none;
 }
 .qs-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 1em;
-  padding: 0.6em 1.2em;
+  gap: 1.6em;
+  padding: 0.35em 1.2em;
+  font-size: 0.78em;
   color: var(--white);
-  background: var(--gini);
+  background: linear-gradient(100deg, var(--gini-d), var(--gini));
 }
 .qs-brand {
   display: flex;
   align-items: center;
-  gap: 1em;
+  gap: 0.9em;
   min-width: 0;
 }
 .qs-logo {
   box-sizing: border-box;
-  height: 3.4em;
+  flex: none;
+  height: 2.5em;
   width: auto;
-  padding: 0.3em 0.5em;
-  border-radius: var(--r-lg);
+  padding: 0.25em 0.5em;
+  border-radius: 0.5em;
   background: var(--white);
 }
 .qs-head h1 {
-  font-size: 1.6em;
+  font-size: 1.2em;
   font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.qs-brand p {
+  font-size: 0.8em;
+  opacity: 0.85;
 }
 .qs .qs-current {
   display: flex;
+  grid-column: 2;
   align-items: center;
-  gap: 0.6em;
-  min-width: 0;
-  padding: 0.15em 0.9em;
-  border-radius: var(--r-lg);
-  font-size: 1em;
+  gap: 0.7em;
+  box-sizing: border-box;
+  max-width: 40vw;
+  height: 2.5em;
+  padding: 0 1.1em;
+  border-radius: 0.5em;
   color: var(--gini-d);
   background: var(--white);
 }
 .qs-current span {
+  font-size: 0.85em;
   font-weight: 600;
   white-space: nowrap;
+  color: var(--ink2);
 }
 .qs-current strong {
+  min-width: 0;
   overflow: hidden;
-  font-size: 2.2em;
+  font-size: 2em;
   font-weight: 800;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.qs--compact .qs-current strong {
-  font-size: 1.7em;
+.qs-current.is-none strong {
+  font-size: 1.2em;
+  font-weight: 500;
+  color: var(--ink4);
 }
 .qs-head__tools {
+  position: relative;
   display: flex;
+  grid-column: 3;
   align-items: center;
-  gap: 0.6em;
+  justify-content: flex-end;
+  gap: 1em;
 }
 .qs-clock {
   text-align: right;
+  white-space: nowrap;
 }
 .qs-clock time {
   display: block;
-  font-size: 1.5em;
+  font-size: 1.2em;
   font-weight: 700;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 .qs-clock span {
   font-size: 0.75em;
+  opacity: 0.85;
+}
+.qs-tools {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
 }
 .qs-live {
   padding: 0.3em 0.7em;
@@ -103,18 +131,17 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid currentColor;
+  width: 36px;
+  height: 36px;
+  border: 0;
   border-radius: var(--r);
   color: inherit;
   background: transparent;
   cursor: pointer;
-  opacity: 0.75;
 }
 .qs-tool:hover,
-.qs-tool:focus-visible {
-  opacity: 1;
+.qs-tool[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.22);
 }
 .qs-tool:focus-visible,
 .qs-retry:focus-visible {
@@ -143,28 +170,13 @@
   background: var(--white);
   cursor: pointer;
 }
-.qs-top {
-  display: grid;
-  grid-template-columns: 3fr 2fr;
-  gap: 0.8em;
-}
-.qs-now:only-child {
-  grid-column: 1 / -1;
-}
 .qs-now {
   max-height: 34vh;
   padding: 0.7em 1em;
   overflow: hidden;
-  border: 2px solid;
+  border: 2px solid var(--gini);
   border-radius: var(--r-lg);
-  background: var(--white);
-}
-.qs-now--doctor {
-  border-color: var(--gini);
   background: var(--gini-l);
-}
-.qs-now--rx {
-  border-color: var(--gini-b);
 }
 .qs-now h2,
 .qs-waiting h2 {
@@ -197,7 +209,6 @@
 .qs-now__who strong {
   font-size: 1.35em;
 }
-.qs-now--rx .qs-now__who strong,
 .qs-now .is-many strong {
   font-size: 1.05em;
 }
@@ -212,7 +223,6 @@
   font-size: 1.5em;
   font-weight: 800;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
 }
 .qs-token small {
   font-size: 0.4em;
@@ -225,11 +235,10 @@
 .qs-token--emergency {
   color: var(--red);
 }
-.qs-now--doctor .qs-token:not(.qs-token--none) {
+.qs-now .qs-token:not(.qs-token--none) {
   font-size: 4em;
 }
-.qs-now--doctor .is-many .qs-token:not(.qs-token--none),
-.qs-now--rx .qs-token:not(.qs-token--none) {
+.qs-now .is-many .qs-token:not(.qs-token--none) {
   font-size: 2em;
 }
 .qs-waiting {
@@ -385,34 +394,15 @@
   padding: 0 0.5em;
   line-height: 1.15;
 }
-.qs--compact .qs-head {
-  padding: 0.3em 1.2em;
-}
-.qs--compact .qs-head h1,
-.qs--compact .qs-clock time {
-  font-size: 1.1em;
-}
-.qs--compact .qs-head p {
-  font-size: 0.7em;
-}
-.qs--compact .qs-clock {
-  font-size: 1em;
-}
-.qs--compact .qs-logo {
-  height: 2.2em;
-}
 .qs--compact .qs-main {
   gap: 0.4em;
   padding: 0.4em 0.8em;
 }
-.qs--compact .qs-top {
-  gap: 0.4em;
-  font-size: 0.72em;
-}
 .qs--compact .qs-now {
+  font-size: 0.72em;
   padding: 0.35em 0.8em;
 }
-.qs--compact .qs-now--doctor .qs-token:not(.qs-token--none) {
+.qs--compact .qs-now ul:not(.is-many) .qs-token:not(.qs-token--none) {
   font-size: 2.8em;
 }
 .qs--compact .qs-waiting > header {
@@ -436,9 +426,6 @@
 }
 .qs-waiting .is-stacked .qs-cell-doctor {
   font-size: 0.85em;
-}
-.qs-head__tools {
-  position: relative;
 }
 .qs-set {
   font-size: 16px;
@@ -653,10 +640,18 @@
     overflow: visible;
   }
   .qs-head {
-    flex-wrap: wrap;
-  }
-  .qs-top {
     grid-template-columns: 1fr;
+  }
+  .qs .qs-current,
+  .qs-head__tools {
+    grid-column: 1;
+    max-width: none;
+  }
+  .qs .qs-current {
+    justify-self: start;
+  }
+  .qs-head__tools {
+    justify-content: space-between;
   }
   .qs-now {
     max-height: none;

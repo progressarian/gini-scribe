@@ -648,6 +648,10 @@ export async function finishOrderWithoutRest(orderId, { actorId = null } = {}, d
   await assertNotHeld(db, { orderId });
   assertResultsAllowed(order);
   if (order.sample_status === "uploaded") throw bad("This order is already complete", 409);
+  if (await completeOrderIfAllIn(orderId, actorId, db)) {
+    await announceOrderResults(orderId, { actorId }, db);
+    return { orderId, missing: [] };
+  }
   const missing = missingFrom(await suggestedRows(orderId, db), await getResults(orderId, db));
   await finishOrder(order, orderId, actorId, db);
   await announceOrderResults(

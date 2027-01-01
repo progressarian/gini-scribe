@@ -2,7 +2,7 @@ import { Router } from "express";
 import { handleError } from "../utils/errorHandler.js";
 import { requireCapability } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
-import { queuePlaceSchema, queueStageSchema } from "../schemas/index.js";
+import { giniflowTokenSchema, queuePlaceSchema, queueStageSchema } from "../schemas/index.js";
 import { CAPABILITIES as CAP } from "../../shared/permissions.js";
 import { isUuid } from "../../shared/crmReferralRules.js";
 import { addClient, removeClient } from "../services/giniflow/eventHub.js";
@@ -12,8 +12,11 @@ import {
   getQueueScreen,
   placeInQueue,
   resetQueueOrder,
+  setCurrentToken,
   setQueueStage,
+  setQueueToken,
 } from "../services/giniflow/chiefQueue.js";
+import { TokenError } from "../services/giniflow/token.js";
 
 const router = Router();
 
@@ -27,7 +30,8 @@ const respond = (label, work) => async (req, res) => {
     res.set("Cache-Control", "no-store");
     res.json(await work(req));
   } catch (e) {
-    if (e instanceof QueueScreenError) return res.status(e.status).json({ error: e.message });
+    if (e instanceof QueueScreenError || e instanceof TokenError)
+      return res.status(e.status).json({ error: e.message });
     handleError(res, e, label);
   }
 };
@@ -88,6 +92,23 @@ router.patch(
   respond("Queue control order", (req) =>
     placeInQueue(req.params.id, req.body.beforeVisitId, actorOf(req)),
   ),
+);
+
+router.patch(
+  "/queue-screen/visits/:id/token",
+  canManage,
+  requireVisitId,
+  validate(giniflowTokenSchema),
+  respond("Queue control token", (req) =>
+    setQueueToken(req.params.id, req.body.token, actorOf(req)),
+  ),
+);
+
+router.patch(
+  "/queue-screen/current-token",
+  canManage,
+  validate(giniflowTokenSchema),
+  respond("Queue control current token", (req) => setCurrentToken(req.body.token, actorOf(req))),
 );
 
 router.delete(

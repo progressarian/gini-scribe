@@ -1539,7 +1539,11 @@ export default function LabRoom({ room = null }) {
     finishWithoutRest.mutate(target, {
       onSuccess: (r) => {
         done();
-        showToast(`Completed without ${r.missing.join(", ")} — the MO and doctor now see it`);
+        showToast(
+          r.missing.length
+            ? `Completed without ${r.missing.join(", ")} — the MO and doctor now see it`
+            : "Order completed — the MO and doctor now see it",
+        );
       },
       onError: (e) => {
         done();

@@ -150,7 +150,13 @@ export async function listTokenQueue(
   };
 }
 
-export async function setToken(visitId, tokenNo, actorId, db = pool) {
+export async function setToken(
+  visitId,
+  tokenNo,
+  actorId,
+  db = pool,
+  { inChiefQueue = false } = {},
+) {
   const client = await db.connect();
   try {
     await client.query("BEGIN");
@@ -165,7 +171,7 @@ export async function setToken(visitId, tokenNo, actorId, db = pool) {
     );
     const visit = rows[0];
     if (!visit) throw new TokenError("This visit no longer exists. Refresh the list.", 404);
-    if (!visit.token_queue)
+    if (!visit.token_queue && !inChiefQueue)
       throw new TokenError("This patient's consultant does not use the token queue.");
     if (TOKEN_LOCKED_STATUSES.includes(visit.current_status))
       throw new TokenError(

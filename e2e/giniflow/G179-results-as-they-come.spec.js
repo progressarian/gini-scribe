@@ -273,6 +273,27 @@ test.describe.serial("G179 results show as each machine sends them", () => {
     ids.partial = order;
   });
 
+  test("4b. an order left in processing with every value approved can be completed", async ({
+    page,
+  }) => {
+    const order = ids.typed;
+    await query(`UPDATE giniflow_lab_orders SET sample_status = 'processing' WHERE id = $1`, [
+      order.id,
+    ]);
+    const pane = await openPane(page, order);
+    await expect(pane).toContainText("2 of 2 results in");
+    await expect(pane.getByRole("button", { name: "Complete without the rest" })).toHaveCount(0);
+    await pane.getByRole("button", { name: "Complete order" }).click();
+    await expect(page.locator(".toast.show")).toContainText("Order completed");
+    expect(await statusOf(order.id)).toBe("uploaded");
+    const early = await query(
+      `SELECT 1 FROM giniflow_lab_order_events
+        WHERE lab_order_id = $1 AND status = 'completed_early'`,
+      [order.id],
+    );
+    expect(early.rowCount).toBe(0);
+  });
+
   test("5. uploading with results pending asks first; completing early is a clear choice", async ({
     page,
   }) => {

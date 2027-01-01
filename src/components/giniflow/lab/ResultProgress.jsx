@@ -87,18 +87,27 @@ export function ResultSummary({ progress }) {
   );
 }
 
-export function FinishWithoutRest({ progress, patient, unsaved = [], onFinish, busy }) {
+export function FinishWithoutRest({
+  progress,
+  patient,
+  unsaved = [],
+  onFinish,
+  busy,
+  isOrder = false,
+}) {
   const [asking, setAsking] = useState(false);
-  if (!progress || progress.complete || progress.done + progress.valuesIn <= 0) return null;
+  if (!progress || progress.done + progress.valuesIn <= 0) return null;
+  const allIn = progress.complete;
+  if (allIn && !isOrder) return null;
   return (
     <>
       <button
         type="button"
         className="st-btn st-btn-g"
         disabled={busy}
-        onClick={() => setAsking(true)}
+        onClick={() => (allIn && !unsaved.length ? onFinish(() => {}) : setAsking(true))}
       >
-        Complete without the rest
+        {allIn ? (busy ? "Completing…" : "Complete order") : "Complete without the rest"}
       </button>
       <ConfirmModal
         open={asking && unsaved.length > 0}
@@ -119,7 +128,7 @@ export function FinishWithoutRest({ progress, patient, unsaved = [], onFinish, b
         onCancel={() => setAsking(false)}
       />
       <ConfirmModal
-        open={asking && unsaved.length === 0}
+        open={asking && !allIn && unsaved.length === 0}
         title="Complete with results missing?"
         message={
           <>

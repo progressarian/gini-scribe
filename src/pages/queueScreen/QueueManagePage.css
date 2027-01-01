@@ -18,9 +18,64 @@
   gap: 8px;
   list-style: none;
 }
+.gf .qm-page .qm-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 8px 16px;
+  border: 1px solid var(--gini-b);
+  border-radius: var(--r-lg);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--gini-d);
+  background: var(--gini-l);
+}
+.gf .qm-current strong {
+  font-size: 32px;
+  line-height: 1.2;
+}
+.gf .qm-current__who {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gf .qm-mo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.gf .qm-mo > span {
+  font-weight: 600;
+  color: var(--ink2);
+}
+.gf .qm-mo__pick {
+  flex: 1;
+  min-width: 0;
+  max-width: 260px;
+}
+.gf .qm-token {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 34px;
+  color: var(--ink2);
+}
+.gf .qm-token .tq-token__input {
+  font-variant-numeric: normal;
+  font-size: 20px;
+  color: var(--gini-d);
+}
+.gf .qm-token .tq-token__note {
+  display: none;
+}
 .gf .qm-cols {
   display: grid;
-  grid-template-columns: 1.3fr 1fr 1fr;
+  grid-template-columns: 1.3fr 1fr;
   gap: 16px;
   align-items: stretch;
 }
@@ -95,8 +150,7 @@
 .gf .qm-who strong {
   font-size: 15px;
 }
-.gf .qm-who span,
-.gf .qm-notoken {
+.gf .qm-who span {
   font-size: 13px;
   color: var(--ink3);
 }

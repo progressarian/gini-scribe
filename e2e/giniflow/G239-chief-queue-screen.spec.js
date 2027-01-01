@@ -66,6 +66,8 @@ const read = async (api, path = "/api/queue-screen") => {
 };
 const mine = (rows) => rows.filter((r) => made.some((m) => m.visit === r.visitId));
 const waiting = async () => mine((await read(display)).waiting).map((r) => r.visitId);
+const tokenBox = (page, patient) =>
+  page.locator(`[data-visit="${patient.id}"]`).getByRole("textbox", { name: /^Token for/ });
 const ids = (...patients) => patients.map((p) => p.id);
 const stage = (visit, value, api = coordinator) =>
   api.patch(`/api/queue-screen/visits/${visit}/stage`, { data: { stage: value } });
@@ -81,6 +83,7 @@ test.beforeAll(async () => {
 });
 test.afterEach(clear);
 test.afterAll(async () => {
+  await query(`DELETE FROM app_kv WHERE key = 'chief_queue_current_token'`);
   await query(`DELETE FROM doctors WHERE id = ANY($1::int[])`, [staff]);
   await query(`UPDATE doctors SET is_chief = (id = ANY($1::int[]))`, [chiefsBefore]);
   await coordinator.dispose();
@@ -164,8 +167,9 @@ test.describe("G239 queue API", () => {
     expect((await place(a.id, null)).status()).toBe(200);
     expect(await waiting()).toEqual(ids(c, b, a));
 
-    for (const next of ["with_doctor", "rx_explain", "done", "waiting"])
+    for (const next of ["with_doctor", "done", "waiting"])
       expect((await stage(c.id, next)).status()).toBe(200);
+    expect((await stage(c.id, "rx_explain")).status()).toBe(400);
     expect((await stage(b.id, "with_doctor")).status()).toBe(200);
     expect(mine((await read(display)).withDoctor).map((r) => r.visitId)).toEqual([b.id]);
     expect((await place(b.id, c.id)).status()).toBe(200);
@@ -186,7 +190,7 @@ test.describe("G239 queue API", () => {
       `SELECT count(*)::int AS n FROM audit_log WHERE action LIKE 'chief_queue_%' AND doctor_id = $1`,
       [USERS.coordinator.id],
     );
-    expect(n).toBe(10);
+    expect(n).toBe(9);
   });
 
   test("bad requests are refused with a reason", async () => {
@@ -257,7 +261,10 @@ test.describe("G239 pages", () => {
       .dragTo(desk.locator(`[data-visit="${b.id}"]`), { targetPosition: { x: 60, y: 5 } });
     await expect(tv.getByRole("rowheader")).toHaveText([c.name, b.name], { timeout: 5000 });
 
-    await expect(column(tv, "Prescription explain")).toHaveCount(0);
+    await expect(desk.getByLabel("Current token number").locator("strong")).toHaveText("11");
+    await expect(tokenBox(desk, b)).toHaveValue("11");
+    await expect(desk.getByText("Prescription explain")).toHaveCount(0);
+    await desk.screenshot({ path: "e2e/.artifacts/G239-manage.png" });
     await expect(tv.getByRole("row", { name: b.name }).getByRole("cell").last()).toHaveText("");
     const rxMo = await one(
       `INSERT INTO doctors (name, short_name, role, is_active) VALUES ($1, $1, 'rx_mo', true)
@@ -274,10 +281,11 @@ test.describe("G239 pages", () => {
       { timeout: 5000 },
     );
     await tv.screenshot({ path: "e2e/.artifacts/G239-tv-no-rx.png" });
-    const button = desk.getByRole("button", { name: `Prescription explain: ${a.name}` });
+    const button = desk.getByRole("button", { name: `Done: ${a.name}` });
     await button.focus();
     await desk.keyboard.press("Enter");
-    await expect(column(tv, "Prescription explain")).toContainText(a.name, { timeout: 5000 });
+    await expect(column(tv, "Now with doctor")).toHaveCount(0, { timeout: 5000 });
+    await expect(current).toHaveText("—");
     await desk.getByRole("button", { name: `Move up: ${b.name}` }).click();
     await expect(tv.getByRole("rowheader")).toHaveText([b.name, c.name], { timeout: 5000 });
 
@@ -286,6 +294,93 @@ test.describe("G239 pages", () => {
     expect(await tv.evaluate(() => window.stillOpen)).toBe(true);
     await tvContext.close();
     await deskContext.close();
+  });
+
+  test("a token typed on the card is saved and becomes the current token with the doctor", async ({
+    page,
+  }) => {
+    const a = await seed("Typed", { minutes: 1 });
+    const b = await seed("Shared", { minutes: 2, doctor: CONSULTANTS.beant.id });
+    await query(
+      `INSERT INTO giniflow_visit_consults (visit_id, doctor_id, side) VALUES ($1, $2, 'chief')`,
+      [b.id, CHIEF],
+    );
+    const other = await seed("Other", { doctor: CONSULTANTS.beant.id });
+    const token = (visit, value, api = coordinator) =>
+      api.patch(`/api/queue-screen/visits/${visit}/token`, { data: { token: value } });
+    expect((await token(b.id, 3)).status()).toBe(200);
+    expect((await token(other.id, 3)).status()).toBe(409);
+    expect((await token(a.id, -1)).status()).toBe(400);
+    expect((await token(a.id, 3, display)).status()).toBe(403);
+
+    await loginAs(page, "coordinator");
+    await gotoReady(page, "/queue-screen/manage", () => tokenBox(page, a));
+    const current = page.getByLabel("Current token number").locator("strong");
+    await tokenBox(page, a).fill("27");
+    await page.getByRole("button", { name: `With doctor: ${a.name}` }).click();
+    await expect(current).toHaveText("27");
+    await expect(column(page, "With doctor").getByText(a.name)).toBeVisible();
+    const saved = await one(`SELECT token_no, current_status FROM giniflow_visits WHERE id = $1`, [
+      a.id,
+    ]);
+    expect(saved).toEqual({ token_no: 27, current_status: "checked_in" });
+
+    await tokenBox(page, a).fill("31");
+    await tokenBox(page, a).press("Enter");
+    await expect(current).toHaveText("31");
+    await expect(tokenBox(page, a)).toBeEnabled();
+    await tokenBox(page, a).fill("abc");
+    await tokenBox(page, a).press("Enter");
+    await expect(page.getByRole("alert").first()).toBeVisible();
+    await page.screenshot({ path: "e2e/.artifacts/G239-manage-token.png" });
+    await expect(current).toHaveText("31");
+
+    const byHand = page.getByRole("textbox", { name: "Set the current token by hand" });
+    const onTv = async () => (await read(display)).manualToken;
+    await byHand.fill("45");
+    await byHand.press("Enter");
+    await expect(current).toHaveText("45");
+    expect(await onTv()).toBe(45);
+    await page.getByRole("button", { name: `With doctor: ${b.name}` }).click();
+    await expect(current).toHaveText("31, 3");
+    expect(await onTv()).toBeNull();
+    await byHand.fill("46");
+    await byHand.press("Enter");
+    await expect(current).toHaveText("46");
+    await page.getByRole("button", { name: "Clear token for the screen" }).click();
+    await expect(current).toHaveText("31, 3");
+    const setCurrent = (api) =>
+      api.patch("/api/queue-screen/current-token", { data: { token: 5 } });
+    expect((await setCurrent(display)).status()).toBe(403);
+
+    const rxMo = await one(
+      `INSERT INTO doctors (name, short_name, role, is_active) VALUES ($1, $1, 'rx_mo', true)
+       RETURNING id, name`,
+      [`Dr G239 Pick ${tag}`],
+    );
+    staff.push(rxMo.id);
+    await page.reload();
+    const mo = page.getByRole("button", { name: `Assigned MO for ${a.name}` });
+    const pickMo = async (name) => {
+      await mo.click();
+      await page.getByRole("option", { name }).click();
+    };
+    await pickMo(rxMo.name);
+    await expect(mo).toHaveText(rxMo.name);
+    await expect
+      .poll(
+        async () => mine((await read(display)).withDoctor).find((r) => r.visitId === a.id).moName,
+      )
+      .toBe(rxMo.name);
+    await page.screenshot({ path: "e2e/.artifacts/G239-manage-mo.png" });
+    await mo.click();
+    await page.screenshot({ path: "e2e/.artifacts/G239-manage-mo-open.png" });
+    await page.getByRole("option", { name: "Not assigned" }).click();
+    await expect
+      .poll(
+        async () => mine((await read(display)).withDoctor).find((r) => r.visitId === a.id).moName,
+      )
+      .toBeNull();
   });
 
   test("the TV renews an expired login and goes live again", async ({ page }) => {
@@ -323,7 +418,7 @@ test.describe("G239 pages", () => {
         }),
       );
     await stage(rows[0].id, "with_doctor");
-    await stage(rows[3].id, "rx_explain");
+    await stage(rows[3].id, "done");
     await page.setViewportSize({ width: 1920, height: 1080 });
     await loginAs(page, "queue_display");
     const list = column(page, "Waiting patients");
@@ -398,6 +493,7 @@ test.describe("G239 pages", () => {
         await expect(list.getByRole("rowheader")).toHaveCount(Number(count));
         await expectFits();
       }
+      await page.screenshot({ path: `e2e/.artifacts/G239-tv-${size.width}.png` });
     }
     await page.setViewportSize({ width: 1920, height: 1080 });
     const panel = page.getByRole("region", { name: "Screen settings" });
@@ -424,7 +520,6 @@ test.describe("G239 pages", () => {
     await expect(list.getByRole("columnheader", { name: "File no" })).toHaveCount(0);
     await expect(list.getByRole("columnheader", { name: "Gender" })).toHaveCount(0);
     await expect(panel.getByRole("checkbox")).toHaveCount(4);
-    await expect(column(page, "Prescription explain")).toBeVisible();
     await expect(page.getByLabel("Current token number")).toHaveCount(0);
     await expect(column(page, "Now with doctor")).not.toContainText(/Female|Male/);
     await panel.getByRole("button", { name: "Close settings" }).click();
