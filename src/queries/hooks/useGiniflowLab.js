@@ -90,6 +90,19 @@ export function useSwitchLabRoute() {
   });
 }
 
+export function useSplitLabOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ orderId, ...body }) =>
+      (
+        await api.post(`/api/giniflow/stations/lab/${orderId}/split`, body, {
+          silentError: true,
+        })
+      ).data,
+    onSuccess: () => refreshGiniflow(queryClient),
+  });
+}
+
 export function useMarkOrderSentOutside() {
   const queryClient = useQueryClient();
   return useMutation({

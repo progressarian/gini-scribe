@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import ConfirmModal from "../../ui/ConfirmModal";
 import {
   ITEM_SEARCH_LIMIT,
   ITEM_SEARCH_MIN,
@@ -8,12 +7,11 @@ import {
   useItemSearch,
   useMyRequests,
   useNewItemRequest,
-  useRepeatRequest,
 } from "../../../queries/hooks/useBilling";
 import { errorOf, moneyTyped, rupees } from "../format";
 import { requestKindText, requestStatusText } from "./lineText";
+import BillAgainDialog from "./BillAgainDialog";
 import FreeConsultationDialog from "./FreeConsultationDialog";
-import TextArea from "../../ui/TextArea.jsx";
 
 const BLANK_PROPOSAL = { name: "", group: "", reason: "" };
 
@@ -25,10 +23,7 @@ export default function AddItems({ bill, onBill, form }) {
   const [debounced, setDebounced] = useState("");
   const [error, setError] = useState(null);
   const [note, setNote] = useState(null);
-  const again = form.value.again;
-  const asking = again?.item ?? null;
-  const reason = again?.reason ?? "";
-  const setReason = (next) => form.set("again", (was) => was && { ...was, reason: next });
+  const [again, setAgain] = useState(null);
   const wantsNew = form.value.newItem !== null;
   const proposed = form.value.newItem ?? BLANK_PROPOSAL;
   const setProposed = (next) => form.set("newItem", next);
@@ -38,7 +33,7 @@ export default function AddItems({ bill, onBill, form }) {
   const [adding, setAdding] = useState(() => new Set());
   const inputRef = useRef(null);
   const focusing = useRef(false);
-  const open = Boolean(form.value.addOpen || search || again || wantsNew);
+  const open = Boolean(form.value.addOpen || search || wantsNew);
 
   const { data, isFetching } = useItemSearch(debounced, bill.category, {
     enabled: open,
@@ -63,7 +58,6 @@ export default function AddItems({ bill, onBill, form }) {
   };
   const { data: requests } = useMyRequests(bill.visit_id);
   const addLine = useAddBillLine(bill.id);
-  const repeat = useRepeatRequest();
   const newItem = useNewItemRequest();
 
   useEffect(() => {
@@ -97,7 +91,9 @@ export default function AddItems({ bill, onBill, form }) {
       (!request.visit_id || request.visit_id === bill.visit_id),
   );
 
-  const add = async (itemId, repeatRequestId, agreedRate, freeReason) => {
+  const add = async (item, { repeatRequestId, freeReason, billAgain = false } = {}) => {
+    const itemId = item.id;
+    const agreedRate = prices[itemId]?.trim();
     if (adding.has(itemId)) return;
     setError(null);
     setNote(null);
@@ -110,43 +106,30 @@ export default function AddItems({ bill, onBill, form }) {
         ...(repeatRequestId ? { repeat_request_id: repeatRequestId } : {}),
         ...(agreedRate ? { agreed_rate: agreedRate } : {}),
         ...(freeReason ? { free_reason: freeReason } : {}),
+        ...(billAgain ? { bill_again: true } : {}),
       });
       onBill((current) =>
         current?.id === saved.id && saved.version >= current.version ? saved : current,
       );
       setPrices((was) => ({ ...was, [itemId]: "" }));
       if (freeReason) setFreeItem(null);
+      if (billAgain) setAgain(null);
     } catch (e) {
-      const detail = e?.response?.data || {};
-      if (detail.service_item_id) {
-        setBlocked((was) => ({
-          ...was,
-          [detail.service_item_id]: { bill_no: detail.bill_no, bill_id: detail.bill_id },
-        }));
+      const warning = errorOf(e, "That item could not be added");
+      const blockedId = e?.response?.data?.service_item_id;
+      if (blockedId && !billAgain) {
+        setBlocked((was) => ({ ...was, [blockedId]: { warning } }));
+        setFreeItem(null);
+        setAgain({ item: { id: itemId, name: item.name }, warning, freeReason });
+      } else {
+        setError(warning);
       }
-      setError(errorOf(e, "That item could not be added"));
     } finally {
       setAdding((was) => {
         const left = new Set(was);
         left.delete(itemId);
         return left;
       });
-    }
-  };
-
-  const askRepeat = async () => {
-    setError(null);
-    try {
-      await repeat.mutateAsync({
-        service_item_id: asking.id,
-        visit_id: bill.visit_id,
-        bill_id: bill.id,
-        reason: reason.trim(),
-      });
-      form.drop("again");
-      setNote(`Asked an admin to bill ${asking.name} again.`);
-    } catch (e) {
-      setError(errorOf(e, "That request could not be sent"));
     }
   };
 
@@ -275,45 +258,49 @@ export default function AddItems({ bill, onBill, form }) {
                         {item.no_charge ? "No charge" : rupees(item.rate)}
                       </span>
                     )}
+                    {needsPrice && (
+                      <input
+                        className="bc-field__in bc-result__price"
+                        inputMode="decimal"
+                        placeholder="₹ price"
+                        title={
+                          item.price_per_patient
+                            ? "Priced for each patient"
+                            : "No price set — enter this patient's price"
+                        }
+                        aria-label={`${item.name}: price for this patient`}
+                        value={prices[item.id] ?? ""}
+                        onChange={(e) =>
+                          setPrices((was) => ({
+                            ...was,
+                            [item.id]: moneyTyped(e.target.value),
+                          }))
+                        }
+                      />
+                    )}
                     {stop ? (
                       <button
                         type="button"
                         className="st-btn st-btn-g"
-                        disabled={settling}
+                        disabled={adding.has(item.id) || settling}
                         onClick={() => {
                           setError(null);
-                          form.set("again", { item: { id: item.id, name: item.name }, reason: "" });
+                          setNote(null);
+                          setAgain({
+                            item: { id: item.id, name: item.name },
+                            warning: stop.warning ?? `${item.name} is already on this bill.`,
+                          });
                         }}
                       >
-                        Ask admin to bill again
+                        {adding.has(item.id) ? "Adding…" : "Bill again"}
                       </button>
                     ) : (
                       <>
-                        {needsPrice && (
-                          <input
-                            className="bc-field__in bc-result__price"
-                            inputMode="decimal"
-                            placeholder="₹ price"
-                            title={
-                              item.price_per_patient
-                                ? "Priced for each patient"
-                                : "No price set — enter this patient's price"
-                            }
-                            aria-label={`${item.name}: price for this patient`}
-                            value={prices[item.id] ?? ""}
-                            onChange={(e) =>
-                              setPrices((was) => ({
-                                ...was,
-                                [item.id]: moneyTyped(e.target.value),
-                              }))
-                            }
-                          />
-                        )}
                         <button
                           type="button"
                           className="st-btn st-btn-grn"
                           disabled={adding.has(item.id) || settling}
-                          onClick={() => add(item.id, undefined, prices[item.id]?.trim())}
+                          onClick={() => add(item)}
                         >
                           {adding.has(item.id) ? "Adding…" : "Add"}
                         </button>
@@ -389,7 +376,7 @@ export default function AddItems({ bill, onBill, form }) {
           )}
 
           {note && <div className="bc-note">{note}</div>}
-          {error && !freeItem && <div className="bc-err">{error}</div>}
+          {error && !freeItem && !again && <div className="bc-err">{error}</div>}
         </div>
       )}
 
@@ -419,7 +406,10 @@ export default function AddItems({ bill, onBill, form }) {
                         className="st-btn st-btn-grn"
                         disabled={adding.has(item?.id)}
                         onClick={() =>
-                          add(item.id, request.kind === "repeat_item" ? request.id : null)
+                          add(
+                            item,
+                            request.kind === "repeat_item" ? { repeatRequestId: request.id } : {},
+                          )
                         }
                       >
                         Add to bill
@@ -433,34 +423,24 @@ export default function AddItems({ bill, onBill, form }) {
         </section>
       )}
 
-      <ConfirmModal
-        open={!!asking}
-        variant="brand"
-        title={asking ? `Ask admin to bill ${asking.name} again?` : ""}
-        confirmLabel="Send request"
-        busy={repeat.isPending}
-        error={error}
-        confirmDisabled={!reason.trim()}
-        message={
-          <label className="bc-field">
-            <span className="bc-field__lbl">Why must it be billed again?</span>
-            <TextArea
-              className="bc-field__in"
-              rows={2}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </label>
-        }
-        onConfirm={askRepeat}
-        onCancel={() => form.drop("again")}
+      <BillAgainDialog
+        name={again?.item.name}
+        warning={again?.warning}
+        patientName={bill.patient?.name}
+        busy={adding.has(again?.item.id)}
+        error={again ? error : null}
+        onConfirm={() => add(again.item, { freeReason: again.freeReason, billAgain: true })}
+        onCancel={() => {
+          setAgain(null);
+          setError(null);
+        }}
       />
 
       <FreeConsultationDialog
         name={freeItem?.name ?? null}
         busy={adding.has(freeItem?.id)}
         error={freeItem ? error : null}
-        onConfirm={(reason) => add(freeItem.id, undefined, prices[freeItem.id]?.trim(), reason)}
+        onConfirm={(reason) => add(freeItem, { freeReason: reason })}
         onCancel={() => {
           setFreeItem(null);
           setError(null);

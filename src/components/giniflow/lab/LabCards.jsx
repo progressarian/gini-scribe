@@ -8,6 +8,8 @@ import {
   MapPin,
   Microscope,
   Play,
+  Split,
+  Undo2,
   TriangleAlert,
   Upload,
   Wallet,
@@ -133,6 +135,21 @@ function Turnaround({ minutes }) {
   );
 }
 
+export function SampleNumber({ row }) {
+  return row.sampleNo > 1 ? <span className="badge b-amb">Sample {row.sampleNo}</span> : null;
+}
+
+export function RefundedNotice({ refunded, ask }) {
+  if (!refunded?.length) return null;
+  const bills = [...new Set(refunded.map((test) => test.billNo))].join(", ");
+  return (
+    <Blocked icon={Undo2}>
+      <strong>Refunded on bill {bills}:</strong> {refunded.map((test) => test.name).join(", ")}
+      {ask && ` — please cancel ${refunded.length > 1 ? "these tests" : "this test"}`}
+    </Blocked>
+  );
+}
+
 function Blocked({ icon = CirclePause, children }) {
   return (
     <div className="lab-blocked">
@@ -167,6 +184,8 @@ export function PatientRow({
   side,
   children,
 }) {
+  const who = ageSex(row);
+  const details = joined(meta);
   return (
     <li
       className={`pt-card lab-pt lab-pt--row${dimmed ? " is-unreachable" : ""}${onOpen ? "" : " is-static"}`}
@@ -197,15 +216,17 @@ export function PatientRow({
           {tags}
         </div>
         <div className="pc-meta">
-          {joined([ageSex(row), ...meta])}
+          {who}
           {row.phone && (
             <>
-              {" · "}
+              {who && " · "}
               <a className="hp-phone" href={`tel:${row.phone}`} aria-label={`Call ${row.name}`}>
                 {row.phone}
               </a>
             </>
           )}
+          {details && (who || row.phone) && " · "}
+          {details}
         </div>
         {children}
       </div>
@@ -286,6 +307,7 @@ export function LabCard({
   onUpload,
   onOpen,
   onHomeCollect,
+  onSplit,
   busy,
   canPrint = false,
   showStatus = true,
@@ -299,6 +321,7 @@ export function LabCard({
       onOpen={onOpen}
       tags={
         <>
+          <SampleNumber row={order} />
           <RecentConsultChip recent={order.recentConsult} />
           {uploaded && order.uploadedAt && (
             <span className="badge b-grn">Uploaded {clock(order.uploadedAt)}</span>
@@ -326,6 +349,16 @@ export function LabCard({
             onUpload={onUpload}
             onHomeCollect={onHomeCollect}
           />
+          {order.canSplit && onSplit && (
+            <button
+              type="button"
+              className="st-btn st-btn-g"
+              disabled={busy}
+              onClick={() => onSplit(order)}
+            >
+              <Ico as={Split} /> Split tests
+            </button>
+          )}
           {canPrint && uploaded && (order.paid || order.released) ? (
             <PrintLatestReport
               targets={[{ kind: "order", ref: order.orderId }]}
@@ -358,6 +391,7 @@ export function LabCard({
         />
       </TestStatus>
       <TeamNote note={order.teamNote} />
+      <RefundedNotice refunded={order.refunded} ask={!uploaded} />
       {order.blockedReason && (
         <Blocked icon={order.paid ? CirclePause : Wallet}>{order.blockedReason}</Blocked>
       )}

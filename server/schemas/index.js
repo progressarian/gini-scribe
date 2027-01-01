@@ -936,6 +936,11 @@ export const giniflowLabRouteSchema = z
   })
   .refine(wellFormedOrder, ORDER_REF_ERROR);
 
+export const giniflowLabSplitSchema = z.object({
+  testIds: z.array(z.string().uuid()).min(1, "Pick the tests to move to a separate card").max(100),
+  room: z.enum(["collection", "processing"]).nullish(),
+});
+
 export const giniflowLabAttachmentSchema = z.object({
   side: z.enum(LAB_SIDES),
   base64: z.string().min(1, "Choose a file to upload"),

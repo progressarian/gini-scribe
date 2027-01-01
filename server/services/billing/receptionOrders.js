@@ -146,7 +146,7 @@ export function receptionRefusal(holding, item) {
       : "was already paid at reception";
   return httpError(
     409,
-    `${item.name} ${way} — it's listed under Paid at reception and isn't charged on this bill. To charge it again, ask an admin to approve billing it again`,
+    `${item.name} ${way} — it's listed under Paid at reception and isn't charged on this bill. Confirm to charge it again`,
     { code: PAID_AT_RECEPTION, lab_order_id: holding.lab_order_id, service_item_id: item.id },
   );
 }

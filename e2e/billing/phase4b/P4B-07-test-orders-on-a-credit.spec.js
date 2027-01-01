@@ -19,7 +19,6 @@ const bills = await import("../../../server/services/billing/bills.js");
 const payments = await import("../../../server/services/billing/payments.js");
 const requests = await import("../../../server/services/billing/billingRequests.js");
 const visitLines = await import("../../../server/services/billing/visitLines.js");
-const labStation = await import("../../../server/services/giniflow/labStation.js");
 
 const tag = newTag();
 let ids;
@@ -75,28 +74,24 @@ test.describe.serial("P4B-07 test orders on a credit note", () => {
     await dropShifts();
   });
 
-  test("1. crediting a test not yet sampled puts the order's money back and closes the gate", async () => {
+  test("1. crediting a test not yet sampled takes it off the lab list", async () => {
     const { order, bill } = await paidTest("Undone");
     const before = await orderRow(order);
     expect(before.sample_status).toBe("paid");
     const request = await askRefund(bill.id, [{ line_id: lineFor(bill, ids.hba1c).id }]);
     const approved = await requests.approveRequest(request.id, {}, admin, db);
     expect(approved.released_orders.map((o) => o.lab_order_id)).toEqual([order]);
-    const after = await orderRow(order);
-    expect(after).toMatchObject({ payment_status: "pending", sample_status: "ordered" });
-    expect(Number(after.amount_paid)).toBe(0);
-    await refused(
-      labStation.advanceSample(order, { to: "drawing", actorId: USERS.lab.id }, db),
-      409,
-      /Payment is not cleared/,
-      "drawing a credited test",
-    );
-    const released = await one(
-      `SELECT meta FROM giniflow_lab_order_events
-        WHERE lab_order_id = $1 AND track = 'payment' ORDER BY occurred_at DESC, seq DESC LIMIT 1`,
-      [order],
-    );
-    expect(released.meta).toMatchObject({ bill_id: bill.id, released: true });
+    expect(await orderRow(order)).toBeFalsy();
+    expect(
+      await one(
+        `SELECT reason, source, note FROM giniflow_test_cancellations WHERE order_id = $1`,
+        [order],
+      ),
+    ).toEqual({
+      reason: "refunded",
+      source: "reception",
+      note: `Refunded on bill ${bill.bill_no}`,
+    });
     expect((await linesOf(bill.id))[0].is_live).toBe(false);
   });
 

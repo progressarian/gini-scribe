@@ -30,7 +30,7 @@ import DialogPatient from "./DialogPatient";
 import "./labDialogs.css";
 import LabSection, { LabEmpty } from "./LabSection";
 import { FilterTiles } from "./LabStageTiles";
-import { PatientRow, Tests, WaitLine } from "./LabCards";
+import { PatientRow, RefundedNotice, SampleNumber, Tests, WaitLine } from "./LabCards";
 import { countOf } from "./labDisplay";
 import { TEST_PILL } from "../../../../shared/labTestStates.js";
 import TextArea from "../../ui/TextArea.jsx";
@@ -114,6 +114,7 @@ function PendingRow({ row, busy, canSend, canRemove, onReports, onSwitchLab, onS
   return (
     <PatientRow
       row={{ ...row.patient, patientId: row.patient.id }}
+      tags={<SampleNumber row={row} />}
       meta={[`Visit ${day(row.visitDate)}`, statusNote(row)]}
       side={
         <>
@@ -175,6 +176,7 @@ function PendingRow({ row, busy, canSend, canRemove, onReports, onSwitchLab, onS
       }
     >
       <Tests tests={row.tests.map((name) => ({ name, state: TEST_STATE[row.status] }))} />
+      <RefundedNotice refunded={row.refunded} ask={row.status !== "uploaded"} />
     </PatientRow>
   );
 }

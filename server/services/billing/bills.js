@@ -10,6 +10,7 @@ import { numberBillReceipts } from "./receiptNumber.js";
 import { addsConsultation, getSettings } from "./billingSettings.js";
 import {
   announceUsed,
+  confirmRepeatAtCounter,
   liveLineFor,
   repeatApprovalFor,
   useRepeatApproval,
@@ -1188,6 +1189,8 @@ async function itemFor(client, itemId) {
   return usableItem(await itemRow(client, itemId));
 }
 
+const ALREADY_BILLED = "already_billed";
+
 async function approvalFor(
   client,
   bill,
@@ -1195,7 +1198,7 @@ async function approvalFor(
   repeatRequestId,
   ctx,
   held,
-  { locked = false } = {},
+  { locked = false, billAgain = false } = {},
 ) {
   if (!locked) await lockVisitBills(client, bill.visit_id);
   const line = await liveLineFor(client, {
@@ -1203,23 +1206,27 @@ async function approvalFor(
     serviceItemId: item.id,
   });
   if (!line && !held) return null;
-  const approval = repeatRequestId
+  const wanted = { visitId: bill.visit_id, serviceItemId: item.id };
+  let approval = repeatRequestId
     ? { id: repeatRequestId }
-    : await repeatApprovalFor(client, { visitId: bill.visit_id, serviceItemId: item.id });
+    : await repeatApprovalFor(client, wanted);
+  if (!approval && billAgain) {
+    approval = await confirmRepeatAtCounter(client, { ...wanted, billId: bill.id }, ctx);
+  }
   if (!approval) {
     if (!line) throw receptionRefusal(held, item);
     throw httpError(
       409,
-      `Already billed on ${billLabel(line)} — ask an admin to approve billing ${item.name} again`,
-      { bill_id: line.bill_id, bill_no: line.bill_no, service_item_id: item.id },
+      `Already billed on ${billLabel(line)} — confirm to bill ${item.name} again`,
+      {
+        code: ALREADY_BILLED,
+        bill_id: line.bill_id,
+        bill_no: line.bill_no,
+        service_item_id: item.id,
+      },
     );
   }
-  await useRepeatApproval(
-    approval.id,
-    { visitId: bill.visit_id, serviceItemId: item.id },
-    ctx,
-    client,
-  );
+  await useRepeatApproval(approval.id, wanted, ctx, client);
   return approval.id;
 }
 
@@ -1350,7 +1357,7 @@ async function insertLineIn(client, bill, input, ctx, { locked = false, lineNo =
         input?.repeat_request_id ? cleanUuid(input.repeat_request_id, "approval") : null,
         ctx,
         held,
-        { locked },
+        { locked, billAgain: input?.bill_again === true },
       );
   const linkedOrderId =
     source === "added" && !labOrderId ? await orderToLink(client, bill, item, { locked }) : null;
@@ -1410,7 +1417,12 @@ async function insertItemLinesIn(client, bill, input, ctx, { locked = false, lin
         await insertLineIn(
           client,
           bill,
-          { item_id: partId, source: "added", doctor_id: input?.doctor_id },
+          {
+            item_id: partId,
+            source: "added",
+            doctor_id: input?.doctor_id,
+            bill_again: input?.bill_again,
+          },
           ctx,
           { locked, lineNo: seat },
         ),

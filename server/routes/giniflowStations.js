@@ -122,6 +122,7 @@ import {
   giniflowLabAttachmentReplaceSchema,
   giniflowLabAttachmentSchema,
   giniflowLabRouteSchema,
+  giniflowLabSplitSchema,
   giniflowLabTargetSchema,
   giniflowMoQueueQuerySchema,
   giniflowPaymentSchemaChecked,
@@ -197,6 +198,7 @@ import {
 import { labelOutsourcedPayments } from "../services/giniflow/outsourcedLabels.js";
 import { countOutsidePending, listOutsidePending } from "../services/giniflow/outsidePending.js";
 import { removeOutsideEntry } from "../services/giniflow/outsideRemoval.js";
+import { splitLabOrder } from "../services/giniflow/labSplit.js";
 import { markTestsSentOutside, switchLabRoute } from "../services/giniflow/labRoute.js";
 import {
   addAttachment,
@@ -2850,6 +2852,28 @@ router.post(
       res.json(await switchLabRoute({ ...req.body, actorId: req.doctor?.doctor_id ?? null }));
     } catch (e) {
       handleError(res, e, "Gini Flow lab route switch");
+    }
+  },
+);
+
+router.post(
+  "/giniflow/stations/lab/:orderId/split",
+  labGate,
+  validate(giniflowLabSplitSchema),
+  labBodyRoom,
+  async (req, res) => {
+    try {
+      if (!UUID_RE.test(req.params.orderId))
+        return res.status(400).json({ error: "Invalid order id" });
+      res.json(
+        await splitLabOrder(req.params.orderId, {
+          testIds: req.body.testIds,
+          room: req.labRoom,
+          actorId: req.doctor?.doctor_id ?? null,
+        }),
+      );
+    } catch (e) {
+      handleError(res, e, "Gini Flow lab split");
     }
   },
 );

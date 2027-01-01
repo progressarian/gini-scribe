@@ -214,8 +214,8 @@ The design has eight parts:
    Cashless amounts become a **receivable** that is claimed from the payer.
    Pay-later is **off by default**; an admin can switch it on.
    A visit can have **several bills**, but an item already billed for that
-   visit is **never added to a second bill** unless an admin approves that
-   specific case. Reception can also ask the admin for a missing item from the
+   visit is **never added to a second bill** unless the desk confirms the
+   already-billed warning. Reception can also ask the admin for a missing item from the
    Billing Counter screen.
 6. **GST-ready.** Tax codes (SAC/HSN, rate) exist on every item and bill line
    from day one, but stay at 0% and switched off until the hospital needs them.
@@ -1113,11 +1113,12 @@ else, including **Tele** and **OPD** → **Follow Up**.
   again** and the desk sees "already billed on bill GAC/…". For a test order,
   the check is per test on the order. There is no per-item setting that allows
   repeats. The only ways an item can appear again are:
-  - **An admin approves it for this one case.** The desk presses "Ask admin to
-    bill again" and must give a reason. That creates a `repeat_item` request
-    (§10). Once an admin approves it, the desk can add that item once, and the
-    line records the request id. The request is then marked `used`, so one
-    approval allows exactly one extra line.
+  - **The desk confirms it (changed 2027-01-01).** The counter warns that the
+    item is already billed and on which bill; pressing "Bill again" adds it.
+    No admin is asked, and it can be done as often as needed. Each time writes
+    a `repeat_item` request decided and `used` by the same user, so the line
+    still records a request id. A repeat request already waiting is used first.
+    Lines added automatically (orders, lab reports) are still never repeated.
   - **The earlier line was cancelled.** Cancelling frees the item to be billed
     again.
 

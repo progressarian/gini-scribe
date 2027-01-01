@@ -458,7 +458,7 @@ export function useAddLabCaseTests() {
 export function useAddBillLine(billId) {
   return useVisitMutation(
     async ({ billId, visitId, ...body }) =>
-      (await api.post(`${DESK}/bills/${billId}/lines`, body)).data,
+      (await api.post(`${DESK}/bills/${billId}/lines`, body, SHOWN_ON_THE_BILL)).data,
     billId ? { scope: { id: `add-bill-line:${billId}` } } : {},
   );
 }
@@ -893,10 +893,6 @@ export function useNewItemRequest() {
   return useRequestMutation(
     async (body) => (await api.post(`${DESK}/requests/new-item`, body)).data,
   );
-}
-
-export function useRepeatRequest() {
-  return useRequestMutation(async (body) => (await api.post(`${DESK}/requests/repeat`, body)).data);
 }
 
 export const creditNotePdfHref = (creditNoteId) =>

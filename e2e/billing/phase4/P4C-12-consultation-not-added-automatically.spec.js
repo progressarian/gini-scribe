@@ -145,7 +145,7 @@ test.describe.serial("P4C-12 the consultation is not added automatically", () =>
     const row = results(page).getByRole("listitem").filter({ hasText: consultationName() });
     await expect(row).toHaveCount(1);
     await expect(row.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);
-    await expect(row.getByRole("button", { name: "Ask admin to bill again" })).toBeVisible();
+    await expect(row.getByRole("button", { name: "Bill again" })).toBeVisible();
     const draft = await one(`SELECT id FROM bills WHERE visit_id = $1 AND status = 'draft'`, [
       ids.visit,
     ]);

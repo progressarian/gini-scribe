@@ -1,3 +1,4 @@
+import { labOrderMarks } from "./labOrderMarks.js";
 import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { LAB_SIDE } from "../../../shared/labRoute.js";
@@ -44,7 +45,7 @@ const PENDING_CTE = `
            CASE o.sample_status WHEN '${SENT_OUTSIDE}' THEN 'sent'
                                 WHEN 'uploaded' THEN 'uploaded'
                                 ELSE 'collected' END AS status,
-           p.id AS patient_id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
+           p.id AS patient_id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, p.phone,
            (SELECT array_agg(t.test_name ORDER BY t.test_name)
               FROM giniflow_lab_order_tests t WHERE t.lab_order_id = o.id) AS tests,
            (SELECT max(e.occurred_at) FROM giniflow_lab_order_events e
@@ -84,7 +85,7 @@ const PENDING_CTE = `
            CASE WHEN part.uploaded_at IS NOT NULL THEN 'uploaded'
                 WHEN part.sent_at IS NOT NULL THEN 'sent'
                 ELSE 'collected' END,
-           p.id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, part.tests,
+           p.id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, p.phone, part.tests,
            (SELECT max(e.occurred_at) FROM giniflow_lab_order_events e
              WHERE e.lab_order_id = o.id AND e.track = 'sample'
                AND e.status = 'sample_collected'),
@@ -123,7 +124,7 @@ const PENDING_CTE = `
     SELECT 'case', lc.case_no, lc.case_date, lc.outside_stage,
            pt.id, COALESCE(pt.name, lc.raw_list_json->'patient'->>'patient_name'),
            COALESCE(pt.file_no, lc.raw_list_json->'patient'->>'healthray_uid'),
-           ${patientAgeSql("pt")} AS age, pt.sex,
+           ${patientAgeSql("pt")} AS age, pt.sex, pt.phone,
            COALESCE(lc.test_names, ARRAY[]::text[]),
            COALESCE(taken.created_at,
                     (COALESCE(lc.raw_detail_json, lc.raw_list_json)->>'collected_on')::timestamptz),
@@ -160,10 +161,26 @@ const PENDING_SQL = `
   ${PENDING_CTE}
   SELECT kind, ref, visit_date::text AS visit_date, status,
          (${IST_TODAY} - visit_date)::int AS days_waiting,
-         patient_id, name, file_no, age, sex, tests,
+         patient_id, name, file_no, age, sex, phone, tests,
          collected_at, sent_at, sent_by, uploaded_at, uploaded_by, doc_id, created,
          partial, test_list, reports
     FROM pending`;
+
+async function withMarks(db, rows) {
+  const { rows: orders } = await db.query(
+    `SELECT id, visit_id FROM giniflow_lab_orders WHERE id = ANY($1::uuid[])`,
+    [rows.filter((row) => row.kind === "order").map((row) => row.ref)],
+  );
+  const { sampleNo, refunded } = await labOrderMarks(
+    db,
+    orders.map((order) => order.visit_id),
+  );
+  return rows.map((row) => ({
+    ...row,
+    sample_no: sampleNo.get(row.ref) ?? 1,
+    refunded: refunded.get(row.ref) ?? [],
+  }));
+}
 
 const istDate = (when = new Date()) =>
   when.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -184,7 +201,8 @@ export async function pendingRows(db = pool, now = Date.now()) {
   const epoch = cache.epoch;
   const promise = (async () => {
     await refreshQueuedOutsideStages(db);
-    const { rows } = await db.query(PENDING_SQL);
+    const { rows: found } = await db.query(PENDING_SQL);
+    const rows = await withMarks(db, found);
     if (cache.epoch === epoch) Object.assign(cache, { rows, day, at: now });
     return rows;
   })();
@@ -239,6 +257,7 @@ const shape = (row) => ({
     fileNo: row.file_no,
     age: row.age,
     sex: row.sex,
+    phone: row.phone,
   },
   tests: row.tests || [],
   collectedAt: row.collected_at,
@@ -248,6 +267,8 @@ const shape = (row) => ({
   uploadedBy: row.uploaded_by,
   docId: row.doc_id,
   partial: row.partial,
+  sampleNo: row.sample_no,
+  refunded: row.refunded,
   testList:
     row.test_list || (row.tests || []).map((name) => ({ id: name, name, side: LAB_SIDE.OUTSIDE })),
   reports: row.reports,

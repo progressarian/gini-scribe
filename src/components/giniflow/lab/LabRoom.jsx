@@ -33,6 +33,7 @@ import {
   Receipt,
   SearchX,
   TriangleAlert,
+  Split,
   Undo2,
   UserX,
   Wallet,
@@ -70,6 +71,7 @@ import LabNumber from "./LabNumber";
 import PastReadings from "./PastReadings";
 import PatientIdentity from "./PatientIdentity";
 import LabRouteDialog from "./LabRouteDialog";
+import SplitTestsDialog from "./SplitTestsDialog";
 import LabStepTrack from "./LabStepTrack";
 import ReportDropZone from "./ReportDropZone";
 import { ResultSummary, dueText, resultsStillDue } from "./ResultProgress";
@@ -80,6 +82,8 @@ import {
   HealthrayCard,
   HomeCollectButton,
   LabCard,
+  RefundedNotice,
+  SampleNumber,
   OrderPill,
   SENDS_FROM_THE_BENCH,
   cannotBeWorked,
@@ -411,6 +415,7 @@ function LabDetailPane({
   onPrintLabels,
   onReports,
   onSwitchLab,
+  onSplit,
   onToast,
   busy,
 }) {
@@ -472,7 +477,7 @@ function LabDetailPane({
             ) : (
               "No tests listed"
             )}{" "}
-            <HomeCollectionTag row={order} />
+            <HomeCollectionTag row={order} /> <SampleNumber row={order} />
           </div>
         </div>
 
@@ -554,6 +559,16 @@ function LabDetailPane({
                 >
                   <Ico as={Printer} /> Print labels
                 </button>
+                {order.canSplit && onSplit && (
+                  <button
+                    type="button"
+                    className="st-btn st-btn-g"
+                    disabled={busy}
+                    onClick={() => onSplit(order)}
+                  >
+                    <Ico as={Split} /> Split tests
+                  </button>
+                )}
                 <LabFileActions
                   target={orderLabTarget(order)}
                   count={(order.reportCount || 0) + (order.savedCopyCount || 0)}
@@ -569,8 +584,9 @@ function LabDetailPane({
                 ) : null}
               </div>
               <TeamNote note={order.teamNote} />
+              <RefundedNotice refunded={order.refunded} ask={order.sampleStatus !== "uploaded"} />
               {order.tests.map((t) => (
-                <div className="test-row" key={t.name}>
+                <div className="test-row" key={t.id || t.name}>
                   <div className="tr-name">
                     {t.name}
                     {t.outsourced && <OutsourcedTag />}
@@ -1419,6 +1435,8 @@ export default function LabRoom({ room = null }) {
   const canSwitchLab = hasCapability(role, CAP.GINIFLOW_LAB_ROUTE_SWITCH);
   const [filesFor, setFilesFor] = useState(null);
   const [switchFor, setSwitchFor] = useState(null);
+  const canSplit = inRoom !== LAB_ROOMS.PROCESSING;
+  const [splitFor, setSplitFor] = useState(null);
   const upload = useUploadReport();
   const finishWithoutRest = useFinishWithoutRest();
   const [confirmDue, setConfirmDue] = useState(null);
@@ -1938,6 +1956,7 @@ export default function LabRoom({ room = null }) {
           setOpenOrderId(order.orderId);
         }}
         onHomeCollect={openHomeForOrder}
+        onSplit={canSplit ? setSplitFor : null}
         busy={advance.isPending || upload.isPending}
         canPrint={canFileReport}
         showStatus={showStatus}
@@ -2410,8 +2429,21 @@ export default function LabRoom({ room = null }) {
         onPrintLabels={(order) => setLabelsFor({ kind: "order", orderId: order.orderId })}
         onReports={setFilesFor}
         onSwitchLab={canSwitchLab ? setSwitchFor : null}
+        onSplit={canSplit ? setSplitFor : null}
         onToast={showToast}
       />
+
+      {splitFor && (
+        <SplitTestsDialog
+          order={splitFor}
+          room={inRoom}
+          onClose={() => setSplitFor(null)}
+          onDone={(message) => {
+            closePane();
+            showToast(message);
+          }}
+        />
+      )}
 
       {filesFor && (
         <LabAttachmentsDialog

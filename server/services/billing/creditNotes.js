@@ -8,6 +8,7 @@ import {
   PAYBACK_NOW_MODES,
   REFUND_MODES,
 } from "../../../shared/billingVocab.js";
+import { takeRefundedTestsOff } from "./refundedTests.js";
 import { writeAudit } from "./audit.js";
 import { creditNoteNumber } from "./creditNoteNumber.js";
 import { indiaToday } from "./categoryResolver.js";
@@ -645,6 +646,7 @@ export async function creditNoteIn(client, input, ctx) {
       releaseDoneTests: input?.releaseDoneTests === true,
     }),
   );
+  const takenOff = input?.requestId ? await takeRefundedTestsOff(client, updated[0], ctx) : [];
   await writeAudit(client, {
     entity: SPEC.table,
     entityId: note.id,
@@ -668,6 +670,7 @@ export async function creditNoteIn(client, input, ctx) {
       credit_note_no: note.bill_no,
       freed_lines: freed,
       released_orders: released.map((order) => order.lab_order_id),
+      tests_taken_off: takenOff,
     },
     ...auditFields(ctx),
   });

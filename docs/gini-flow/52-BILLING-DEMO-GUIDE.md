@@ -368,12 +368,13 @@ A wrong code is refused with the reason. For example, SENIOR10 on a patient unde
 2. Tick **Pay later**, then **Finalise & print**.
 3. Later: open the **Dues** tab, press **Take payment**, and collect the amount.
 
-### Case G — Billing the same item twice (needs approval)
+### Case G — Billing the same item twice (warning, no approval)
 
-1. Add an item that is already on this visit's bill. It shows **Ask admin to bill again**.
-2. Enter a reason, for example _Repeat sample — first sample haemolysed_, and press **Send request**.
-3. The admin opens **Settings → Desk requests**, presses **Approve**, then **Approve request**.
-4. Back at the counter, press **Add to bill** under **My requests**.
+1. Add an item that is already on this visit's bill. It shows **Bill again**.
+2. Press it. The warning says the item is already billed, and on which bill.
+3. Press **Bill again** in the warning. The item is added and charged again.
+
+This can be done as many times as needed. Each one is recorded with the name and time.
 
 ### Case H — Item not in the list
 

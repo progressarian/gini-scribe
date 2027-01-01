@@ -1,3 +1,4 @@
+import { billedSamples } from "../billing/refundedTests.js";
 import pool from "../../config/db.js";
 import { releaseCaseTestLines, releaseOrderLines } from "../billing/visitLines.js";
 import {
@@ -614,6 +615,11 @@ async function cancelOrderIn(client, visit, order, input, machines) {
     ...cancelledStage(started ?? order.sample_status, hidden),
   };
 
+  const samples = await billedSamples(
+    client,
+    visit.id,
+    going.map((t) => t.id),
+  );
   let refundLeft = null;
   let onFinal = [];
   const keepFinal = { keepFinal: input.source !== "healthray" || input.refundFinal === true };
@@ -722,7 +728,12 @@ async function cancelOrderIn(client, visit, order, input, machines) {
       snapshot,
     });
   }
-  return { tests: going.map((t) => t.name), machineId, wholeOrder: !partial, onFinal };
+  return {
+    tests: going.map((t) => t.name),
+    machineId,
+    wholeOrder: !partial,
+    onFinal: [...samples.toRefund(onFinal), ...samples.lines],
+  };
 }
 
 const refundMarker = (refunds) =>

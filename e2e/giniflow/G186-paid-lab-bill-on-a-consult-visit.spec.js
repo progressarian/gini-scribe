@@ -23,6 +23,7 @@ const { linesForOrder } = await import("../../server/services/billing/visitLines
 const { getLabQueue } = await import("../../server/services/giniflow/labStation.js");
 const bills = await import("../../server/services/billing/bills.js");
 const payments = await import("../../server/services/billing/payments.js");
+const requests = await import("../../server/services/billing/billingRequests.js");
 const shifts = await import("../../server/services/billing/cashShifts.js");
 
 const tag = newTag();
@@ -223,6 +224,199 @@ test.describe.serial("G186 lab tests paid on a consultation visit reach the lab"
     const orders = await ordersOf(visit);
     expect(orders.map((o) => o.tests)).toEqual([[ids.hba1cName], [ids.looseName]]);
     expect(orders.every((o) => o.payment_status === "paid")).toBe(true);
+  });
+
+  const moneyOf = async (visit) =>
+    (
+      await query(
+        `SELECT amount_total::float AS total, amount_paid::float AS paid, payment_status AS state
+           FROM giniflow_lab_orders WHERE visit_id = $1 AND kind = 'lab'
+          ORDER BY created_at, id`,
+        [visit],
+      )
+    ).rows;
+
+  const payFinal = async (visit, draft, current) => {
+    const paid = await payments.takePayments(
+      draft.id,
+      { version: current.version, mode: "cash", amount: current.totals.payable / 100 },
+      desk,
+      db,
+    );
+    return bills.finaliseBill(draft.id, { version: paid.version }, desk, db);
+  };
+
+  test("6b. a test billed with quantity 2 reaches the lab as two entries, once", async () => {
+    await query(`UPDATE service_items SET allow_quantity = TRUE, max_quantity = 5 WHERE id = $1`, [
+      looseItem,
+    ]);
+    const { visit } = await booked("Twice");
+    await checkIn(visit, CONSULT_PLAN);
+    const draft = await bills.openDraft(visit, desk, db);
+    const bill = await payFinal(
+      visit,
+      draft,
+      await bills.addLine(draft.id, { item_id: looseItem, quantity: 2 }, desk, db),
+    );
+    expect((await ordersOf(visit)).map((o) => o.tests)).toEqual([[ids.looseName], [ids.looseName]]);
+    expect(await moneyOf(visit)).toEqual([
+      { total: 300, paid: 300, state: "paid" },
+      { total: 300, paid: 300, state: "paid" },
+    ]);
+    const queue = JSON.stringify(await getLabQueue(ids.day));
+    for (const order of await ordersOf(visit)) expect(queue).toContain(order.id);
+
+    await orderPaidLabTests(visit, desk, db);
+    await bills.openDraft(visit, desk, db);
+    expect(await ordersOf(visit)).toHaveLength(2);
+    expect(
+      (await query(`SELECT id FROM billing_requests WHERE visit_id = $1`, [visit])).rows,
+    ).toEqual([]);
+
+    const [, second] = await ordersOf(visit);
+    await cancelTest(
+      {
+        visitId: visit,
+        target: { orderId: second.id },
+        reason: "patient_declined",
+        source: "reception",
+        actorId: USERS.reception.id,
+        actorRole: "reception",
+      },
+      db,
+    );
+    await orderPaidLabTests(visit, desk, db);
+    expect(await ordersOf(visit)).toHaveLength(1);
+    expect((await bills.readBill(bill.id, db)).totals.paid).toBe(60000);
+  });
+
+  test("6c. an older paid bill with quantity 2 and one entry gets its missing entry", async () => {
+    const { visit } = await booked("Older");
+    const draft = await bills.openDraft(visit, desk, db);
+    const bill = await payFinal(
+      visit,
+      draft,
+      await bills.addLine(draft.id, { item_id: looseItem, quantity: 2 }, desk, db),
+    );
+    const old = await one(
+      `INSERT INTO giniflow_lab_orders (visit_id, urgency, payment_status, amount_total,
+                                        amount_paid, sample_status, kind)
+       VALUES ($1, 'today', 'paid', 600, 600, 'sent_outside', 'lab') RETURNING id`,
+      [visit],
+    );
+    await query(
+      `INSERT INTO giniflow_lab_order_tests (lab_order_id, test_name, price) VALUES ($1, $2, 600)`,
+      [old.id, ids.looseName],
+    );
+    const money = (paid) => ({ amount_paid: paid, amount_claimed: "0.00", claim_state: "none" });
+    await query(
+      `INSERT INTO giniflow_lab_order_events (lab_order_id, track, status, actor_role, meta)
+       VALUES ($1, 'payment', 'paid', 'reception', $2)`,
+      [
+        old.id,
+        { bill_id: bill.id, bill_no: bill.bill_no, before: money("0.00"), after: money("600.00") },
+      ],
+    );
+    await query(
+      `UPDATE bill_lines SET lab_order_id = $2, source = 'lab_order' WHERE bill_id = $1`,
+      [bill.id, old.id],
+    );
+    await checkIn(visit, CONSULT_PLAN);
+    await orderPaidLabTests(visit, desk, db);
+    await orderPaidLabTests(visit, desk, db);
+    expect((await ordersOf(visit)).map((o) => o.sample_status).sort()).toEqual([
+      "paid",
+      "sent_outside",
+    ]);
+    expect(await moneyOf(visit)).toEqual([
+      { total: 600, paid: 600, state: "paid" },
+      { total: 0, paid: 0, state: "paid" },
+    ]);
+  });
+
+  test("6d. Bill again on a later bill sends the same test to the lab again", async () => {
+    const { visit } = await booked("Again");
+    await checkIn(visit, CONSULT_PLAN);
+    await finalBill(visit, [ids.hba1c]);
+    for (const entries of [2, 3]) {
+      const draft = await bills.openDraft(visit, desk, db);
+      await payFinal(
+        visit,
+        draft,
+        await bills.addLine(draft.id, { item_id: ids.hba1c, bill_again: true }, desk, db),
+      );
+      const orders = await ordersOf(visit);
+      expect(orders).toHaveLength(entries);
+      expect(orders.every((o) => o.payment_status === "paid" && o.tests.length === 1)).toBe(true);
+    }
+  });
+
+  test("6e. the same test twice on one bill becomes two entries", async () => {
+    const { visit } = await booked("SameBill");
+    await checkIn(visit, CONSULT_PLAN);
+    const draft = await bills.openDraft(visit, desk, db);
+    await bills.addLine(draft.id, { item_id: ids.hba1c }, desk, db);
+    await payFinal(
+      visit,
+      draft,
+      await bills.addLine(draft.id, { item_id: ids.hba1c, bill_again: true }, desk, db),
+    );
+    expect((await ordersOf(visit)).map((o) => o.tests)).toEqual([[ids.hba1cName], [ids.hba1cName]]);
+  });
+
+  test("6f. refunding one of the two takes back only the second entry", async () => {
+    const { visit } = await booked("RefundOne");
+    await checkIn(visit, CONSULT_PLAN);
+    const draft = await bills.openDraft(visit, desk, db);
+    const bill = await payFinal(
+      visit,
+      draft,
+      await bills.addLine(draft.id, { item_id: looseItem, quantity: 2 }, desk, db),
+    );
+    const request = await requests.createRefundRequest(
+      {
+        bill_id: bill.id,
+        lines: [{ line_id: bill.lines[0].id, quantity: 1 }],
+        reason_code: "other",
+        note: "Only one sample is needed",
+      },
+      desk,
+      db,
+    );
+    if (request.status === "pending")
+      await requests.approveRequest(
+        request.id,
+        { note: "Agreed" },
+        { actorId: USERS.admin.id, role: "admin" },
+        db,
+      );
+    expect((await moneyOf(visit)).map((o) => o.state).sort()).toEqual(["paid", "pending"]);
+    await orderPaidLabTests(visit, desk, db);
+    expect((await moneyOf(visit)).map((o) => o.state).sort()).toEqual(["paid", "pending"]);
+  });
+
+  test("6g. a claimed bill splits its claim over both entries", async () => {
+    const claimed = await subCategory(ids, "Claimed", {});
+    await payRule(ids, claimed, { name: "payer pays all", patient_pays: "nothing" });
+    const { visit } = await booked("Claimed");
+    await checkIn(visit, CONSULT_PLAN);
+    const draft = await bills.openDraft(visit, desk, db);
+    await bills.addLine(draft.id, { item_id: looseItem, quantity: 2 }, desk, db);
+    const ready = await bills.setCategory(draft.id, { category: claimed }, desk, db);
+    expect(ready.totals.claim).toBe(60000);
+    await bills.finaliseBill(draft.id, { version: ready.version }, desk, db);
+    const { rows } = await query(
+      `SELECT amount_total::float AS total, amount_claimed::float AS claimed, claim_state, payment_status
+         FROM giniflow_lab_orders WHERE visit_id = $1 AND kind = 'lab'`,
+      [visit],
+    );
+    const half = {
+      total: 300,
+      claimed: 300,
+      claim_state: "approved",
+      payment_status: "claim_approved",
+    };
+    expect(rows).toEqual([half, half]);
   });
 
   test("7. machine tests on the bill do not become lab orders", async () => {

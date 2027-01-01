@@ -32,6 +32,7 @@ import { DUE_BILLS, DUE_DAYS, DUE_MONEY, DUE_OUTSTANDING, shapeDue } from "./due
 import { httpError, inTransaction } from "./transaction.js";
 import { TEST_MATCHES_SQL } from "./testMatch.js";
 import { HELD_AT_RECEPTION, RECEPTION_MONEY_SQL } from "./orderLinks.js";
+import { EXTRA_TEST_SQL, extraTestsOfBill } from "./extraOrders.js";
 import { orderBilledLabTests } from "./billedLabOrders.js";
 import { orderBilledMachineTests } from "./billedMachineOrders.js";
 import { lockVisitOfBill, lockVisitsOfBills } from "../giniflow/visitGate.js";
@@ -346,7 +347,8 @@ export const UNCOVERED_SQL = (billParam, orderExpr) => `
                LEFT JOIN (${TEST_MATCHES_SQL(`ARRAY(SELECT x.test_name FROM giniflow_lab_order_tests x
                                                 WHERE x.lab_order_id = ${orderExpr})`)}) m
                  ON m.test_name = t.test_name
-              WHERE t.lab_order_id = ${orderExpr}) t
+              WHERE t.lab_order_id = ${orderExpr}
+                AND NOT ${EXTRA_TEST_SQL("t.id", `bl.bill_id = ${billParam}`)}) t
              WHERE t.nth > COALESCE((
                SELECT SUM(bl.quantity) FROM bill_lines bl
                  JOIN service_items si ON si.id = bl.service_item_id
@@ -423,10 +425,12 @@ async function settledLines(client, bill) {
   const { rows } = await client.query(
     `SELECT l.id, l.line_no, l.lab_order_id,
             l.patient_payable - COALESCE(c.patient_payable, 0) AS patient_payable,
-            l.claim_amount - COALESCE(c.claim_amount, 0) AS claim_amount
+            l.claim_amount - COALESCE(c.claim_amount, 0) AS claim_amount,
+            (l.quantity - COALESCE(c.quantity, 0))::float AS quantity
        FROM bill_lines l
        LEFT JOIN LATERAL (
-         SELECT SUM(x.patient_payable) AS patient_payable, SUM(x.claim_amount) AS claim_amount
+         SELECT SUM(x.patient_payable) AS patient_payable, SUM(x.claim_amount) AS claim_amount,
+                SUM(x.quantity) AS quantity
            FROM bill_lines x WHERE x.credited_line_id = l.id
        ) c ON TRUE
       WHERE l.bill_id = $1 AND l.is_live ORDER BY l.line_no, l.created_at, l.id`,
@@ -442,15 +446,36 @@ async function settledLines(client, bill) {
   });
 }
 
+async function shareWithExtraOrders(client, bill, lines, shares) {
+  const extras = await extraTestsOfBill(client, bill.id);
+  for (const line of lines) {
+    const own = extras
+      .filter((extra) => extra.line_id === line.id)
+      .slice(0, Math.max(0, line.quantity - 1));
+    if (!own.length) continue;
+    const first = shares.get(line.lab_order_id);
+    const claim = Math.round(paise(line.claim_amount) / (own.length + (first ? 1 : 0)));
+    for (const extra of own) {
+      const share = shares.get(extra.order_id) ?? { settled: true, claim: 0 };
+      share.settled = share.settled && line.settled;
+      share.claim += claim;
+      shares.set(extra.order_id, share);
+    }
+    if (first) first.claim -= claim * own.length;
+  }
+}
+
 export async function orderShares(client, bill) {
   const shares = new Map();
-  for (const line of await settledLines(client, bill)) {
+  const lines = await settledLines(client, bill);
+  for (const line of lines) {
     if (!line.lab_order_id) continue;
     const share = shares.get(line.lab_order_id) ?? { settled: true, claim: 0 };
     share.settled = share.settled && line.settled;
     share.claim += paise(line.claim_amount);
     shares.set(line.lab_order_id, share);
   }
+  await shareWithExtraOrders(client, bill, lines, shares);
   return shares;
 }
 
@@ -613,9 +638,12 @@ export async function releaseTestOrders(client, bill, ctx, orderIds = null) {
         AND ($2::uuid[] IS NULL OR lab_order_id = ANY($2::uuid[]))`,
     [bill.id, orderIds],
   );
+  const extras = (await extraTestsOfBill(client, bill.id))
+    .map((extra) => extra.order_id)
+    .filter((id) => !orderIds || orderIds.includes(id));
   const released = [];
-  for (const row of rows) {
-    const done = await releaseOrder(client, bill, row.lab_order_id, ctx);
+  for (const orderId of new Set([...rows.map((row) => row.lab_order_id), ...extras])) {
+    const done = await releaseOrder(client, bill, orderId, ctx);
     if (done) released.push(done);
   }
   return released;

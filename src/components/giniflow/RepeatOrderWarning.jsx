@@ -36,7 +36,8 @@ export default function RepeatOrderWarning({ names, catalog, urgency }) {
         ))}
       </ul>
       <span>
-        Ordering again makes it a repeat test: the patient is charged again once an admin approves.
+        Ordering again makes it a repeat test: the patient is charged again once reception adds it
+        to the bill.
       </span>
     </div>
   );

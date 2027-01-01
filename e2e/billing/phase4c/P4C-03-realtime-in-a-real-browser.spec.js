@@ -51,6 +51,20 @@ async function localTokens(role) {
   return body;
 }
 
+async function askRepeat() {
+  const desk = await apiAs("reception");
+  const asked = await desk.post("/api/billing/requests/repeat", {
+    data: {
+      service_item_id: seed.item.id,
+      visit_id: seed.visit,
+      bill_id: seed.bill,
+      reason: REPEAT_REASON,
+    },
+  });
+  expect(asked.status()).toBe(201);
+  await desk.dispose();
+}
+
 async function realtimeConfigFor(role) {
   const { access_token } = await localTokens(role);
   const context = await request.newContext({ baseURL: RT_API_URL });
@@ -282,16 +296,8 @@ test.describe.serial("P4C-03 realtime in a real browser", () => {
         const polls = watchFetches(counter, /\/api\/billing\/requests\/mine$/);
         await localLogin(counter, "reception");
         await openCounter(counter);
+        await askRepeat();
         await openAddItems(counter);
-        await counter.getByLabel("Search items").fill(ITEM);
-        await counter
-          .getByRole("list", { name: "Item search results" })
-          .getByRole("listitem")
-          .filter({ hasText: ITEM })
-          .getByRole("button", { name: "Ask admin to bill again" })
-          .click();
-        await counter.getByLabel("Why must it be billed again?").fill(REPEAT_REASON);
-        await counter.getByRole("button", { name: "Send request" }).click();
         const row = mine(counter).getByRole("listitem").filter({ hasText: ITEM });
         await expect(row.getByText("Waiting for an admin")).toBeVisible();
         await joined(seen, "giniflow:station:billing-requests");

@@ -11,6 +11,7 @@ const db = getPool();
 const tag = newTag();
 const ENDPOINT = "/api/giniflow/stations/lab/outside-pending";
 let ids;
+const PHONE = "9800000063";
 const visits = {};
 const orders = {};
 
@@ -52,6 +53,11 @@ test.describe.serial("G63 outside reports pending, across days", () => {
     ids = await setUp(tag);
     visits.old = (await extraVisit(ids, "OldOutside")).visit;
     visits.today = (await extraVisit(ids, "TodayOutside")).visit;
+    await query(
+      `UPDATE patients SET phone = $2
+        WHERE id = (SELECT patient_id FROM giniflow_visits WHERE id = $1)`,
+      [visits.today, PHONE],
+    );
     await query(`UPDATE giniflow_visits SET visit_date = visit_date - 3 WHERE id = $1`, [
       visits.old,
     ]);
@@ -91,6 +97,8 @@ test.describe.serial("G63 outside reports pending, across days", () => {
     expect(old.sentBy).toBeTruthy();
     expect(old.sentAt).toBeTruthy();
     expect(today).toMatchObject({ status: "collected", daysWaiting: 0 });
+    expect(today.patient.phone).toBe(PHONE);
+    expect(old.patient.phone).toBeNull();
     expect(body.counts.all).toBeGreaterThanOrEqual(2);
   });
 
@@ -128,6 +136,13 @@ test.describe.serial("G63 outside reports pending, across days", () => {
     await panel.getByLabel("Search outside reports").fill(tag);
     const todayRow = panel.getByRole("listitem").filter({ hasText: `TodayOutside ${tag}` });
     await expect(todayRow).toContainText("Collected — not sent");
+    await expect(todayRow).toContainText(new RegExp(`Male · ${PHONE} · Visit `));
+    await expect(todayRow.getByRole("link", { name: /^Call / })).toHaveAttribute(
+      "href",
+      `tel:${PHONE}`,
+    );
+    const oldRow = panel.getByRole("listitem").filter({ hasText: `OldOutside ${tag}` });
+    await expect(oldRow).toContainText(/Male · Visit /);
     await expect(todayRow.getByRole("button", { name: "Upload report" })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Mark sent" })).toHaveCount(0);
   });

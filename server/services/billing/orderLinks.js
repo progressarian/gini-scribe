@@ -2,6 +2,7 @@ import { CLAIM_STATE, PAYMENT_STATUS } from "../../../shared/labPayment.js";
 import { writeAudit } from "./audit.js";
 import { auditFields } from "./common.js";
 import { paidByBillAlone } from "./payments.js";
+import { EXTRA_TEST_SQL } from "./extraOrders.js";
 import { TEST_MATCHES_SQL } from "./testMatch.js";
 import { lockVisit } from "../giniflow/visitGate.js";
 
@@ -58,7 +59,12 @@ const OPEN_ORDERS_SQL = `
       FROM giniflow_lab_orders o
       CROSS JOIN LATERAL ${RECEPTION_MONEY_SQL("o")} rm
       JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
-     WHERE o.visit_id = $1 AND o.sample_status <> 'cancelled' AND t.status <> 'cancelled'),
+     WHERE o.visit_id = $1 AND o.sample_status <> 'cancelled' AND t.status <> 'cancelled'
+       AND NOT ${EXTRA_TEST_SQL(
+         "t.id",
+         `bl.visit_id = $1 AND bl.is_live
+          AND bl.bill_id IN (SELECT xb.id FROM bills xb WHERE xb.status <> 'cancelled')`,
+       )}),
   matched AS (${TEST_MATCHES_SQL("ARRAY(SELECT test_name FROM ordered)")})
   SELECT d.order_id, d.settled, array_agg(d.test_name ORDER BY d.test_name) AS test_names,
          count(*)::int - COALESCE((

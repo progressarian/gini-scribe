@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAddBillLine } from "../../../queries/hooks/useBilling";
 import { errorOf } from "../format";
+import BillAgainDialog from "./BillAgainDialog";
 import { requestStatusText } from "./lineText";
 
 const OPEN = ["pending", "approved", "rejected"];
@@ -8,6 +9,7 @@ const OPEN = ["pending", "approved", "rejected"];
 export default function RepeatOrderedTests({ requests, bill, onBill }) {
   const addLine = useAddBillLine();
   const [error, setError] = useState(null);
+  const [asking, setAsking] = useState(null);
   const open = (requests || []).filter((request) => OPEN.includes(request.status));
   if (!open.length) return null;
 
@@ -19,9 +21,10 @@ export default function RepeatOrderedTests({ requests, bill, onBill }) {
           billId: bill.id,
           visitId: bill.visit_id,
           item_id: request.item.id,
-          repeat_request_id: request.id,
+          ...(request.usable ? { repeat_request_id: request.id } : { bill_again: true }),
         }),
       );
+      setAsking(null);
     } catch (e) {
       setError(errorOf(e, "That test could not be added"));
     }
@@ -33,8 +36,8 @@ export default function RepeatOrderedTests({ requests, bill, onBill }) {
         Ordered again — already billed today<span className="grp-split">{open.length}</span>
       </h3>
       <div className="bc-hint">
-        These tests were already paid earlier today and the doctor ordered them again. An admin must
-        approve billing each one again before it can go on this bill.
+        These tests were already paid earlier today and the doctor ordered them again. Add each one
+        that is being done again; the patient is charged for it again.
       </div>
       <ul className="bc-results">
         {open.map((request) => (
@@ -45,16 +48,24 @@ export default function RepeatOrderedTests({ requests, bill, onBill }) {
               {request.requested_by?.name && !request.reason?.includes(request.requested_by.name)
                 ? ` · asked by ${request.requested_by.name}`
                 : ""}
-              {" · "}
-              <strong>{requestStatusText(request.status)}</strong>
+              {request.status !== "pending" && (
+                <>
+                  {" · "}
+                  <strong>{requestStatusText(request.status)}</strong>
+                </>
+              )}
               {request.decision_note ? ` · ${request.decision_note}` : ""}
             </span>
-            {request.usable && request.item && (
+            {(request.usable || request.status === "pending") && request.item && (
               <button
                 type="button"
                 className="st-btn st-btn-grn"
                 disabled={addLine.isPending || bill.status !== "draft"}
-                onClick={() => add(request)}
+                onClick={() => {
+                  setError(null);
+                  if (request.usable) add(request);
+                  else setAsking(request);
+                }}
               >
                 Add to bill
               </button>
@@ -62,7 +73,19 @@ export default function RepeatOrderedTests({ requests, bill, onBill }) {
           </li>
         ))}
       </ul>
-      {error && <div className="bc-err">{error}</div>}
+      {error && !asking && <div className="bc-err">{error}</div>}
+      <BillAgainDialog
+        name={asking?.item.name}
+        warning={asking?.reason}
+        patientName={bill.patient?.name}
+        busy={addLine.isPending}
+        error={error}
+        onConfirm={() => add(asking)}
+        onCancel={() => {
+          setAsking(null);
+          setError(null);
+        }}
+      />
     </section>
   );
 }

@@ -14,6 +14,7 @@ import {
 } from "./bills.js";
 import { addsConsultation, getSettings } from "./billingSettings.js";
 import { linkLine, lockVisitOrders, SETTLED_AT_RECEPTION } from "./orderLinks.js";
+import { EXTRA_TEST_SQL } from "./extraOrders.js";
 import { settleTestOrders, UNCOVERED_SQL } from "./payments.js";
 import { priceBill } from "./priceBill.js";
 import { removedDoctor } from "./removedDoctors.js";
@@ -598,7 +599,7 @@ const PENDING_ORDER_TESTS_SQL = `
     FROM giniflow_lab_orders o
     JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
    WHERE o.visit_id = $1 AND o.urgency = 'today' AND t.status <> 'cancelled'
-     AND NOT ${SETTLED_AT_RECEPTION}
+     AND NOT ${SETTLED_AT_RECEPTION} AND NOT ${EXTRA_TEST_SQL("t.id", "bl.visit_id = o.visit_id")}
      AND EXISTS (SELECT 1 FROM bills b
                   WHERE b.visit_id = o.visit_id AND b.bill_type = 'invoice' AND b.status = 'final'
                     AND (b.pay_later OR b.paid_amount >= b.patient_payable))

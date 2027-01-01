@@ -52,16 +52,6 @@ export const BILL_FORM = {
   consultant: { blank: null, valid: (value) => value === null || isText(value, 20) },
   search: text(100),
   addOpen: { blank: false, valid: (value) => typeof value === "boolean" },
-  again: {
-    blank: null,
-    valid: (value) =>
-      value === null ||
-      (isObject(value) &&
-        isObject(value.item) &&
-        isId(value.item.id) &&
-        isText(value.item.name, 200) &&
-        isReason(value.reason)),
-  },
   newItem: {
     blank: null,
     valid: (value) =>

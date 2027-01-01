@@ -67,9 +67,7 @@ test.describe.serial("P4-30 add items, repeat and new-item requests", () => {
     }
   });
 
-  test("2. an item already on the visit is greyed, with the admin asked instead", async ({
-    page,
-  }) => {
+  test("2. an item already on the visit is greyed and offers Bill again", async ({ page }) => {
     await loginAs(page, "reception");
     await open(page);
     await search(page, `Dressing ${tag}`);
@@ -78,7 +76,7 @@ test.describe.serial("P4-30 add items, repeat and new-item requests", () => {
       .filter({ hasText: `Dressing ${tag}` });
     await expect(row).toHaveCount(1);
     await expect(row.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);
-    await expect(row.getByRole("button", { name: "Ask admin to bill again" })).toBeVisible();
+    await expect(row.getByRole("button", { name: "Bill again" })).toBeVisible();
   });
 
   test("3. a new-item request goes from the desk to the bill", async ({ page }) => {
@@ -124,45 +122,63 @@ test.describe.serial("P4-30 add items, repeat and new-item requests", () => {
     expect(saved.lines.some((line) => line.bill_name === wanted)).toBe(true);
   });
 
-  test("4. a repeat request lets the same item be billed a second time", async ({ page }) => {
+  test("4. Bill again warns first, then bills the same item a second time without an admin", async ({
+    page,
+  }) => {
+    const dressings = async () =>
+      (await liveLines()).filter((row) => row.service_item_id === ids.dressing).length;
     await loginAs(page, "reception");
     await open(page);
-    const before = (await liveLines()).filter((row) => row.service_item_id === ids.dressing).length;
-    expect(before).toBe(1);
+    expect(await dressings()).toBe(1);
 
     await search(page, `Dressing ${tag}`);
-    await results(page)
+    const again = results(page)
       .getByRole("listitem")
       .filter({ hasText: `Dressing ${tag}` })
-      .getByRole("button", { name: "Ask admin to bill again" })
-      .click();
-    await page.getByLabel("Why must it be billed again?").fill("A second dressing after lunch");
-    await page.getByRole("button", { name: "Send request" }).click();
-    await expect(mine(page).getByText("Waiting for an admin")).toBeVisible();
+      .getByRole("button", { name: "Bill again" });
+    const warning = page.getByRole("dialog");
+    await again.click();
+    await expect(warning).toContainText(`Dressing ${tag} is already billed`);
+    await expect(warning).toContainText("will be charged for it again");
+    await warning.getByRole("button", { name: "Cancel" }).click();
+    await expect(warning).toHaveCount(0);
+    expect(await dressings()).toBe(1);
 
-    const pending = (
-      await requests.listRequests({ kind: "repeat_item", status: "pending" }, db)
-    ).find((entry) => entry.visit_id === ids.visit);
-    expect(pending).toBeTruthy();
-    await requests.approveRequest(pending.id, { note: "Allowed once" }, admin, db);
-
-    await open(page);
-    const row = mine(page)
-      .getByRole("listitem")
-      .filter({ hasText: `Dressing ${tag}` })
-      .filter({ hasText: "Approved" });
-    await row.getByRole("button", { name: "Add to bill" }).click();
-
+    await again.click();
+    await warning.getByRole("button", { name: "Bill again" }).click();
+    await expect(warning).toHaveCount(0);
     await expect(
       page
         .getByRole("table", { name: "Bill lines" })
         .getByRole("row")
         .filter({ hasText: `Dressing ${tag}` }),
     ).toHaveCount(2);
-    const after = (await liveLines()).filter((row) => row.service_item_id === ids.dressing).length;
-    expect(after).toBe(2);
-    expect((await requests.getRequest(pending.id, db)).status).toBe("used");
+    expect(await dressings()).toBe(2);
   });
+
+  test("4b. an item on an earlier final bill warns with that bill's number", async ({ page }) => {
+    const billNo = `P4/${tag}/000030`;
+    await query(
+      `UPDATE bills SET status = 'final', bill_no = $2, series = 'MAIN', fy = $3,
+              finalised_at = NOW() WHERE id = $1`,
+      [ids.bill, billNo, ids.fy],
+    );
+    ids.bill = (await bills.openDraft(ids.visit, desk, db)).id;
+    await loginAs(page, "reception");
+    await open(page);
+    await search(page, `Dressing ${tag}`);
+    await results(page)
+      .getByRole("listitem")
+      .filter({ hasText: `Dressing ${tag}` })
+      .getByRole("button", { name: "Add", exact: true })
+      .click();
+    const warning = page.getByRole("dialog");
+    await expect(warning).toContainText(`Already billed on bill ${billNo}`);
+    await warning.getByRole("button", { name: "Bill again" }).click();
+    await expect(warning).toHaveCount(0);
+    expect((await liveLines()).map((row) => row.service_item_id)).toEqual([ids.dressing]);
+  });
+
   test("5. the desk's own item search is active-only and shows only the patient's rate", async () => {
     const api = await apiAs("reception");
     const response = await api.get(`/api/billing/items/search?q=${tag}`);

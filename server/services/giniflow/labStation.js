@@ -1,3 +1,4 @@
+import { labOrderMarks } from "./labOrderMarks.js";
 import { patientAgeSql } from "../patientAgeSql.js";
 import { ORDER_RESULTS_AT_SQL } from "./labTimes.js";
 import { PRINT_COPY_COUNT_SQL } from "./labPrintCopyFiles.js";
@@ -508,6 +509,10 @@ export async function getLabQueue(visitDate, q = null, db = pool, { room = null 
       { ...row, stage: lowest.stage, stageAt: lowest.stageAt, steps: labSteps(stageIndex(lowest)) },
     ];
   });
+  const marks = await labOrderMarks(
+    db,
+    rows.map((r) => r.visit_id),
+  );
   const orders = rows.map((r) => {
     const paid = opensLabGate(r.payment_status);
     const collected = r.collected_info || null;
@@ -541,6 +546,13 @@ export async function getLabQueue(visitDate, q = null, db = pool, { room = null 
       teamNote: r.team_note,
       urgency: r.urgency,
       outsourced: !!r.is_outsourced,
+      sampleNo: marks.sampleNo.get(r.id) ?? 1,
+      refunded: marks.refunded.get(r.id) ?? [],
+      canSplit:
+        room !== LAB_ROOMS.PROCESSING &&
+        UNDRAWN_SAMPLE_STATUSES.includes(r.sample_status) &&
+        (r.tests || []).length > 1 &&
+        !r.cancel_held,
       tests: (r.tests || []).map((t) => ({
         ...t,
         outsourced: t.side ? t.side === LAB_SIDE.OUTSIDE : outsourced.has(t.name),

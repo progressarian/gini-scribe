@@ -700,6 +700,48 @@ export async function createRepeatRequest(input, ctx, db = pool) {
   return request;
 }
 
+const BILLED_AGAIN_AT_COUNTER = "Billed again at the counter after the already-billed warning";
+
+export async function confirmRepeatAtCounter(client, { visitId, serviceItemId, billId }, ctx) {
+  const actorId = actorOf(ctx, "bill an item again");
+  const { rows: waiting } = await client.query(
+    `SELECT id FROM billing_requests
+      WHERE kind = 'repeat_item' AND status = 'pending'
+        AND visit_id = $1 AND service_item_id = $2
+      ORDER BY requested_at, id
+      LIMIT 1`,
+    [visitId, serviceItemId],
+  );
+  let id = waiting[0]?.id;
+  if (!id) {
+    const visit = await readVisit(client, visitId);
+    id = await insertRequest(
+      client,
+      {
+        kind: "repeat_item",
+        service_item_id: serviceItemId,
+        patient_id: visit.patient_id,
+        visit_id: visitId,
+        bill_id: billId,
+        reason: BILLED_AGAIN_AT_COUNTER,
+        requested_by: actorId,
+      },
+      ctx,
+    );
+    await finishCreate(client, id, ctx);
+  }
+  const before = await lockRow(client, SPEC, id);
+  checkPending(before);
+  const after = await decide(
+    client,
+    id,
+    { status: "approved", note: BILLED_AGAIN_AT_COUNTER },
+    ctx,
+  );
+  await audit(client, { id, action: "approve", before, after, ctx });
+  return { id };
+}
+
 const CANCELLED_REPEATS_SQL = `
   WITH live AS (
     SELECT t.test_name, o.created_at
@@ -874,7 +916,10 @@ export async function requestLineRefund(input, ctx, db = pool) {
   return createRefundRequest(
     {
       bill_id: billIds[0],
-      lines: rows.map((row) => ({ line_id: row.id })),
+      lines: rows.map((row) => ({
+        line_id: row.id,
+        ...(input?.quantities?.[row.id] ? { quantity: input.quantities[row.id] } : {}),
+      })),
       reason_code: input?.reason_code,
       note: input?.note,
       requested_mode: input?.requested_mode,
@@ -904,7 +949,7 @@ async function waitingOn(client, bill, lineIds) {
   );
   if (!rows.length) return null;
   const asked = new Set((rows[0].refund_lines || []).map((line) => line.line_id));
-  const leftOut = lineIds.filter((id) => !asked.has(id));
+  const leftOut = lineIds.filter((id) => !asked.has(id) || bill.quantities?.[id]);
   const included = !leftOut.length;
   return {
     leftOut,
@@ -941,6 +986,7 @@ export async function refundCancelledTest(
   for (const line of lines || []) {
     const bill = byBill.get(line.bill_id) ?? { bill_id: line.bill_id, bill_no: line.bill_no };
     bill.line_ids = [...(bill.line_ids ?? []), line.line_id];
+    if (line.quantity) bill.quantities = { ...bill.quantities, [line.line_id]: line.quantity };
     byBill.set(line.bill_id, bill);
   }
   const outcomes = [];
@@ -970,7 +1016,12 @@ export async function refundCancelledTest(
     let request;
     try {
       request = await requestLineRefund(
-        { line_ids: bill.line_ids, reason_code: reasonCode, note },
+        {
+          line_ids: bill.line_ids,
+          quantities: bill.quantities,
+          reason_code: reasonCode,
+          note,
+        },
         ctx,
         client,
       );

@@ -119,6 +119,50 @@ test.describe.serial("P4-09 never-twice check", () => {
     expect(error?.code).toBe("23505");
   });
 
+  test("5b. the counter's confirmation bills it again, as many times as it is confirmed, without an admin", async () => {
+    const dressings = async () =>
+      (await bills.readBill(ids.second, db)).lines.filter(
+        (line) => line.service_item_id === ids.dressing,
+      );
+    const before = (await dressings()).length;
+    for (const extra of [1, 2, 3]) {
+      await bills.addLine(ids.second, { item_id: ids.dressing, bill_again: true }, desk, db);
+      expect(await dressings()).toHaveLength(before + extra);
+    }
+    await refused(
+      bills.addLine(ids.second, { item_id: ids.dressing }, desk, db),
+      409,
+      /Already billed on/,
+      "the same item without the confirmation",
+    );
+    const confirmed = await query(
+      `SELECT r.status, r.decided_by, l.created_by
+         FROM billing_requests r JOIN bill_lines l ON l.repeat_request_id = r.id
+        WHERE r.visit_id = $1 AND r.reason LIKE 'Billed again at the counter%'`,
+      [ids.visit],
+    );
+    expect(confirmed.rows.length).toBeGreaterThanOrEqual(2);
+    for (const row of confirmed.rows) {
+      expect(row).toEqual({ status: "used", decided_by: desk.actorId, created_by: desk.actorId });
+    }
+  });
+
+  test("5c. confirming uses the request already waiting instead of leaving it open", async () => {
+    const request = await requests.createRepeatRequest(
+      { service_item_id: ids.brace, visit_id: ids.visit, bill_id: ids.second, reason: "Torn" },
+      desk,
+      db,
+    );
+    const bill = await bills.addLine(
+      ids.second,
+      { item_id: ids.brace, bill_again: true },
+      desk,
+      db,
+    );
+    expect(bill.lines.filter((line) => line.service_item_id === ids.brace)).toHaveLength(2);
+    expect((await requests.getRequest(request.id, db)).status).toBe("used");
+  });
+
   test("6. a cancelled line frees the item again", async () => {
     await query(`UPDATE bill_lines SET is_live = FALSE WHERE visit_id = $1`, [ids.visit]);
     const bill = await bills.addLine(ids.second, { item_id: ids.dressing }, desk, db);

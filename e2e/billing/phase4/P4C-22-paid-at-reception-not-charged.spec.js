@@ -328,7 +328,7 @@ test.describe.serial("P4C-22 paid at reception shown, not charged", () => {
     });
     expect(refusedAdd.status).toBe(409);
     expect(refusedAdd.body.error).toBe(
-      `${itemName("hba1c")} was already paid at reception — it's listed under Paid at reception and isn't charged on this bill. To charge it again, ask an admin to approve billing it again`,
+      `${itemName("hba1c")} was already paid at reception — it's listed under Paid at reception and isn't charged on this bill. Confirm to charge it again`,
     );
     expect(refusedAdd.body.service_item_id).toBe(items.hba1c);
     const other = await call("post", `/api/billing/bills/${opened.id}/lines`, {
@@ -487,6 +487,12 @@ test.describe.serial("P4C-22 paid at reception shown, not charged", () => {
       item_id: items.vitd,
     });
     expect(again.status).toBe(409);
+    const confirmed = await call("post", `/api/billing/bills/${draft.id}/lines`, {
+      item_id: items.vitd,
+      bill_again: true,
+    });
+    expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+    expect((await openAtDesk(visit)).totals.payable).toBe(TESTS.vitd * 200);
   });
 
   test("8. the counter shows the Paid at reception card at phone width, and Finalise works", async ({

@@ -406,7 +406,7 @@ test.describe.serial("P4-38 floor trial rehearsal", () => {
       );
     });
 
-    await test.step("Bill again: a second dressing waits for an admin, then goes on once", async () => {
+    await test.step("Bill again: a second dressing goes on after the warning", async () => {
       await pickPatient(desk, later);
       await openAddItems(desk);
       const search = addItems(desk).getByLabel("Search items");
@@ -415,29 +415,11 @@ test.describe.serial("P4-38 floor trial rehearsal", () => {
       await expect(results.getByRole("listitem")).toHaveCount(1);
       await results.getByRole("button", { name: "Add", exact: true }).click();
       await expect(lineRow(desk, `Dressing ${tag}`)).toHaveCount(1);
-      await results.getByRole("button", { name: "Ask admin to bill again" }).click();
-      await desk.getByRole("dialog").getByRole("textbox").fill(`Second wound dressed ${tag}`);
-      await desk.getByRole("dialog").getByRole("button", { name: "Send request" }).click();
-      await expect(
-        addItems(desk).getByText(`Asked an admin to bill Dressing ${tag} again.`),
-      ).toBeVisible();
-
-      await answerRequest(admin, `Approve billing Dressing ${tag} again`, async (dialog) => {
-        await dialog.getByLabel("Note for the desk", { exact: true }).fill("Two wounds, fine");
-        await dialog.getByRole("button", { name: "Approve request", exact: true }).click();
-      });
-
-      const approved = myRequests(desk)
-        .getByRole("listitem")
-        .filter({ hasText: `Dressing ${tag}` });
-      await expect(approved.getByRole("button", { name: "Add to bill" })).toBeVisible({
-        timeout: 30000,
-      });
-      await approved.getByRole("button", { name: "Add to bill" }).click();
+      await results.getByRole("button", { name: "Bill again" }).click();
+      const warning = desk.getByRole("dialog");
+      await expect(warning).toContainText(`Dressing ${tag} is already billed`);
+      await warning.getByRole("button", { name: "Bill again" }).click();
       await expect(lineRow(desk, `Dressing ${tag}`)).toHaveCount(2);
-      await expect(approved.getByRole("button", { name: "Add to bill" })).toHaveCount(0, {
-        timeout: 30000,
-      });
     });
 
     await test.step("New item: nothing found, requested, created by the admin with a price, added", async () => {
