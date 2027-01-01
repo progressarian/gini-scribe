@@ -55,7 +55,8 @@ async function machinesOnVisit(client, visitId, machines) {
   const { rows } = await client.query(
     `SELECT t.test_name FROM giniflow_lab_orders o
        JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
-      WHERE o.visit_id = $1 AND o.kind = 'machine' AND o.sample_status <> 'cancelled'
+      WHERE o.visit_id = $1 AND o.kind = 'machine' AND o.urgency = 'today'
+        AND o.sample_status <> 'cancelled'
         AND t.status <> 'cancelled'`,
     [visitId],
   );

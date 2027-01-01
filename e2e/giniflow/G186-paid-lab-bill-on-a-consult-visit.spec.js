@@ -438,4 +438,78 @@ test.describe.serial("G186 lab tests paid on a consultation visit reach the lab"
     expect(after.current_status).toBe(BACK_FOR_TESTS);
     expect(await labStepsOf(visit)).toEqual({ lab_billing: "done", blood_sample: "pending" });
   });
+
+  const orderedForLater = async (visit, urgency, kind, tests) => {
+    const order = await one(
+      `INSERT INTO giniflow_lab_orders (visit_id, urgency, payment_status, amount_total,
+                                        sample_status, kind)
+       VALUES ($1, $2, 'pending', $3, 'payment_pending', $4) RETURNING id`,
+      [visit, urgency, 250 * tests.length, kind],
+    );
+    await query(
+      `INSERT INTO giniflow_lab_order_tests (lab_order_id, test_name, price)
+       SELECT $1, name, 250 FROM unnest($2::text[]) AS name`,
+      [order.id, tests],
+    );
+    return order.id;
+  };
+
+  const orderState = async (visit, kind) =>
+    (
+      await query(
+        `SELECT id, urgency, payment_status, amount_paid::float AS paid
+           FROM giniflow_lab_orders WHERE visit_id = $1 AND kind = $2 ORDER BY created_at`,
+        [visit, kind],
+      )
+    ).rows;
+
+  for (const urgency of ["next_visit", "tomorrow"]) {
+    test(`9. a test ordered for ${urgency} but billed today reaches the lab today`, async () => {
+      const { visit } = await booked(`Later ${urgency}`);
+      await checkIn(visit, CONSULT_PLAN);
+      const later = await orderedForLater(visit, urgency, "lab", [ids.hba1cName, ids.looseName]);
+      await query(`UPDATE giniflow_visits SET current_status = 'rx_pending' WHERE id = $1`, [
+        visit,
+      ]);
+      await finalBill(visit, [ids.hba1c]);
+
+      const orders = await orderState(visit, "lab");
+      expect(orders).toHaveLength(2);
+      expect(orders.find((o) => o.id === later)).toMatchObject({
+        urgency,
+        payment_status: "pending",
+        paid: 0,
+      });
+      const today = orders.find((o) => o.id !== later);
+      expect(today).toMatchObject({ urgency: "today", payment_status: "paid" });
+      expect((await ordersOf(visit)).find((o) => o.id === today.id).tests).toEqual([ids.hba1cName]);
+      expect(await labStepsOf(visit)).toEqual({ lab_billing: "done", blood_sample: "pending" });
+      expect(JSON.stringify(await getLabQueue(ids.day))).toContain(today.id);
+
+      await orderPaidLabTests(visit, desk, db);
+      expect(await orderState(visit, "lab")).toHaveLength(2);
+    });
+  }
+
+  test("10. a machine test ordered for the next visit but billed today is ordered today", async () => {
+    const { visit } = await booked("LaterMachine");
+    await checkIn(visit, CONSULT_PLAN);
+    const { test_name: machineTest } = await one(
+      `SELECT t.test_name FROM service_items i
+         JOIN giniflow_test_catalog t ON t.id = i.test_catalog_id WHERE i.id = $1`,
+      [ids.abi],
+    );
+    const later = await orderedForLater(visit, "next_visit", "machine", [machineTest]);
+    await finalBill(visit, [ids.abi]);
+    const orders = await orderState(visit, "machine");
+    expect(orders).toHaveLength(2);
+    expect(orders.find((o) => o.id === later)).toMatchObject({
+      payment_status: "pending",
+      paid: 0,
+    });
+    expect(orders.find((o) => o.id !== later)).toMatchObject({
+      urgency: "today",
+      payment_status: "paid",
+    });
+  });
 });

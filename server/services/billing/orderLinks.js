@@ -59,7 +59,8 @@ const OPEN_ORDERS_SQL = `
       FROM giniflow_lab_orders o
       CROSS JOIN LATERAL ${RECEPTION_MONEY_SQL("o")} rm
       JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
-     WHERE o.visit_id = $1 AND o.sample_status <> 'cancelled' AND t.status <> 'cancelled'
+     WHERE o.visit_id = $1 AND o.urgency = 'today' AND o.sample_status <> 'cancelled'
+       AND t.status <> 'cancelled'
        AND NOT ${EXTRA_TEST_SQL(
          "t.id",
          `bl.visit_id = $1 AND bl.is_live

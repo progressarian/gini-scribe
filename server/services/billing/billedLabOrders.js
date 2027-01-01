@@ -48,7 +48,8 @@ const BILLED_LAB_LINES_SQL = `
   WITH ordered AS (${TEST_MATCHES_SQL(`ARRAY(
     SELECT ot.test_name FROM giniflow_lab_orders o
       JOIN giniflow_lab_order_tests ot ON ot.lab_order_id = o.id
-     WHERE o.visit_id = $2 AND o.kind = 'lab' AND o.sample_status <> 'cancelled'
+     WHERE o.visit_id = $2 AND o.kind = 'lab' AND o.urgency = 'today'
+       AND o.sample_status <> 'cancelled'
        AND ot.status <> 'cancelled')`)})
   SELECT l.id, l.source, l.quantity, l.patient_payable + l.claim_amount AS amount, t.test_name,
          COALESCE(i.is_outsourced, FALSE) AS outside,
