@@ -17,6 +17,7 @@ import CollectionHistoryDialog from "./CollectionHistoryDialog";
 import { dayText } from "./dayText";
 import { REASONS, ROLLUPS, reasonText } from "./collectionStates";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import TableLoading from "../ui/TableLoading";
 
 const REPORT_DAYS = 7;
 const DATE_STYLE = {
@@ -226,6 +227,7 @@ export default function CollectionReport({ view }) {
               tabIndex={0}
               aria-label={summary ? "Collection report" : "Medicines not collected"}
             >
+              <TableLoading loading={query.isFetching} />
               {summary ? (
                 <SummaryTable rows={rows} onHistory={setHistoryOf} />
               ) : (

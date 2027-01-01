@@ -17,6 +17,7 @@ import SearchBox from "../../components/ui/SearchBox";
 import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
 import PharmacyTabs from "../../components/pharmacy/PharmacyTabs";
 import { formatDateTime } from "../../../shared/dateFormat.js";
+import TableLoading from "../../components/ui/TableLoading";
 
 const TABS = [
   { key: "requests", icon: CreditCard, label: "Credit requests" },
@@ -91,6 +92,7 @@ function RequestsPanel({ canApprove, refetchInterval }) {
         }
       >
         <div className="fset__scroll">
+          <TableLoading loading={query.isFetching} />
           <table className="flow-table phs-table" aria-label="Credit requests">
             <thead>
               <tr>
@@ -235,6 +237,7 @@ function DuesPanel({ refetchInterval }) {
         empty={q ? "No dues match the search." : "No pharmacy bills have money due."}
       >
         <div className="fset__scroll">
+          <TableLoading loading={query.isFetching} />
           <table className="flow-table phs-table" aria-label="Pharmacy dues">
             <thead>
               <tr>

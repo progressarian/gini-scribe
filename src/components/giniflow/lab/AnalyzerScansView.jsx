@@ -4,6 +4,7 @@ import { useAnalyzerScans } from "../../../queries/hooks/useLabAnalyzers";
 import AnalyzerFilters from "./AnalyzerFilters";
 import LoadingRows from "../LoadingRows";
 import { istToday, time } from "./analyzerDisplay";
+import TableLoading from "../../ui/TableLoading";
 
 const needsAttention = (scan) => !scan.found || scan.isRepeat || scan.unrouted.length > 0;
 
@@ -41,7 +42,7 @@ export default function AnalyzerScansView() {
   const [date, setDate] = useState(istToday());
   const [analyzerId, setAnalyzerId] = useState("");
   const [only, setOnly] = useState("");
-  const { data, isLoading, isError, refetch } = useAnalyzerScans({ analyzerId, date });
+  const { data, isLoading, isFetching, isError, refetch } = useAnalyzerScans({ analyzerId, date });
   const scans = data?.scans || [];
   const rows = only ? scans.filter(needsAttention) : scans;
 
@@ -83,6 +84,7 @@ export default function AnalyzerScansView() {
         </div>
       ) : (
         <div className="ltablewrap">
+          <TableLoading loading={isFetching} />
           <table className="op-table arv-table" aria-label="Barcode scans">
             <thead>
               <tr>

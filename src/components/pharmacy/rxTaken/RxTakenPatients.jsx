@@ -8,6 +8,7 @@ import { inr, showDate } from "../format";
 import { useRxTakenPatients } from "../../../queries/hooks/usePharmacyReports";
 import { RX_PATIENT_TYPE_LABEL, RX_TAKEN_LABEL } from "../../../../shared/pharmacyVocab";
 import { errorText } from "./rxTakenText";
+import TableLoading from "../../ui/TableLoading";
 
 const RESULTS = [
   { key: "all", label: "All" },
@@ -117,6 +118,7 @@ export default function RxTakenPatients({ list, enabled }) {
         </ListEmpty>
       ) : (
         <>
+          <TableLoading loading={patients.isFetching} />
           <PatientTable rows={rows} />
           <Pagination
             page={page}

@@ -25,6 +25,7 @@ import PharmacyShell from "../../components/pharmacy/PharmacyShell";
 import PharmacyTabs from "../../components/pharmacy/PharmacyTabs";
 import CardTitle from "../../components/pharmacy/CardTitle";
 import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
+import TableLoading from "../../components/ui/TableLoading";
 
 const REPORT_ICON = {
   sales: IndianRupee,
@@ -49,13 +50,14 @@ function cell(column, value) {
 
 const numeric = (column) => column.type === "money" || column.type === "int";
 
-function ReportTable({ result }) {
+function ReportTable({ result, loading }) {
   if (!result.rows.length) {
     return <ListEmpty>Nothing to show for this period.</ListEmpty>;
   }
   const hasTotals = Object.keys(result.totals).length > 0;
   return (
     <div className="fset__scroll">
+      <TableLoading loading={loading} />
       <table className="flow-table phs-table" aria-label={result.label}>
         <thead>
           <tr>
@@ -189,7 +191,7 @@ export default function PharmacyReportsPage() {
               ) : !shown ? (
                 <ListLoading>Loading the report…</ListLoading>
               ) : (
-                <ReportTable result={shown} />
+                <ReportTable result={shown} loading={result.isFetching} />
               )}
             </section>
           </PharmacyTabs>

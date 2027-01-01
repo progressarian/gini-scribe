@@ -13,6 +13,7 @@ import Pagination from "../ui/Pagination";
 import InfoTip from "../ui/InfoTip.jsx";
 import { errorOf, rupees } from "./format";
 import { formatDateText } from "../../../shared/dateFormat.js";
+import TableLoading from "../ui/TableLoading";
 
 const REPORT_STATUS = {
   not_in_catalogue: "Not in the test catalogue",
@@ -378,7 +379,7 @@ const ROWS = {
 };
 
 export default function NotPricedPanel({ onCreate }) {
-  const { data, isLoading, isError } = useBillingNotPriced();
+  const { data, isLoading, isFetching, isError } = useBillingNotPriced();
   const [params, setParams] = useSearchParams();
   const picked = params.get("list");
   const [q, setQ] = useState("");
@@ -488,6 +489,7 @@ export default function NotPricedPanel({ onCreate }) {
               <div className="fset__cardsub">Nothing in this list matches that search.</div>
             ) : (
               <div className="fset__scroll">
+                <TableLoading loading={isFetching} />
                 <Rows rows={rows} onCreate={onCreate} />
               </div>
             )}

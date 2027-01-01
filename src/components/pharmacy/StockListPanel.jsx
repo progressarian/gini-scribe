@@ -11,6 +11,7 @@ import useUrlState, { useUrlSearch, asNumber, asFlag } from "../../hooks/useUrlS
 import CardTitle from "./CardTitle";
 import SearchBox from "../ui/SearchBox";
 import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
+import TableLoading from "../ui/TableLoading";
 
 const EXPIRY = [
   { key: "all", label: "Any expiry" },
@@ -244,6 +245,7 @@ export default function StockListPanel({ withCost }) {
       ) : (
         <>
           <div className="fset__scroll">
+            <TableLoading loading={query.isFetching} />
             <table className="flow-table phs-table psl-table" aria-label="Stock list">
               <thead>
                 <tr>

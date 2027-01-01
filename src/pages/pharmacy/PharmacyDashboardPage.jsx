@@ -18,6 +18,7 @@ import PharmacyShell from "../../components/pharmacy/PharmacyShell";
 import CardTitle from "../../components/pharmacy/CardTitle";
 import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
 import SummaryTiles from "../../components/pharmacy/SummaryTiles";
+import TableLoading from "../../components/ui/TableLoading";
 
 const time = (value) =>
   new Date(value).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
@@ -125,6 +126,7 @@ export default function PharmacyDashboardPage() {
               <ListEmpty>No pharmacy bills yet.</ListEmpty>
             ) : (
               <div className="fset__scroll">
+                <TableLoading loading={query.isFetching} />
                 <table className="flow-table phs-table" aria-label="Latest bills">
                   <thead>
                     <tr>

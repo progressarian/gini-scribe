@@ -3,10 +3,11 @@ import LoadingRows from "../giniflow/LoadingRows.jsx";
 import { useAnalyzerCoverage } from "../../queries/hooks/useLabAnalyzers";
 import InfoTip from "../ui/InfoTip.jsx";
 import { plural } from "./display";
+import TableLoading from "../ui/TableLoading";
 
 export default function CoverageCard() {
   const [open, setOpen] = useState(false);
-  const { data: rows = [], isLoading, isError, refetch } = useAnalyzerCoverage(open);
+  const { data: rows = [], isLoading, isFetching, isError, refetch } = useAnalyzerCoverage(open);
   const reports = [...new Set(rows.map((row) => row.reportName))];
   return (
     <section className="flow-card bill-stack" aria-label="Tests without an analyzer code">
@@ -43,6 +44,7 @@ export default function CoverageCard() {
             {plural(rows.length, "test")} on {plural(reports.length, "report")}
           </div>
           <div className="fset__scroll lan-preview">
+            <TableLoading loading={isFetching} />
             <table className="flow-table" aria-label="Tests without an analyzer code">
               <thead>
                 <tr>

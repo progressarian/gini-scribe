@@ -14,6 +14,7 @@ import InfoTip from "../ui/InfoTip.jsx";
 import Pagination from "../ui/Pagination";
 import { audienceText } from "./audience";
 import { whenText } from "./text";
+import TableLoading from "../ui/TableLoading";
 
 const STATUS = {
   scheduled: "Scheduled",
@@ -29,7 +30,10 @@ export default function MessageHistoryCard() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
   const [cancelling, setCancelling] = useState(null);
-  const { data, isLoading, isError, refetch, isPlaceholderData } = useCampaigns({ page, limit });
+  const { data, isLoading, isFetching, isError, refetch, isPlaceholderData } = useCampaigns({
+    page,
+    limit,
+  });
   const { data: options } = useAudienceOptions();
   const cancel = useCancelCampaign();
 
@@ -58,6 +62,7 @@ export default function MessageHistoryCard() {
         <AppListError what="the messages" onRetry={refetch} />
       ) : data.items.length ? (
         <div className="fset__scroll fset__scroll--wide disc-list">
+          <TableLoading loading={isFetching} />
           <table className="flow-table" aria-label="Messages sent">
             <thead>
               <tr>

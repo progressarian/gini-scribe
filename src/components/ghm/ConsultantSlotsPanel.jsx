@@ -12,6 +12,7 @@ import FormField from "../ui/FormField.jsx";
 import "./ConsultantSlotsPanel.css";
 import { doctorLabel } from "../../../shared/labOnly.js";
 import { formatDate, formatWeekdayDate } from "../../../shared/dateFormat.js";
+import TableLoading from "../ui/TableLoading";
 
 const longDate = (iso) => formatWeekdayDate(iso);
 
@@ -330,6 +331,7 @@ export default function ConsultantSlotsPanel({ doctors, defaultDoctor, defaultDa
                 ) : null}
               </p>
               <div className="cslots__table-wrap">
+                <TableLoading loading={day.isFetching} />
                 <table
                   className="cslots__table"
                   aria-label={`${doctorLabel(doctor)} slots on ${formatDate(date)}`}

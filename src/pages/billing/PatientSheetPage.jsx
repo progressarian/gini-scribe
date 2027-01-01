@@ -7,6 +7,7 @@ import {
   auditRangeProblem,
 } from "../../../shared/billingAudit";
 import { usePatientSheet, usePatientSheetExport } from "../../queries/hooks/useBillingPatientSheet";
+import useDebounced from "../../hooks/useDebounced";
 import { toast } from "../../stores/uiStore";
 import { requestErrorOf } from "../../components/billing/format";
 import { saveBlob } from "../../components/billing/importText";
@@ -23,6 +24,7 @@ import StationBar from "../../components/giniflow/StationBar";
 import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
 import Pagination from "../../components/ui/Pagination";
 import SearchBox from "../../components/ui/SearchBox";
+import TableLoading from "../../components/ui/TableLoading";
 import "../../styles/flow.css";
 import "../../styles/giniflow-station.css";
 import "../../components/giniflow/lab/labRoom.css";
@@ -68,8 +70,9 @@ export default function PatientSheetPage() {
     to_time: state.to_time,
     ...state.filters,
   };
+  const settledFilters = useDebounced(state.filters, SEARCH_WAIT_MS);
   const sheet = usePatientSheet(
-    { ...asked, page: state.page, page_size: state.page_size },
+    { ...asked, ...settledFilters, page: state.page, page_size: state.page_size },
     !problem,
   );
   const data = sheet.data;
@@ -170,6 +173,7 @@ export default function PatientSheetPage() {
                       aria-label="OPD master sheet table"
                       tabIndex={0}
                     >
+                      <TableLoading loading={sheet.isFetching} />
                       <SheetTable rows={data.rows} total={data.total} pharmacy={data.pharmacy} />
                     </div>
                     <Pagination

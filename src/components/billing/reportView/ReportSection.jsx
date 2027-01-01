@@ -9,6 +9,7 @@ import { NESTED_KEYS, NUMERIC, REPORT_ICON, TOTALLED } from "./reportDisplay";
 import useRowTree from "./useRowTree";
 import { tatDurationText } from "../../../../shared/labTat.js";
 import { formatDateTime, formatDateText } from "../../../../shared/dateFormat.js";
+import TableLoading from "../../ui/TableLoading";
 
 const INDENT_PX = 18;
 const CELL_PAD_PX = 14;
@@ -60,7 +61,7 @@ function RowToggle({ open, onToggle, children }) {
   );
 }
 
-function ReportTable({ part, tree }) {
+function ReportTable({ part, tree, loading }) {
   const deepest = Math.max(0, ...part.rows.map((row) => row.depth ?? 0));
   const labelKey = part.columns.find(
     (column) => column.kind === "text" && !NESTED_KEYS.has(column.key),
@@ -82,6 +83,7 @@ function ReportTable({ part, tree }) {
   };
   return (
     <div className="brpt-scroll" role="region" aria-label={`${part.title} table`} tabIndex={0}>
+      <TableLoading loading={loading} />
       <table className="brpt-table" aria-label={part.title}>
         <thead>
           <tr>
@@ -131,7 +133,7 @@ function ReportTable({ part, tree }) {
   );
 }
 
-export default function ReportSection({ part, icon, cleared, onClear }) {
+export default function ReportSection({ part, loading, icon, cleared, onClear }) {
   const tree = useRowTree(part.rows);
   const note = part.note ? <InfoTip label={part.title}>{part.note}</InfoTip> : null;
   const toggleAll = tree.nested ? (
@@ -162,7 +164,7 @@ export default function ReportSection({ part, icon, cleared, onClear }) {
         </p>
       ) : null}
       {part.rows.length ? (
-        <ReportTable part={part} tree={tree} />
+        <ReportTable part={part} tree={tree} loading={loading} />
       ) : (
         <LabEmpty
           icon={SearchX}

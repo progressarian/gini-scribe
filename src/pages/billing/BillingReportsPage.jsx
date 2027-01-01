@@ -151,6 +151,7 @@ export default function BillingReportsPage() {
                         <ReportSection
                           key={part.key}
                           part={part}
+                          loading={result.isFetching}
                           icon={REPORT_ICONS[report.key]}
                           onClear={clearFilters}
                           cleared={cleared}

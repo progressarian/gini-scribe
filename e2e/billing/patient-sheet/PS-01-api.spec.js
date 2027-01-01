@@ -119,6 +119,43 @@ test.describe.serial("PS-01 OPD master sheet API", () => {
     expect((await sheet({ visit_type: "new" })).total.count).toBe(3);
   });
 
+  test("6b. several choices in one filter match any of them", async () => {
+    const count = async (extra) => (await sheet(extra)).total.count;
+    const { pensioner } = seed.ids;
+    expect(await count({ mode: "upi" })).toBe(1);
+    const cashOrUpi = await sheet({ mode: "cash,upi" });
+    expect(cashOrUpi.total.count).toBe(await count({ mode: "cash" }));
+    expect(cashOrUpi.filters.mode).toEqual(["cash", "upi"]);
+    expect(await count({ mode: "upi,card" })).toBe(1);
+    expect(await count({ mode: "card,neft" })).toBe(0);
+    expect(await count({ visit_type: "new,follow_up" })).toBe(3);
+    const [partial, paid, both] = await Promise.all(
+      ["partial", "paid", "partial,paid"].map((payment) => count({ payment })),
+    );
+    expect(both).toBe(partial + paid);
+    expect(await count({ sub_category: `${pensioner},no_such_code` })).toBe(
+      await count({ sub_category: pensioner }),
+    );
+    expect(await count({ sub_category: "no_such_code" })).toBe(0);
+    const { rows } = await db.query(
+      `SELECT DISTINCT COALESCE(consultant_id, 0) AS id FROM bills WHERE id = ANY($1::uuid[])`,
+      [[seed.made.a.id, seed.made.b.id, seed.made.c.id]],
+    );
+    const known = rows.map((row) => row.id).filter(Boolean);
+    for (const id of known) {
+      expect(await count({ consultant: `${id},2147483647` })).toBe(await count({ consultant: id }));
+    }
+    for (const bad of [
+      { mode: "upi,bitcoin" },
+      { visit_type: "new,old" },
+      { consultant: "1,abc" },
+      { payment: "paid,maybe" },
+    ]) {
+      expect((await call("admin", "", bad)).status, JSON.stringify(bad)).toBe(400);
+    }
+    expect((await call("admin", "/export", { q: seed.tag, mode: "cash,upi" })).status).toBe(200);
+  });
+
   test("7. lines are placed by name when the item has no test link", () => {
     const place = (name, group_name, machines = [], kind = "other") =>
       headOfLine({ name, group_name, kind }, machines);

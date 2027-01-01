@@ -13,6 +13,7 @@ import {
 import { splitUnits } from "../../../shared/pharmacyVocab";
 import SearchBox from "../ui/SearchBox";
 import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
+import TableLoading from "../ui/TableLoading";
 
 const WHOLE = /^\d{1,9}$/;
 const digits = (v) => v.replace(/\D/g, "");
@@ -307,6 +308,7 @@ export default function LevelsDialog({ location, onClose }) {
           ) : (
             <>
               <div className="fset__scroll">
+                <TableLoading loading={levels.isFetching} />
                 <table
                   className="flow-table phs-table"
                   aria-label={`Stock levels for ${location.name}`}

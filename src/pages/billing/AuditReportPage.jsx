@@ -29,6 +29,7 @@ import LabViewTabs from "../../components/giniflow/lab/LabViewTabs";
 import Dropdown from "../../components/ui/Dropdown";
 import Pagination from "../../components/ui/Pagination";
 import SearchBox from "../../components/ui/SearchBox";
+import TableLoading from "../../components/ui/TableLoading";
 import "../../styles/flow.css";
 import "../../styles/giniflow-station.css";
 import "../../components/giniflow/lab/labRoom.css";
@@ -259,6 +260,7 @@ export default function AuditReportPage() {
                         aria-label={`${VIEWS[state.view].label} list`}
                         tabIndex={0}
                       >
+                        <TableLoading loading={report.isFetching} />
                         {state.view === "bills" ? (
                           <BillsTable rows={rows} first={(state.page - 1) * state.page_size + 1} />
                         ) : (

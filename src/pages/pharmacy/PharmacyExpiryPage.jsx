@@ -22,6 +22,7 @@ import PharmacyShell from "../../components/pharmacy/PharmacyShell";
 import CardTitle from "../../components/pharmacy/CardTitle";
 import SearchBox from "../../components/ui/SearchBox";
 import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
+import TableLoading from "../../components/ui/TableLoading";
 
 const BUCKETS = [
   { key: "all", label: "All" },
@@ -200,6 +201,7 @@ function RecentReturns() {
         Recent vendor returns
       </CardTitle>
       <div className="fset__scroll">
+        <TableLoading loading={query.isFetching} />
         <table className="flow-table phs-table" aria-label="Recent vendor returns">
           <thead>
             <tr>
@@ -335,6 +337,7 @@ export default function PharmacyExpiryPage() {
           <ListEmpty>Nothing expired or expiring in this view.</ListEmpty>
         ) : (
           <div className="fset__scroll">
+            <TableLoading loading={query.isFetching} />
             <table className="flow-table phs-table" aria-label="Expiring batches">
               <thead>
                 <tr>

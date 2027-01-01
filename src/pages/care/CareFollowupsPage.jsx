@@ -59,6 +59,7 @@ import {
   suggestedDoctorIn,
   todayIso,
 } from "./followupText";
+import TableLoading from "../../components/ui/TableLoading";
 import "../../styles/flow.css";
 import "../../styles/giniflow-station.css";
 import "../../components/giniflow/lab/labRoom.css";
@@ -473,6 +474,7 @@ export default function CareFollowupsPage() {
                   )}
                   {rows.length > 0 && (
                     <div className="fset__scroll fset__scroll--wide">
+                      <TableLoading loading={list.isFetching} />
                       <table className="flow-table" aria-label="Follow-ups">
                         <thead>
                           <tr>

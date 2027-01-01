@@ -25,6 +25,7 @@ import "./billing.css";
 import "./billingUi.css";
 import "./priceList.css";
 import { formatDate } from "../../../shared/dateFormat.js";
+import TableLoading from "../../components/ui/TableLoading";
 
 const KIND_LABELS = {
   test: "Tests",
@@ -458,6 +459,7 @@ export default function PriceListPage() {
               className={`fset__scroll fset__scroll--wide bill-pl__scroll${cards ? " bill-pl__scroll--cards" : ""}`}
               style={fill.fitted ? { maxHeight: fill.height } : undefined}
             >
+              <TableLoading loading={list.isFetching} />
               <table
                 className={`flow-table bill-pl__table${cards ? " bill-pl__table--cards" : ""}`}
                 aria-label="Price list"

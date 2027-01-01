@@ -9,23 +9,26 @@ import { SelectField } from "../audit/AuditFields";
 import { NO_SHEET_FILTERS } from "./sheetState";
 
 export default function SheetFilters({ filters, options, onChange }) {
-  const set = (key) => (value) =>
-    onChange({
-      ...filters,
-      [key]: value,
-      ...(key === "category" ? { sub_category: "" } : {}),
-    });
-  const subCategories = (options?.sub_categories ?? []).filter(
-    (sub) => !filters.category || sub.parent === filters.category,
-  );
+  const subCategoriesOf = (categories) =>
+    (options?.sub_categories ?? []).filter(
+      (sub) => !categories.length || categories.includes(sub.parent),
+    );
+  const set = (key) => (value) => {
+    const next = { ...filters, [key]: value };
+    if (key === "category") {
+      const offered = subCategoriesOf(value).map((sub) => sub.value);
+      next.sub_category = filters.sub_category.filter((code) => offered.includes(code));
+    }
+    onChange(next);
+  };
   const active = Object.keys(NO_SHEET_FILTERS).filter(
-    (key) => key !== "sort" && filters[key],
+    (key) => key !== "sort" && filters[key].length,
   ).length;
   const fields = [
     ["consultant", "Doctor", options?.doctors ?? [], "All doctors"],
-    ["visit_type", "Visit type", SHEET_VISIT_TYPES, "New and follow up"],
+    ["visit_type", "Visit type", SHEET_VISIT_TYPES, "All visit types"],
     ["category", "Category", options?.categories ?? [], "All categories"],
-    ["sub_category", "Sub-category", subCategories, "All sub-categories"],
+    ["sub_category", "Sub-category", subCategoriesOf(filters.category), "All sub-categories"],
     [
       "payment",
       "Payment status",
@@ -49,6 +52,7 @@ export default function SheetFilters({ filters, options, onChange }) {
           onChange={set(key)}
           options={choices}
           anyLabel={anyLabel}
+          multiple={key !== "sort"}
         />
       ))}
     </FilterPopover>

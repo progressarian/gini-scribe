@@ -3,12 +3,18 @@ import Dropdown from "../../ui/Dropdown";
 import TimePicker from "../../ui/TimePicker";
 import { DATE_FIELD_STYLE } from "../ReportFields";
 
-export function SelectField({ label, value, onChange, options, anyLabel }) {
+export function SelectField({ label, value, onChange, options, anyLabel, multiple }) {
   const choices = anyLabel === undefined ? options : [{ value: "", label: anyLabel }, ...options];
   return (
     <div className="fset__field brep-field audit-select">
       <span aria-hidden="true">{label}</span>
-      <Dropdown value={value} options={choices} onChange={onChange} ariaLabel={label} />
+      <Dropdown
+        value={value}
+        options={choices}
+        onChange={onChange}
+        ariaLabel={label}
+        multiple={multiple}
+      />
     </div>
   );
 }

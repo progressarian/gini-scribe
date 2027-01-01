@@ -14,8 +14,10 @@ import Pagination from "../components/ui/Pagination";
 import InfoTip from "../components/ui/InfoTip.jsx";
 import Dropdown from "../components/ui/Dropdown.jsx";
 import useDialog from "../components/billing/useDialog";
+import TableLoading from "../components/ui/TableLoading";
 import "../styles/flow.css";
 import "./flow/FlowSettings.css";
+import "./billing/billing.css";
 import "./billing/billingUi.css";
 import "./TestCatalogPage.css";
 import "./TestDetailPage.css";
@@ -219,7 +221,7 @@ const useAddTest = () => {
 };
 
 export default function TestCatalogPage() {
-  const { data, isLoading, isError, refetch } = useCatalog();
+  const { data, isLoading, isFetching, isError, refetch } = useCatalog();
   const canEdit = hasCapability(
     useAuthStore((st) => st.currentDoctor),
     CAPABILITIES.ADMIN,
@@ -407,6 +409,7 @@ export default function TestCatalogPage() {
         ) : (
           <>
             <div className="fset__scroll tcat__scroll">
+              <TableLoading loading={isFetching} />
               <table className="flow-table tcat__table">
                 <thead>
                   <tr>

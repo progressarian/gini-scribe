@@ -1,0 +1,57 @@
+.tload {
+  position: sticky;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  height: 0;
+  pointer-events: none;
+  opacity: 0;
+  animation: tload-show 150ms ease 300ms forwards;
+}
+
+.tload__badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  margin: 6px 8px 0 0;
+  padding: 4px 10px;
+  border: 1px solid var(--gini-b);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  color: var(--gini-d);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.tload__spin {
+  animation: tload-spin 0.8s linear infinite;
+}
+
+@keyframes tload-show {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes tload-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tload {
+    opacity: 1;
+    animation: none;
+  }
+  .tload__spin {
+    animation: none;
+  }
+}

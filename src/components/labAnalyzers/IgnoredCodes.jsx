@@ -10,11 +10,12 @@ import {
 } from "../../queries/hooks/useLabAnalyzers";
 import { HOST_CODE_PATTERN } from "../../../shared/labBridge";
 import { dateTime, plural } from "./display";
+import TableLoading from "../ui/TableLoading";
 
 const splitCodes = (text) => [...new Set(text.split(/[\s,]+/).filter(Boolean))];
 
 export default function IgnoredCodes({ model }) {
-  const { data: codes = [], isLoading, isError, refetch } = useIgnoredCodes(model.id);
+  const { data: codes = [], isLoading, isFetching, isError, refetch } = useIgnoredCodes(model.id);
   const ignore = useIgnoreAnalyzerCodes();
   const unignore = useUnignoreAnalyzerCode();
   const [text, setText] = useState("");
@@ -71,6 +72,7 @@ export default function IgnoredCodes({ model }) {
         </div>
       ) : codes.length ? (
         <div className="fset__scroll">
+          <TableLoading loading={isFetching} />
           <table className="flow-table" aria-label={`${model.name} ignored codes`}>
             <thead>
               <tr>

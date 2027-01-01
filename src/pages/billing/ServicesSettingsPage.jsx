@@ -31,6 +31,7 @@ import "../flow/FlowSettings.css";
 import "./billing.css";
 import "./billingUi.css";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import TableLoading from "../../components/ui/TableLoading";
 
 const STATUS_FILTER = { active: "true", inactive: "false", all: undefined };
 const LAB_FILTER = { outsourced: "true", inhouse: "false", all: undefined };
@@ -425,6 +426,7 @@ export default function ServicesSettingsPage() {
               <div className="fset__cardsub">No items here yet.</div>
             ) : (
               <div className="fset__scroll fset__scroll--wide">
+                <TableLoading loading={items.isFetching} />
                 <table className="flow-table" aria-label="Items">
                   <thead>
                     <tr>

@@ -10,6 +10,7 @@ import LoadingRows from "../components/giniflow/LoadingRows";
 import StationBar from "../components/giniflow/StationBar";
 import LabSection, { LabEmpty } from "../components/giniflow/lab/LabSection";
 import SearchBox from "../components/ui/SearchBox";
+import TableLoading from "../components/ui/TableLoading";
 import "../styles/flow.css";
 import "../styles/giniflow-station.css";
 import "../components/giniflow/lab/labRoom.css";
@@ -121,6 +122,7 @@ export default function AppPatientsPage() {
                       aria-label="App patients list"
                       tabIndex={0}
                     >
+                      <TableLoading loading={patients.isFetching} />
                       <AppPatientsTable rows={rows} />
                     </div>
                     <ListPager

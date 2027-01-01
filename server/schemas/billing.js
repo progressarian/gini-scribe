@@ -13,7 +13,6 @@ import {
   AUDIT_STATUSES,
   TIME_TEXT,
 } from "../../shared/billingAudit.js";
-import { SHEET_VISIT_TYPES } from "../../shared/patientSheet.js";
 import {
   CONSULTATION_ITEM_VISIT_TYPES,
   FOLLOW_UP_WINDOW_MAX_DAYS,
@@ -1957,6 +1956,7 @@ const auditTime = z
 const auditDate = z.union([realDateText, blank]).optional();
 const auditMoney = z.string().trim().max(20).optional();
 const auditId = z.union([count, blank]).optional();
+const auditList = z.string().trim().max(2000).optional();
 
 const AUDIT_COMMON = {
   q: z.string().trim().max(AUDIT_SEARCH_MAX).optional(),
@@ -2006,16 +2006,18 @@ export const billingPatientSheetQuerySchema = billingAuditBillsQuerySchema
     to: true,
     from_time: true,
     to_time: true,
-    category: true,
-    sub_category: true,
-    consultant: true,
-    payment: true,
-    mode: true,
     sort: true,
     page: true,
     page_size: true,
   })
-  .extend({ visit_type: choiceOf(SHEET_VISIT_TYPES) });
+  .extend({
+    category: auditList,
+    sub_category: auditList,
+    consultant: auditList,
+    payment: auditList,
+    mode: auditList,
+    visit_type: auditList,
+  });
 
 export const BILLING_AUDIT_LABELS = {
   visit_type: "Visit type",

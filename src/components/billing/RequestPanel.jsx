@@ -5,6 +5,7 @@ import LoadingRows from "../giniflow/LoadingRows";
 import LabSection, { LabEmpty } from "../giniflow/lab/LabSection";
 import RequestFilters from "./RequestFilters";
 import DayGroups, { OlderWaiting } from "./DayGroups";
+import TableLoading from "../ui/TableLoading";
 import "../../styles/flow.css";
 import "../../pages/flow/FlowSettings.css";
 import "../../pages/billing/billing.css";
@@ -81,6 +82,7 @@ export default function RequestPanel({
         ) : rows.length ? (
           <>
             <div className="fset__scroll fset__scroll--wide">
+              <TableLoading loading={list.isFetching} />
               <table className="flow-table" aria-label={tableLabel}>
                 <thead>
                   <tr>

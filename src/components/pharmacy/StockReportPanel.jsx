@@ -36,6 +36,7 @@ import SearchBox from "../ui/SearchBox";
 import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
 import SummaryTiles from "./SummaryTiles";
 import InfoTip from "../ui/InfoTip";
+import TableLoading from "../ui/TableLoading";
 
 const XLSX_ACCEPT = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const FILTERS = [
@@ -84,6 +85,7 @@ function History({ data, isLoading, isError, isFetching, onReview, paging }) {
         <p className="fset__cardsub">No stock report has been uploaded yet.</p>
       ) : (
         <div className="fset__scroll">
+          <TableLoading loading={isFetching} />
           <table className="flow-table" aria-label="Past stock uploads">
             <thead>
               <tr>
@@ -319,6 +321,7 @@ export default function StockReportPanel() {
         ) : (
           <>
             <div className="fset__scroll">
+              <TableLoading loading={list.isFetching} />
               <table className="flow-table phs-table" aria-label="Stock items">
                 <thead>
                   <tr>

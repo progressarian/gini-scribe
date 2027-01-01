@@ -23,6 +23,7 @@ import "../flow/FlowSettings.css";
 import "./billing.css";
 import "./billingUi.css";
 import { formatDate } from "../../../shared/dateFormat.js";
+import TableLoading from "../../components/ui/TableLoading";
 
 const text = (v) => (v === null || v === undefined ? "" : String(v));
 const TYPED = { rate: moneyTyped, bill_code: codeTyped };
@@ -412,6 +413,7 @@ export default function CategoryRatesPage() {
             </div>
           ) : (
             <div className="fset__scroll fset__scroll--wide">
+              <TableLoading loading={isFetching} />
               <table className="flow-table" aria-label="Rates">
                 <thead>
                   <tr>

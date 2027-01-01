@@ -42,7 +42,7 @@ const IST_DAY_TEXT = (col) => `to_char(${col} AT TIME ZONE 'Asia/Kolkata', 'YYYY
 
 const given = (value) => value !== undefined && value !== null && String(value).trim() !== "";
 
-function cleanCode(value, label) {
+export function cleanCode(value, label) {
   if (!given(value)) return null;
   const code = String(value).trim();
   if (/\s/.test(code) || code.length > CODE_MAX) {
@@ -51,7 +51,7 @@ function cleanCode(value, label) {
   return code;
 }
 
-function cleanChoice(value, list, label) {
+export function cleanChoice(value, list, label) {
   if (!given(value)) return null;
   const key = String(value).trim();
   if (!list.some((o) => o.value === key))
@@ -67,7 +67,8 @@ function cleanText(value, label, max = AUDIT_SEARCH_MAX) {
   return text;
 }
 
-const cleanId = (value, label) => (given(value) ? wholeNumber(value, label, { min: 1 }) : null);
+export const cleanId = (value, label) =>
+  given(value) ? wholeNumber(value, label, { min: 1 }) : null;
 
 const moneyOrNull = (value, label) => (given(value) ? paise(cleanMoney(value, label)) : null);
 
@@ -325,14 +326,17 @@ const AUDIT_ROWS_SQL = (range, scribeWhere) => `
     LEFT JOIN sl ON sl.pid = sd.pid AND sl.bday = sd.bday
     JOIN patients p ON p.id = sd.pid`;
 
+const oneOf = (column, values, type, bind) =>
+  `${column} = ANY(${bind([values].flat())}::${type}[])`;
+
 function scribeFilterSql(f, bind) {
   const where = [];
   if (f.group) where.push(`${bind(f.group.toLowerCase())} = ANY(groups)`);
   if (f.document) where.push(`bill_type = ${bind(f.document)}`);
   if (f.status) where.push(`status = ${bind(f.status)}`);
-  if (f.category) where.push(`category = ${bind(f.category)}`);
-  if (f.sub_category) where.push(`scheme_code = ${bind(f.sub_category)}`);
-  if (f.consultant) where.push(`consultant_id = ${bind(f.consultant)}`);
+  if (f.category) where.push(oneOf("category", f.category, "text", bind));
+  if (f.sub_category) where.push(oneOf("scheme_code", f.sub_category, "text", bind));
+  if (f.consultant) where.push(oneOf("consultant_id", f.consultant, "int", bind));
   if (f.created_by) where.push(`created_by = ${bind(f.created_by)}`);
   if (f.finalised_by) where.push(`finalised_by = ${bind(f.finalised_by)}`);
   if (f.payer) where.push(`payer_name ILIKE ${bind(likePattern(f.payer))}`);

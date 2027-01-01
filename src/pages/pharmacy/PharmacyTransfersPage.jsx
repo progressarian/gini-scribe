@@ -15,6 +15,7 @@ import PharmacyShell from "../../components/pharmacy/PharmacyShell";
 import CardTitle from "../../components/pharmacy/CardTitle";
 import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
 import { formatDateTime } from "../../../shared/dateFormat.js";
+import TableLoading from "../../components/ui/TableLoading";
 
 const when = (value) => formatDateTime(value, { padHour: true });
 
@@ -204,6 +205,7 @@ function TransferList({ locations }) {
       ) : (
         <>
           <div className="fset__scroll">
+            <TableLoading loading={query.isFetching} />
             <table className="flow-table phs-table" aria-label="Stock transfers">
               <thead>
                 <tr>

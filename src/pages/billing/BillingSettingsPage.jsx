@@ -31,6 +31,7 @@ import "../flow/FlowSettings.css";
 import "./billing.css";
 import "./billingUi.css";
 import TextArea from "../../components/ui/TextArea.jsx";
+import TableLoading from "../../components/ui/TableLoading";
 
 const STACKING_LABEL = {
   best_only: "Only the best discount",
@@ -709,7 +710,7 @@ function TaxAddForm() {
 }
 
 function TaxCodesCard({ onBlocked }) {
-  const { data: taxes = [], isLoading, isError } = useBillingTaxCodes();
+  const { data: taxes = [], isLoading, isFetching, isError } = useBillingTaxCodes();
   return (
     <section className="flow-card bill-stack" aria-label="Tax codes">
       <div className="fset__cardhead">
@@ -725,6 +726,7 @@ function TaxCodesCard({ onBlocked }) {
         <div className="fset__cardsub">Could not load the tax codes.</div>
       ) : taxes.length ? (
         <div className="fset__scroll">
+          <TableLoading loading={isFetching} />
           <table className="flow-table" aria-label="Tax codes">
             <thead>
               <tr>

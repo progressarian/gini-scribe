@@ -198,3 +198,33 @@
   background: var(--gini-l);
   color: var(--gini-d);
 }
+
+.doc-dd__list--multiple .doc-dd__item {
+  justify-content: flex-start;
+}
+
+.doc-dd__list--multiple .doc-dd__item--active,
+.doc-dd__list--multiple .doc-dd__item--active:hover,
+.doc-dd__list--multiple .doc-dd__item--active:focus-visible {
+  background: color-mix(in srgb, var(--dd-accent, #2563eb) 10%, white);
+  color: #0f172a;
+}
+
+.doc-dd__tick {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid #5a6b7f;
+  border-radius: 4px;
+  background: #fff;
+  color: #fff;
+}
+
+.doc-dd__item--active .doc-dd__tick {
+  border-color: var(--dd-accent, #2563eb);
+  background: var(--dd-accent, #2563eb);
+}

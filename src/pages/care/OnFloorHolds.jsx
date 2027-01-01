@@ -14,6 +14,7 @@ import { PatientCell } from "./FollowupCells";
 import { HoldDoneDialog, HoldSkipDialog } from "./FollowupDialogs";
 import { clockText } from "./followupText";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import TableLoading from "../../components/ui/TableLoading";
 
 function Referrals({ row }) {
   if (!row.referrals.length) return <span className="dreq__muted">Referral</span>;
@@ -27,7 +28,7 @@ function Referrals({ row }) {
 
 export default function OnFloorHolds() {
   useGiniflowLive();
-  const { data, isLoading, isError, error, refetch } = useOnFloorHolds();
+  const { data, isLoading, isFetching, isError, error, refetch } = useOnFloorHolds();
   const canSkip = hasCapability(
     useAuthStore((st) => st.currentDoctor),
     CAPABILITIES.CARE_HOLD_SKIP,
@@ -75,6 +76,7 @@ export default function OnFloorHolds() {
 
         {waiting.length > 0 && (
           <div className="fset__scroll fset__scroll--wide">
+            <TableLoading loading={isFetching} />
             <table
               className="flow-table"
               aria-label="Referred patients waiting for the Care Coordinator"

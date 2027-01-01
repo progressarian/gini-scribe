@@ -17,6 +17,7 @@ import MachineTestPicker from "./MachineTestPicker";
 import { MACHINE_REPORT_RANGES } from "./machineReportRanges";
 import "./machineReport.css";
 import { formatWeekdayDate } from "../../../shared/dateFormat.js";
+import TableLoading from "../ui/TableLoading";
 
 const PAGE_SIZES = [25, 50, 100];
 const SEARCH_DELAY_MS = 300;
@@ -238,6 +239,7 @@ export default function MachineReportPanel({ station, label, machines }) {
           <Totals summary={data.summary} />
           {data.total ? (
             <>
+              <TableLoading loading={report.isFetching} />
               <PatientTable rows={data.rows} />
               <Pagination
                 page={page}

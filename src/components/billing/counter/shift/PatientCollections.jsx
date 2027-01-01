@@ -14,6 +14,7 @@ import Pagination from "../../../ui/Pagination";
 import { count, fullDayLabel, money, negativeMoney } from "../../dashboard/dashboardText";
 import BillLink from "./BillLink";
 import PatientBreakdown from "./PatientBreakdown";
+import TableLoading from "../../../ui/TableLoading";
 
 const amount = (value) => (value ? money(value) : "—");
 
@@ -96,6 +97,7 @@ export default function PatientCollections({ data, filters, onPage, onClear, bus
         <Empty filtered={Boolean(filters.q || filters.kind)} onClear={onClear} />
       ) : (
         <div className="ltablewrap">
+          <TableLoading loading={busy} />
           <table className="ltable shc-table shc-patients" aria-label="Patient collections">
             <thead>
               <tr>

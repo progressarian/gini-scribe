@@ -34,6 +34,7 @@ import {
   formatDateRange,
   formatAxisDate,
 } from "../../../shared/dateFormat.js";
+import TableLoading from "../../components/ui/TableLoading";
 
 const iso = (d) => {
   const y = d.getFullYear();
@@ -465,7 +466,12 @@ const slowestStep = (steps, stations) =>
 function PatientBreakdown({ start, end, drill, onDrill, hours, cardRef }) {
   const open = drill !== null;
   const hour = drill === null || drill === ALL_HOURS ? null : drill;
-  const { data, isLoading, isError, refetch } = useGiniflowReportPatients(start, end, hour, open);
+  const { data, isLoading, isFetching, isError, refetch } = useGiniflowReportPatients(
+    start,
+    end,
+    hour,
+    open,
+  );
   const stations = data?.stations || [];
   const patients = data?.patients || [];
   const target = data?.journey_target_min ?? null;
@@ -515,6 +521,7 @@ function PatientBreakdown({ start, end, drill, onDrill, hours, cardRef }) {
       ) : (
         <>
           <div className="frp-tablewrap">
+            <TableLoading loading={isFetching} />
             <table className="frp-table frp-table--grid" aria-labelledby="frp-patients">
               <thead>
                 <tr>
@@ -927,6 +934,7 @@ export default function FlowReportsPage() {
                     markLabel={target ? `target ${target}` : ""}
                   />
                 )}
+                <TableLoading loading={isFetching} />
                 <DailyTable daily={daily} />
               </Card>
             </div>

@@ -10,6 +10,7 @@ import {
   isYearCoded,
   seriesNumber,
 } from "../../../shared/billingVocab.js";
+import TableLoading from "../ui/TableLoading";
 
 const text = (v) => (v === null || v === undefined ? "" : String(v));
 const indiaToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -128,7 +129,7 @@ export default function SeriesCard({
   info = null,
   pickYear = true,
 }) {
-  const { data: rows = [], isLoading, isError } = useSeries();
+  const { data: rows = [], isLoading, isFetching, isError } = useSeries();
   const current = financialYearOf(indiaToday());
   const [fy, setFy] = useState(current);
   const id = useId();
@@ -162,6 +163,7 @@ export default function SeriesCard({
         <div className="fset__cardsub">Could not load the number series.</div>
       ) : (
         <div className="fset__scroll">
+          <TableLoading loading={isFetching} />
           <table className="flow-table" aria-label={`Number series ${fy}`}>
             <thead>
               <tr>

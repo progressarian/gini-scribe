@@ -12,6 +12,7 @@ import { PAYMENT_MODE_LABEL, refundLegsText, refundModeText } from "./lineText";
 import { PdfButton } from "./PdfViewer";
 import CounterDateInput from "./CounterDateInput";
 import { formatDate, formatDateTime } from "../../../../shared/dateFormat.js";
+import TableLoading from "../../ui/TableLoading";
 
 const SEARCH_MIN = 2;
 
@@ -257,7 +258,7 @@ function RefundRow({ row, onOpen }) {
   );
 }
 
-function Section({ section, rows, count, more, open, onToggle, onOpen }) {
+function Section({ section, loading, rows, count, more, open, onToggle, onOpen }) {
   const id = `bc-refunds-${section.key}`;
   return (
     <section className="bc-card" aria-labelledby={`${id}-head`}>
@@ -280,6 +281,7 @@ function Section({ section, rows, count, more, open, onToggle, onOpen }) {
         {!rows.length && <div className="empty-note">{section.empty}</div>}
         {!!rows.length && (
           <div className="ltablewrap bc-stack">
+            <TableLoading loading={loading} />
             <table className="ltable" aria-label={section.title}>
               <thead>
                 <tr>
@@ -351,7 +353,7 @@ export default function RefundsBoard({ onOpen }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [open, setOpen] = useState({ to_pay: true, waiting: false, rejected: false, paid: false });
-  const { data, isLoading, error } = useRefundBoard(filtersOf(q, from, to));
+  const { data, isLoading, isFetching, error } = useRefundBoard(filtersOf(q, from, to));
   const counts = data?.counts;
 
   useEffect(() => {
@@ -425,6 +427,7 @@ export default function RefundsBoard({ onOpen }) {
           <Section
             key={section.key}
             section={section}
+            loading={isFetching}
             rows={data.groups[section.key]}
             count={counts[section.key]}
             more={data.more[section.key]}

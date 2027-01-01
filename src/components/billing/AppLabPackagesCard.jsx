@@ -12,6 +12,7 @@ import { AppListEmpty, AppListError, AppListSkeleton } from "./AppListStates";
 import InfoTip from "../ui/InfoTip.jsx";
 import ToggleSwitch from "../ui/ToggleSwitch";
 import { requestErrorOf, rupees } from "./format";
+import TableLoading from "../ui/TableLoading";
 
 function hiddenNote(pack) {
   if (!pack.is_active) return null;
@@ -115,7 +116,7 @@ function PackageRow({ pack, onEdit }) {
 
 export default function AppLabPackagesCard() {
   const [editing, setEditing] = useState(null);
-  const { data: packages = [], isLoading, isError, refetch } = useAppLabPackages();
+  const { data: packages = [], isLoading, isFetching, isError, refetch } = useAppLabPackages();
   const close = (message) => {
     setEditing(null);
     if (message) toast(message, "success");
@@ -146,6 +147,7 @@ export default function AppLabPackagesCard() {
           <AppListError what="the packages" onRetry={refetch} />
         ) : packages.length ? (
           <div className="fset__scroll fset__scroll--wide disc-list">
+            <TableLoading loading={isFetching} />
             <table className="flow-table" aria-label="Test packages">
               <thead>
                 <tr>
