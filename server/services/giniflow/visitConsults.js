@@ -3,6 +3,7 @@ import { keepStartingMedicines } from "./consultMedicines.js";
 import { readiness } from "../slots/readiness.js";
 import { sqlKey } from "../../../shared/directConsult.js";
 import { LAB_ONLY_DOCTOR } from "../../../shared/labOnly.js";
+import { FINAL_CONSULT_LINES_SQL } from "./labOnlyVisits.js";
 import { CHAIN, CHIEF_WORK_STATUSES, TERMINAL_STATUSES } from "../../../shared/giniflowStatus.js";
 
 const CONSULTS_READY_SQL = `(
@@ -26,19 +27,44 @@ const CONSULT_TABLES = [
 const CHIEF = "COALESCE(cd.chief_step, FALSE)";
 const CONSULTANT = `NOT ${CHIEF}`;
 
+const PAID_LINES_SQL = FINAL_CONSULT_LINES_SQL(`'${LAB_ONLY_DOCTOR}'`);
+
+const PAID_BOTH_SQL = (v) => `(
+  SELECT count(DISTINCT COALESCE(d.chief_step, FALSE)) = 2
+    FROM ${PAID_LINES_SQL}
+   WHERE b.visit_id = ${v}.id
+     AND NOT EXISTS (SELECT 1 FROM consultant_changes cc
+                      WHERE cc.visit_id = ${v}.id AND cc.status = 'pending'))`;
+
+const PAID_DOCTOR_SQL = (v, doctorId) => `(
+  ${PAID_BOTH_SQL(v)}
+  AND EXISTS (SELECT 1 FROM ${PAID_LINES_SQL}
+               WHERE b.visit_id = ${v}.id AND d.id = ${doctorId}))`;
+
 const bookedSql = (v, who) => `
-  SELECT cd.id AS doctor_id, cd.name AS doctor_full_name,
-         COALESCE(cd.short_name, cd.name) AS doctor_name, ca.id AS appointment_id
-    FROM appointments ca
-    JOIN doctors cd
-      ON ${sqlKey("cd.name")} = ${sqlKey("ca.doctor_name")}
-     AND cd.role = 'consultant'
-     AND COALESCE(cd.is_active, TRUE)
-     AND ${sqlKey("cd.name")} NOT IN ('', ${sqlKey(`'${LAB_ONLY_DOCTOR}'`)})
-   WHERE ca.patient_id = ${v}.patient_id AND ca.appointment_date = ${v}.visit_date
-     AND ca.status NOT IN ('cancelled', 'no_show')
-     AND ${who}
-   ORDER BY COALESCE(cd.direct_consult, FALSE), ca.id DESC
+  SELECT seen.* FROM (
+    SELECT cd.id AS doctor_id, cd.name AS doctor_full_name,
+           COALESCE(cd.short_name, cd.name) AS doctor_name, ca.id AS appointment_id,
+           COALESCE(cd.direct_consult, FALSE) AS direct_consult
+      FROM appointments ca
+      JOIN doctors cd
+        ON ${sqlKey("cd.name")} = ${sqlKey("ca.doctor_name")}
+       AND cd.role = 'consultant'
+       AND COALESCE(cd.is_active, TRUE)
+       AND ${sqlKey("cd.name")} NOT IN ('', ${sqlKey(`'${LAB_ONLY_DOCTOR}'`)})
+     WHERE ca.patient_id = ${v}.patient_id AND ca.appointment_date = ${v}.visit_date
+       AND ca.status NOT IN ('cancelled', 'no_show')
+       AND ${who}
+    UNION ALL
+    SELECT cd.id, cd.name, COALESCE(cd.short_name, cd.name), NULL::int,
+           COALESCE(cd.direct_consult, FALSE)
+      FROM ${PAID_LINES_SQL}
+      JOIN doctors cd ON cd.id = d.id
+     WHERE b.visit_id = ${v}.id
+       AND ${who}
+       AND ${PAID_BOTH_SQL(v)}
+  ) seen
+   ORDER BY seen.appointment_id IS NULL, seen.direct_consult, seen.appointment_id DESC
    LIMIT 1`;
 
 const leftWithSql = (v, who, cancelled) =>
@@ -207,6 +233,33 @@ async function syncEachVisit(db, day) {
     total.removed += removed;
   }
   return total;
+}
+
+export async function paidForOtherSide(db, { visitId, doctorId, billId }) {
+  if (!(await consultsReady(db))) return false;
+  const { rows } = await db.query(
+    `SELECT EXISTS (
+       SELECT 1 FROM ${PAID_LINES_SQL}
+         JOIN doctors picked ON picked.id = $2
+         JOIN giniflow_visits v ON v.id = b.visit_id
+        WHERE b.visit_id = $1 AND b.id <> $3
+          AND COALESCE(d.chief_step, FALSE) <> COALESCE(picked.chief_step, FALSE)
+          AND NOT EXISTS (SELECT 1 FROM flow_visit_types ot
+                           WHERE ot.id = v.visit_type_id AND ot.for_online)
+          AND NOT EXISTS (SELECT 1 FROM consultant_changes cc
+                           WHERE cc.visit_id = v.id AND cc.status = 'pending')) AS paid`,
+    [visitId, doctorId, billId],
+  );
+  return rows[0].paid;
+}
+
+export async function beforeDoctorsFinish(db, visitId) {
+  const { rows } = await db.query(
+    `SELECT current_status = ANY($2::text[]) AND merged_into_visit_id IS NULL AS open
+       FROM giniflow_visits WHERE id = $1`,
+    [visitId, OPEN_STATUSES],
+  );
+  return Boolean(rows[0]?.open);
 }
 
 export async function openPairVisits(db, day, { planned = true } = {}) {
@@ -418,6 +471,7 @@ export async function droppedConsults(db, day) {
       WHERE v.visit_date = $1::date AND v.current_status = ANY($2::text[])
         AND c.status = 'waiting'
         AND (a.id IS NULL OR a.status IN ('cancelled', 'no_show'))
+        AND NOT ${PAID_DOCTOR_SQL("v", "c.doctor_id")}
         AND EXISTS (SELECT 1 FROM giniflow_visit_consults o
                      WHERE o.visit_id = c.visit_id AND o.status = 'done')
         AND ${noDrafts("c", EDITED_BY_DOCTOR)}`,

@@ -4,6 +4,12 @@ import {
   canAddConsultSql,
   consultBookingSql,
 } from "../giniflow/labOnlyVisits.js";
+import {
+  beforeDoctorsFinish,
+  consultPair,
+  consultsReady,
+  syncConsults,
+} from "../giniflow/visitConsults.js";
 import { IST_TODAY } from "../giniflow/istDay.js";
 import { isTestStep } from "../../../shared/journeyOrder.js";
 import { machineFor } from "../../../shared/machineStages.js";
@@ -100,6 +106,26 @@ export async function addBilledConsult(client, bill, ctx, { lineIds = null } = {
     }, client);
   } catch (error) {
     console.error(`[billing] consultation steps for visit ${bill.visit_id}: ${error.message}`);
+    return false;
+  }
+}
+
+export async function showToPaidDoctors(client, bill, ctx) {
+  if (!bill.visit_id) return false;
+  try {
+    return await inTransaction(async (tx) => {
+      if (!(await consultsReady(tx)) || !(await beforeDoctorsFinish(tx, bill.visit_id)))
+        return false;
+      if (!(await consultPair(tx, bill.visit_id))) return false;
+      const { keepBothConsultStops } = await import("../giniflow/consultChoice.js");
+      const stopsAdded = await keepBothConsultStops(tx, bill.visit_id, {
+        actorId: ctx?.actorId ?? null,
+      });
+      const { saved } = await syncConsults({ visitId: bill.visit_id }, tx);
+      return stopsAdded || saved > 0;
+    }, client);
+  } catch (error) {
+    console.error(`[billing] both doctors for visit ${bill.visit_id}: ${error.message}`);
     return false;
   }
 }

@@ -100,6 +100,7 @@ import {
   plainLabel,
   shortDate,
   stationPill,
+  refByText,
 } from "./labDisplay";
 import LoadingRows from "../LoadingRows";
 import LabHistorySearch from "./LabHistorySearch";
@@ -477,7 +478,7 @@ function LabDetailPane({
             ) : (
               "No tests listed"
             )}{" "}
-            <HomeCollectionTag row={order} /> <SampleNumber row={order} />
+            <HomeCollectionTag row={order} /> <SampleNumber row={order} /> {refByText(order)}
           </div>
         </div>
 
@@ -1002,9 +1003,9 @@ function HealthrayCasePane({
                           patient={{ name: row.name, fileNo: row.fileNo }}
                         />
                       )}
-                    {c.orderedBy && (
+                    {c.referredBy && (
                       <div className="dp-hint">
-                        Ordered by <strong>{c.orderedBy}</strong>
+                        Ref by <strong>{c.referredBy}</strong>
                       </div>
                     )}
                   </CaseSection>

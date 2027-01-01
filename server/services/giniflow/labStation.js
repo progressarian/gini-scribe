@@ -1,4 +1,5 @@
 import { labOrderMarks } from "./labOrderMarks.js";
+import { CASE_REFERRER_SQL, REFERRER_NAME_SQL, referrerLabel } from "../lab/labReferrer.js";
 import { patientAgeSql } from "../patientAgeSql.js";
 import { ORDER_RESULTS_AT_SQL } from "./labTimes.js";
 import { PRINT_COPY_COUNT_SQL } from "./labPrintCopyFiles.js";
@@ -189,6 +190,7 @@ const unifiedFromOrder = (o) => ({
   labNos: [o.labNo].filter(Boolean),
   since: o.since,
   orderedBy: o.orderedBy,
+  referredBy: o.referredBy,
   teamNote: o.teamNote,
   nextAction: o.nextAction,
   blockedReason: o.blockedReason,
@@ -222,7 +224,7 @@ const unifiedFromCase = (r) => ({
   caseCount: r.cases,
   labNos: (r.caseList || []).map((c) => c.labNo).filter(Boolean),
   since: r.stageAt || r.registeredAt || null,
-  orderedBy: r.orderedBy || null,
+  referredBy: r.referredBy,
   nextAction: null,
   blockedReason: null,
   reportUrl: null,
@@ -286,6 +288,7 @@ async function awaitingRegistration(visitDate, search, db) {
     `SELECT v.id AS visit_id, v.current_status,
             p.id AS patient_id, p.name, p.file_no, p.health_id, ${patientAgeSql("p")} AS age, p.sex,
             ${RECENT_CONSULT_SQL("v")} AS recent_consult,
+            ${REFERRER_NAME_SQL("NULL", "v")} AS referred_by,
             first_ev.occurred_at AS checked_in_at
        FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id
@@ -331,6 +334,7 @@ async function awaitingRegistration(visitDate, search, db) {
     age: r.age,
     sex: r.sex,
     recentConsult: r.recent_consult ?? null,
+    referredBy: referrerLabel(r.referred_by) || null,
     since: r.checked_in_at ? new Date(r.checked_in_at).toISOString() : null,
     finished: FINISHED.includes(r.current_status),
     station: FINISHED.includes(r.current_status)
@@ -392,6 +396,7 @@ export async function getLabQueue(visitDate, q = null, db = pool, { room = null 
             v.current_status,
             ${ROOM_SOURCE_SQL("v")} AS room_source,
             d.short_name AS ordered_by,
+            ${REFERRER_NAME_SQL("o.ordered_by", "v")} AS referred_by,
             -- The chart row the report landed on, so the pane can open it in the
             -- viewer the rest of the app uses instead of throwing the file at a
             -- new browser tab.
@@ -543,6 +548,7 @@ export async function getLabQueue(visitDate, q = null, db = pool, { room = null 
       sex: r.sex,
       recentConsult: r.recent_consult ?? null,
       orderedBy: r.ordered_by,
+      referredBy: referrerLabel(r.referred_by) || null,
       teamNote: r.team_note,
       urgency: r.urgency,
       outsourced: !!r.is_outsourced,
@@ -854,11 +860,8 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
               WHERE a.patient_id = c.pid AND a.appointment_date < $1::date) AS prev_appt,
             min(c.payload->>'registered_at') AS registered_at,
             max(c.payload->>'reported_on') AS reported_on,
-            (array_agg(btrim(
-               COALESCE(c.payload->'referral_doctor'->>'title', '') || ' ' ||
-               COALESCE(c.payload->'referral_doctor'->>'first_name', '') || ' ' ||
-               COALESCE(c.payload->'referral_doctor'->>'last_name', ''))
-             ORDER BY c.payload->>'registered_at'))[1] AS ordered_by,
+            (array_agg(${CASE_REFERRER_SQL("c.payload")}
+             ORDER BY c.payload->>'registered_at'))[1] AS referred_by,
             min(c.fetched_at) AS first_seen,
             max(c.fetched_at) AS last_seen,
             json_agg(
@@ -912,11 +915,7 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
                 'reportedOn', c.payload->>'reported_on',
                 'resultSavedOn', c.payload->>'result_saved_on',
                 'phlebotomy', c.raw_list_json->>'phlebotomy_status',
-                'orderedBy', btrim(
-                  COALESCE(c.payload->'referral_doctor'->>'title', '') || ' ' ||
-                  COALESCE(c.payload->'referral_doctor'->>'first_name', '') || ' ' ||
-                  COALESCE(c.payload->'referral_doctor'->>'last_name', '')
-                ),
+                'referredBy', ${CASE_REFERRER_SQL("c.payload")},
                 'fetchedAt', c.fetched_at,
                 'actions', COALESCE(act.list, '[]'::json)
               ) ORDER BY c.fetched_at DESC
@@ -953,6 +952,7 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
       const at = (c.actions || []).find((a) => FLOOR_ACTION_STAGE[a.action] === idx);
       return {
         ...c,
+        referredBy: referrerLabel(c.referredBy) || null,
         stage: onFloor
           ? { ...CASE_STAGE[idx], label: `${CASE_STAGE[idx].label} · floor` }
           : CASE_STAGE[idx],
@@ -1036,7 +1036,7 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
         !r.lab_only &&
         r.results_status !== "ready" &&
         r.pending + r.partial > 0,
-      orderedBy: r.ordered_by || null,
+      referredBy: referrerLabel(r.referred_by) || null,
       registeredAt: r.registered_at || null,
       reportedOn: r.reported_on || null,
       firstSeen: r.first_seen ? new Date(r.first_seen).toISOString() : null,

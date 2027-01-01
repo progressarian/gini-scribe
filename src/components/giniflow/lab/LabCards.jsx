@@ -40,6 +40,7 @@ import {
   countOf,
   initials,
   minutesSince,
+  refByText,
   orderTurnaround,
   plainLabel,
   shortDate,
@@ -335,6 +336,7 @@ export function LabCard({
         </>
       }
       meta={[
+        refByText(order),
         order.orderedBy && `Ordered by ${order.orderedBy}`,
         clock(order.orderedAt),
         order.fromDate && `From ${shortDate(order.fromDate)}`,
@@ -420,7 +422,7 @@ export function HealthrayCard({
       dimmed={readOnly || !!blocked}
       tags={<HomeCollectionTag row={row} />}
       meta={[
-        row.orderedBy && `Ordered by ${row.orderedBy}`,
+        refByText(row),
         row.registeredAt && clock(row.registeredAt),
         countOf(row.cases, "case"),
         row.outstanding > 0 ? `${row.outstanding} still out` : reported,
@@ -478,7 +480,7 @@ export function AwaitingCard({ row }) {
       row={row}
       dimmed
       tags={<RecentConsultChip recent={row.recentConsult} />}
-      meta={[row.station, row.since && `arrived ${clock(row.since)}`]}
+      meta={[refByText(row), row.station, row.since && `arrived ${clock(row.since)}`]}
       side={
         <>
           <span className="sp sp-process">No case</span>
@@ -502,7 +504,11 @@ export function DoneHereCard({ row }) {
     <PatientRow
       row={row}
       labNos={row.labNos}
-      meta={[row.caseCount && countOf(row.caseCount, "case"), row.since && clock(row.since)]}
+      meta={[
+        refByText(row),
+        row.caseCount && countOf(row.caseCount, "case"),
+        row.since && clock(row.since),
+      ]}
       side={
         <>
           <span className={`sp ${rung?.pill || "sp-process"}`}>

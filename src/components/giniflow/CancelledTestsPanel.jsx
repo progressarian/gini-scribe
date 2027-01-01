@@ -1,5 +1,5 @@
 import { errorText } from "../../lib/errorText";
-import { ageSex } from "./lab/labDisplay";
+import { ageSex, refByText } from "./lab/labDisplay";
 import { useRef, useState } from "react";
 import { Ban, Layers, TriangleAlert, Undo2 } from "lucide-react";
 import ConfirmModal from "../ui/ConfirmModal";
@@ -21,8 +21,10 @@ const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/
 const paidText = (row) =>
   row.amountPaid > 0 ? `${rupees(row.amountPaid)} paid` : `${rupees(row.price)} · Not paid`;
 
-const patientMeta = ({ patient, visitDate }) =>
-  [ageSex(patient), visitDate === todayIso() ? "Today" : visitDate].filter(Boolean).join(" · ");
+const patientMeta = ({ patient, visitDate, referredBy }) =>
+  [ageSex(patient), refByText({ referredBy }), visitDate === todayIso() ? "Today" : visitDate]
+    .filter(Boolean)
+    .join(" · ");
 
 const cancelledBy = (row) => row.cancelledBy || (row.source === "healthray" ? "HealthRay" : null);
 
@@ -194,6 +196,7 @@ function CancelRow({ rows, ...action }) {
     <PatientRow
       row={{ ...first.patient, patientId: first.patient.id }}
       meta={[
+        refByText(first),
         first.visitDate === todayIso() ? "Visit today" : `Visit ${shortDate(first.visitDate)}`,
         `Cancelled ${cancelledText(first)}`,
       ]}

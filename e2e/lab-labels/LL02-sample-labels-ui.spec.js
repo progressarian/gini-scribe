@@ -165,4 +165,45 @@ test.describe.serial("LL02 sample labels: settings screen and collection-room di
     );
     expect(reprint.n).toBe(2);
   });
+
+  test("4. a tube with 0 stickers is skipped and the other tubes still print", async ({ page }) => {
+    await loginAs(page, "lab");
+    await page.goto("/giniflow/station/lab");
+    await page.getByText(patient.name).first().click();
+    await page.getByRole("button", { name: "Print labels" }).click();
+    const dialog = page.getByRole("dialog").filter({ hasText: "Print sample labels" });
+    const serum = dialog.getByLabel("Stickers for Serum");
+    const urine = dialog.getByLabel("Stickers for Urine");
+    const urineChecked = dialog.getByRole("checkbox", { name: "Print Urine" });
+    const printButton = dialog.getByRole("button", { name: /^Print( \d+ labels?)?$/ });
+    await serum.fill("1");
+    await urine.fill("0");
+    await expect(urineChecked).not.toBeChecked();
+    await expect(dialog.getByText("stickers for each tube")).toHaveCount(0);
+
+    await urineChecked.check();
+    await expect(urine).toHaveValue("1");
+    await urine.fill("");
+    await expect(dialog.getByText("stickers for each tube")).toBeVisible();
+    await expect(printButton).toBeDisabled();
+    await urine.fill("0");
+    await serum.fill("0");
+    await expect(printButton).toBeDisabled();
+    await serum.fill("1");
+
+    const printsBySuffix = async () =>
+      (
+        await query(
+          `SELECT t.suffix, count(*)::int AS prints FROM lab_label_prints p
+             JOIN giniflow_lab_samples s ON s.id = p.sample_id
+             JOIN lab_sample_types t ON t.id = s.sample_type_id
+            WHERE s.lab_order_id = $1 GROUP BY t.suffix`,
+          [ids.order],
+        )
+      ).rows.reduce((all, row) => ({ ...all, [row.suffix]: row.prints }), {});
+    const before = await printsBySuffix();
+    await dialog.getByRole("button", { name: "Print 1 label", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    expect(await printsBySuffix()).toEqual({ ...before, S: before.S + 1 });
+  });
 });

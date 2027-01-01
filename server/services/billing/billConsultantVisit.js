@@ -2,8 +2,9 @@ import pool from "../../config/db.js";
 import { canBecomeLabOnly, changeToLabOnlyIn } from "../giniflow/labOnlyChange.js";
 import { seeBothIn } from "../giniflow/consultChoice.js";
 import { moveVisitToConsultantIn } from "../giniflow/reassign.js";
-import { syncConsultsSafely } from "../giniflow/visitConsults.js";
+import { paidForOtherSide, syncConsultsSafely } from "../giniflow/visitConsults.js";
 import { hospitalAdmin } from "./billConsultant.js";
+import { showToPaidDoctors } from "./billedConsult.js";
 import { saveEdit } from "./billEdit.js";
 import { announceRequest } from "./billingRequests.js";
 import {
@@ -24,8 +25,11 @@ async function lockVisitOfBill(client, billId) {
   );
 }
 
-async function visitFollowsBill(client, visitId, consultantId, ctx) {
+async function visitFollowsBill(client, bill, consultantId, ctx) {
+  const visitId = bill.visit_id;
   if (consultantId !== (await hospitalAdmin(client))?.id) {
+    if (await paidForOtherSide(client, { visitId, doctorId: consultantId, billId: bill.id }))
+      return { visit_moved: false, visit_lab_only: false, visit_adds_doctor: true };
     const moved = await moveVisitToConsultantIn(client, visitId, consultantId, ctx);
     await closeChangeBilledIn(client, visitId, consultantId, ctx);
     return { visit_moved: moved, visit_lab_only: false };
@@ -55,7 +59,7 @@ async function changeLines(billId, ctx, db, change) {
     const picked = (await consultantFromLines(client, billId, ctx)) ?? changed;
     if (!picked.visit_id || picked.editing || !picked.consultant || picked.consultant.tests_only)
       return { ...changed, ...picked };
-    const visit = await visitFollowsBill(client, picked.visit_id, picked.consultant.id, {
+    const visit = await visitFollowsBill(client, picked, picked.consultant.id, {
       ...ctx,
       feesOnBill: true,
     });
@@ -106,7 +110,7 @@ export async function changeBillConsultant(billId, input, ctx, db = pool) {
     const changed = await setConsultant(billId, input, ctx, client);
     const follows = changed.visit_id && !changed.editing && !changed.consultant?.tests_only;
     const visit = follows
-      ? await visitFollowsBill(client, changed.visit_id, Number(input.consultant_id), ctx)
+      ? await visitFollowsBill(client, changed, Number(input.consultant_id), ctx)
       : STAYS;
     return { ...changed, ...visit };
   }, db);
@@ -125,9 +129,10 @@ export async function saveBillEdit(billId, input, ctx, db = pool) {
     const feesOnBill = (await consultantsOnBill(client, billId)).length > 1;
     const visit =
       consultantId && saved.visit_id
-        ? await visitFollowsBill(client, saved.visit_id, consultantId, { ...ctx, feesOnBill })
+        ? await visitFollowsBill(client, saved, consultantId, { ...ctx, feesOnBill })
         : STAYS;
-    const both = saved.visit_id ? await visitSeesBoth(client, saved, ctx) : false;
+    const sentToBoth = saved.visit_id ? await visitSeesBoth(client, saved, ctx) : false;
+    const both = (await showToPaidDoctors(client, saved, ctx)) || sentToBoth;
     return { ...saved, ...visit, visit_both: both };
   }, db);
   await announceRequest("created", bill.refund_request?.id, db);

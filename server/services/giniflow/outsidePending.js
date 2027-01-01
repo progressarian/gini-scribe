@@ -1,5 +1,6 @@
 import { labOrderMarks } from "./labOrderMarks.js";
 import { patientAgeSql } from "../patientAgeSql.js";
+import { CASE_REFERRER_SQL, REFERRER_NAME_SQL, referrerLabel } from "../lab/labReferrer.js";
 import pool from "../../config/db.js";
 import { LAB_SIDE } from "../../../shared/labRoute.js";
 import { SENT_OUTSIDE, UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
@@ -59,7 +60,8 @@ const PENDING_CTE = `
            o.created_at AS created,
            FALSE AS partial,
            ${ORDER_TESTS_SQL} AS test_list,
-           ${ORDER_REPORTS_SQL} AS reports
+           ${ORDER_REPORTS_SQL} AS reports,
+           ${REFERRER_NAME_SQL("o.ordered_by", "v")} AS referred_by
       FROM giniflow_lab_orders o
       JOIN giniflow_visits v ON v.id = o.visit_id
       JOIN patients p ON p.id = v.patient_id
@@ -91,7 +93,8 @@ const PENDING_CTE = `
                AND e.status = 'sample_collected'),
            part.sent_at, COALESCE(sender.short_name, sender.name), part.uploaded_at,
            COALESCE(adder.short_name, adder.name),
-           added.document_id, o.created_at, TRUE, ${ORDER_TESTS_SQL}, ${ORDER_REPORTS_SQL}
+           added.document_id, o.created_at, TRUE, ${ORDER_TESTS_SQL}, ${ORDER_REPORTS_SQL},
+           ${REFERRER_NAME_SQL("o.ordered_by", "v")}
       FROM giniflow_lab_orders o
       JOIN LATERAL (
         SELECT array_agg(t.test_name ORDER BY t.test_name) AS tests,
@@ -138,7 +141,8 @@ const PENDING_CTE = `
            NULL::json,
            (SELECT count(*)::int FROM documents d
              WHERE d.patient_id = pt.id AND COALESCE(d.lab_side, 'outside') = 'outside'
-               AND (d.storage_path = lc.pdf_storage_path OR d.notes = 'lab_case:' || lc.case_no))
+               AND (d.storage_path = lc.pdf_storage_path OR d.notes = 'lab_case:' || lc.case_no)),
+           ${CASE_REFERRER_SQL("COALESCE(lc.raw_detail_json, lc.raw_list_json)")}
       FROM lab_cases lc
       ${CASE_PATIENT_JOIN}
       LEFT JOIN patients pt ON pt.id = COALESCE(lc.patient_id, uid.id)
@@ -163,7 +167,7 @@ const PENDING_SQL = `
          (${IST_TODAY} - visit_date)::int AS days_waiting,
          patient_id, name, file_no, age, sex, phone, tests,
          collected_at, sent_at, sent_by, uploaded_at, uploaded_by, doc_id, created,
-         partial, test_list, reports
+         partial, test_list, reports, referred_by
     FROM pending`;
 
 async function withMarks(db, rows) {
@@ -272,6 +276,7 @@ const shape = (row) => ({
   testList:
     row.test_list || (row.tests || []).map((name) => ({ id: name, name, side: LAB_SIDE.OUTSIDE })),
   reports: row.reports,
+  referredBy: referrerLabel(row.referred_by) || null,
 });
 
 export async function listOutsidePending(

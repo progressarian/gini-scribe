@@ -1,4 +1,5 @@
 import { patientAgeSql } from "../patientAgeSql.js";
+import { REFERRER_NAME_SQL, referrerLabel } from "../lab/labReferrer.js";
 import pool from "../../config/db.js";
 import { linesForOrder } from "../billing/visitLines.js";
 import { writeAudit } from "../billing/audit.js";
@@ -85,6 +86,7 @@ export async function listCancelled(station, db = pool) {
             min(c.restored_at) AS restored_at, min(rd.name) AS restored_by,
             p.id AS patient_id, p.name AS patient_name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
             v.current_status,
+            min(${REFERRER_NAME_SQL("(c.snapshot -> 'order' ->> 'ordered_by')::int", "v")}) AS referred_by,
             min(${LISTED_WHY_NOT_SQL}) AS why_not,
             EXISTS (SELECT 1 FROM giniflow_lab_orders lo WHERE lo.id = c.order_id
                        AND c.restored_at IS NOT NULL
@@ -124,6 +126,7 @@ export async function listCancelled(station, db = pool) {
     restoredAt: row.restored_at,
     restoredBy: row.restored_by,
     reported: row.reported,
+    referredBy: referrerLabel(row.referred_by) || null,
     patient: {
       id: row.patient_id,
       name: row.patient_name,

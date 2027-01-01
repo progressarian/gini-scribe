@@ -32,6 +32,10 @@ const validCopies = (value) => {
   return Number.isInteger(n) && n >= LABEL_LIMITS.STICKERS.min && n <= LABEL_LIMITS.STICKERS.max;
 };
 
+const isSkipped = (copies) => copies !== "" && Number(copies) === 0;
+
+const willPrint = (choice) => Boolean(choice?.print) && !isSkipped(choice.copies);
+
 const typeLabel = (type) => `${type.name} (${type.suffix})`;
 
 function PlaceTest({ test, options, placeholder, rememberLabel, onPlace, busy }) {
@@ -109,7 +113,14 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
   }, []);
 
   const set = (id, patch) => setChoices({ ...choices, [id]: { ...choices[id], ...patch } });
-  const chosen = (plan?.samples || []).filter((s) => choices[s.id]?.print);
+  const togglePrint = (sample, on) =>
+    set(sample.id, {
+      print: on,
+      ...(on && isSkipped(choices[sample.id].copies)
+        ? { copies: String(sample.stickerCount) }
+        : {}),
+    });
+  const chosen = (plan?.samples || []).filter((s) => willPrint(choices[s.id]));
   const badCopies = chosen.some((s) => !validCopies(choices[s.id].copies));
   const stickers = chosen.reduce((sum, s) => sum + Number(choices[s.id].copies || 0), 0);
 
@@ -233,12 +244,12 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
           </thead>
           <tbody>
             {plan.samples.map((s) => (
-              <tr key={s.id} className={choices[s.id]?.print ? undefined : "is-off"}>
+              <tr key={s.id} className={willPrint(choices[s.id]) ? undefined : "is-off"}>
                 <td>
                   <Checkbox
                     aria-label={`Print ${s.sampleType.name}`}
-                    checked={Boolean(choices[s.id]?.print)}
-                    onChange={(on) => set(s.id, { print: on })}
+                    checked={willPrint(choices[s.id])}
+                    onChange={(on) => togglePrint(s, on)}
                   />
                 </td>
                 <th scope="row" className="lbl-print__sample">
@@ -268,7 +279,7 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
                     aria-label={`Stickers for ${s.sampleType.name}`}
                     inputMode="numeric"
                     maxLength={2}
-                    aria-invalid={choices[s.id]?.print && !validCopies(choices[s.id]?.copies)}
+                    aria-invalid={willPrint(choices[s.id]) && !validCopies(choices[s.id].copies)}
                     value={choices[s.id]?.copies ?? ""}
                     onChange={(e) => set(s.id, { copies: e.target.value.replace(/\D/g, "") })}
                   />
@@ -283,7 +294,7 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
       {badCopies ? (
         <p className="bill-dialog__error">
           Enter {LABEL_LIMITS.STICKERS.min} to {LABEL_LIMITS.STICKERS.max} stickers for each tube
-          you print.
+          you print, or 0 for a tube you do not need yet.
         </p>
       ) : null}
       {plan.unassigned.length ? (

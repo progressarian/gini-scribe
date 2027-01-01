@@ -55,7 +55,18 @@ async function lockFinished(client, visitId) {
     : null;
 }
 
-async function finishedSide(client, visit, pair) {
+const ROOM_OF = { chief: "with_sd", sd: "with_doctor" };
+
+async function beenInRoom(client, visitId, side) {
+  const { rows } = await client.query(
+    `SELECT EXISTS (SELECT 1 FROM giniflow_visit_events
+                     WHERE visit_id = $1 AND status = $2) AS been`,
+    [visitId, ROOM_OF[side]],
+  );
+  return rows[0].been;
+}
+
+async function finishedSide(client, visitId, visit, pair) {
   const { rows } = await client.query(
     `SELECT id, status FROM appointments WHERE id = ANY($1::int[])`,
     [[pair.chief_appointment_id, pair.sd_appointment_id]],
@@ -66,7 +77,12 @@ async function finishedSide(client, visit, pair) {
       ? pair[`${side}_id`] === visit.doctor_id
       : SEEN_IN_HEALTHRAY.includes(booking(side)),
   );
-  return finished && ARRIVED.includes(booking(otherSide(finished))) ? finished : null;
+  if (!finished) return null;
+  const other = otherSide(finished);
+  const waiting = pair[`${other}_appointment_id`]
+    ? ARRIVED.includes(booking(other))
+    : !(await beenInRoom(client, visitId, other));
+  return waiting ? finished : null;
 }
 
 async function reopenStops(client, visitId, side, leftAlready) {
@@ -90,7 +106,7 @@ async function reopenStops(client, visitId, side, leftAlready) {
 async function bringBack(client, visitId) {
   const visit = await lockFinished(client, visitId);
   const pair = visit && (await consultPair(client, visitId));
-  const side = pair && (await finishedSide(client, visit, pair));
+  const side = pair && (await finishedSide(client, visitId, visit, pair));
   if (!side) return false;
 
   await openConsults(client, visitId, pair);

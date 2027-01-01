@@ -52,6 +52,8 @@ const ACTION_ICONS = {
   report_uploaded: Check,
 };
 
+export const refByText = (row) => (row.referredBy ? `Ref by ${row.referredBy}` : null);
+
 export const actionIcon = (action) => ACTION_ICONS[action] || Check;
 
 export const VIEW_ICONS = {

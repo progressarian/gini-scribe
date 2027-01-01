@@ -272,6 +272,7 @@ import {
   startWorkup,
   prepareWorkup,
   holdForFirstWriter,
+  chiefDraftAccess,
   savePlan,
   saveWorkupDraft,
   addProposal,
@@ -349,7 +350,7 @@ import {
   cancelEdit,
   saveEdit,
   editingVisitOf,
-  editingRowOf,
+  visitOfRxItem,
   editState,
   saveEditNextVisit,
 } from "../services/giniflow/consultEdit.js";
@@ -3896,24 +3897,67 @@ router.post(
   },
 );
 
-const requireMoEditingRow = async (req, res, next) => {
+const requireMoRxWrite = (visitOf) => async (req, res, next) => {
+  if (overridesOwnership(req)) return next();
   try {
-    const editingBy = await editingRowOf(req.params.itemId);
-    if (editingBy === undefined) return res.status(404).json({ error: "Draft row not found" });
+    const visitId = await visitOf(req);
+    if (!visitId) return res.status(404).json({ error: "Draft row not found" });
     const me = req.doctor?.doctor_id ?? null;
-    if (overridesOwnership(req) || (editingBy != null && editingBy === me)) return next();
-    return res.status(403).json({
-      error: "Press Edit medicines first — rows can be changed here only while you edit",
-    });
+    if (me != null && (await editingVisitOf(visitId)) === me) return next();
+    const draft = await chiefDraftAccess(visitId, roomDoctorId(req));
+    if (!draft.open)
+      return res.status(403).json({
+        error:
+          "Press Edit medicines first — this prescription can be changed here only while you edit",
+      });
+    if (!hasCapability(req.doctor, CAP.GINIFLOW_STATION_DOCTOR))
+      return res.status(403).json({
+        error: "Only the doctor or their prescription MO can change medicines on this prescription",
+      });
+    if (draft.readOnly && !(req.rxMoId && !draft.twoConsults))
+      return res.status(403).json({
+        error: `${draft.ownerName || "Another consultant"} is assigned to this patient — you have read-only access`,
+        readOnly: true,
+      });
+    next();
   } catch (e) {
-    handleError(res, e, "Gini Flow MO edit row");
+    handleError(res, e, "Gini Flow MO prescription access");
   }
 };
+const requireMoRxRow = requireMoRxWrite((req) => visitOfRxItem(req.params.itemId));
+const requireMoRxVisit = requireMoRxWrite((req) => req.params.visitId);
+
+router.post(
+  "/giniflow/stations/mo/:visitId/prescription/parse",
+  moGate,
+  validate(giniflowRxPasteSchema),
+  async (req, res) => {
+    try {
+      res.json(await parsePaste(req.params.visitId, req.body.text));
+    } catch (e) {
+      doctorError(res, e, "Gini Flow MO prescription paste");
+    }
+  },
+);
+
+router.post(
+  "/giniflow/stations/mo/prescription/items/:itemId/decide",
+  moGate,
+  requireMoRxRow,
+  validate(giniflowRxDecisionSchema),
+  async (req, res) => {
+    try {
+      res.json(await decideItem(req.params.itemId, req.body, req.doctor?.doctor_id ?? null));
+    } catch (e) {
+      doctorError(res, e, "Gini Flow MO decide proposal");
+    }
+  },
+);
 
 router.patch(
   "/giniflow/stations/mo/prescription/items/:itemId",
   moGate,
-  requireMoEditingRow,
+  requireMoRxRow,
   validate(giniflowRxItemPatchSchema, GINIFLOW_RX_LABELS),
   async (req, res) => {
     try {
@@ -3932,7 +3976,7 @@ router.patch(
 router.delete(
   "/giniflow/stations/mo/prescription/items/:itemId",
   moGate,
-  requireMoEditingRow,
+  requireMoRxRow,
   async (req, res) => {
     try {
       res.json(await removeItem(req.params.itemId));
@@ -3945,7 +3989,7 @@ router.delete(
 router.delete(
   "/giniflow/stations/mo/prescription/items/:itemId/permanent",
   moGate,
-  requireMoEditingRow,
+  requireMoRxRow,
   async (req, res) => {
     try {
       res.json(await deleteItemPermanently(req.params.itemId, req.doctor?.doctor_id ?? null));
@@ -3958,7 +4002,7 @@ router.delete(
 router.post(
   "/giniflow/stations/mo/prescription/items/:itemId/pause",
   moGate,
-  requireMoEditingRow,
+  requireMoRxRow,
   validate(giniflowRxPauseSchema),
   async (req, res) => {
     try {
@@ -3972,7 +4016,7 @@ router.post(
 router.post(
   "/giniflow/stations/mo/prescription/items/:itemId/resume",
   moGate,
-  requireMoEditingRow,
+  requireMoRxRow,
   async (req, res) => {
     try {
       res.json(await resumeItem(req.params.itemId));
@@ -3985,7 +4029,7 @@ router.post(
 router.post(
   "/giniflow/stations/mo/prescription/items/:itemId/stop",
   moGate,
-  requireMoEditingRow,
+  requireMoRxRow,
   validate(giniflowRxStopSchema),
   async (req, res) => {
     try {
@@ -3999,7 +4043,7 @@ router.post(
 router.post(
   "/giniflow/stations/mo/prescription/items/:itemId/move",
   moGate,
-  requireMoEditingRow,
+  requireMoRxRow,
   validate(giniflowRxMoveSchema),
   async (req, res) => {
     try {
@@ -4010,26 +4054,10 @@ router.post(
   },
 );
 
-const requireMoEditingVisit = async (req, res, next) => {
-  try {
-    const me = req.doctor?.doctor_id ?? null;
-    if (
-      overridesOwnership(req) ||
-      (me != null && (await editingVisitOf(req.params.visitId)) === me)
-    )
-      return next();
-    return res.status(403).json({
-      error: "Press Edit medicines first — the order can be changed here only while you edit",
-    });
-  } catch (e) {
-    handleError(res, e, "Gini Flow MO edit order");
-  }
-};
-
 router.post(
   "/giniflow/stations/mo/:visitId/prescription/order/reset",
   moGate,
-  requireMoEditingVisit,
+  requireMoRxVisit,
   async (req, res) => {
     try {
       res.json(await resetRxOrder(req.params.visitId));

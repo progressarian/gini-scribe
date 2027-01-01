@@ -31,7 +31,7 @@ import "./labDialogs.css";
 import LabSection, { LabEmpty } from "./LabSection";
 import { FilterTiles } from "./LabStageTiles";
 import { PatientRow, RefundedNotice, SampleNumber, Tests, WaitLine } from "./LabCards";
-import { countOf } from "./labDisplay";
+import { countOf, refByText } from "./labDisplay";
 import { TEST_PILL } from "../../../../shared/labTestStates.js";
 import TextArea from "../../ui/TextArea.jsx";
 import { formatDateTime, formatDate } from "../../../../shared/dateFormat.js";
@@ -115,7 +115,7 @@ function PendingRow({ row, busy, canSend, canRemove, onReports, onSwitchLab, onS
     <PatientRow
       row={{ ...row.patient, patientId: row.patient.id }}
       tags={<SampleNumber row={row} />}
-      meta={[`Visit ${day(row.visitDate)}`, statusNote(row)]}
+      meta={[refByText(row), `Visit ${day(row.visitDate)}`, statusNote(row)]}
       side={
         <>
           <span className={`sp ${STATUS_PILL[row.status]}`}>{STATUS_TEXT[row.status]}</span>

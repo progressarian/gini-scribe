@@ -99,10 +99,10 @@ export const useSeedDraft = (visitId) =>
 // Reads a pasted prescription. Deliberately NOT a draft mutation: it writes
 // nothing, so there is no cache to invalidate — the rows it returns live in the
 // panel until the consultant presses Add.
-export const useParsePaste = (visitId) =>
+export const useParsePaste = (visitId, station = "doctor") =>
   useMutation({
     mutationFn: async (text) =>
-      (await api.post(`${base(visitId)}/prescription/parse`, { text })).data,
+      (await api.post(`${base(visitId, station)}/prescription/parse`, { text })).data,
   });
 
 export const useAddItem = (visitId, station = "doctor") =>
@@ -121,12 +121,12 @@ export const useUpdateItem = (visitId, station = "doctor") =>
 
 // Approve or Reject a proposed row. Adjust is not here: editing the row through
 // `useUpdateItem` IS the adjust decision (addendum v1.1 §3).
-export const useDecideItem = (visitId) =>
+export const useDecideItem = (visitId, station = "doctor") =>
   useDraftMutation(
     visitId,
     async ({ itemId, status, note }) =>
       (
-        await api.post(`/api/giniflow/stations/doctor/prescription/items/${itemId}/decide`, {
+        await api.post(`/api/giniflow/stations/${station}/prescription/items/${itemId}/decide`, {
           status,
           note,
         })

@@ -919,12 +919,11 @@ export default function RxSection({
   flushRef,
 }) {
   const proposing = station === "mo" && !amending;
-  const rowStation = station === "mo" && amending ? "mo" : "doctor";
   const { data, isLoading } = usePrescription(visitId, station);
   const add = useAddItem(visitId, station);
   const addSending = useRef(false);
-  const update = useUpdateItem(visitId, rowStation);
-  const deleteForever = useDeleteItemPermanently(visitId, rowStation);
+  const update = useUpdateItem(visitId, station);
+  const deleteForever = useDeleteItemPermanently(visitId, station);
   const [deleting, setDeleting] = useState(null);
   const [deleteHoldFor, setDeleteHoldFor] = useState("2");
   const [deleteHoldReason, setDeleteHoldReason] = useState("");
@@ -948,7 +947,7 @@ export default function RxSection({
     setHoldOnly(mode === "hold");
     setDeleting(item);
   };
-  const decide = useDecideItem(visitId);
+  const decide = useDecideItem(visitId, station);
   const [rejecting, setRejecting] = useState(null);
   const [rejectNote, setRejectNote] = useState("");
   const rejectMedicine = () =>
@@ -960,14 +959,14 @@ export default function RxSection({
   const [pasteResult, setPasteResult] = useState(null);
   const [pasteError, setPasteError] = useState(null);
   const [pasteAdding, setPasteAdding] = useState(false);
-  const parsePaste = useParsePaste(visitId);
-  const pause = usePauseItem(visitId, rowStation);
-  const resume = useResumeItem(visitId, rowStation);
-  const stop = useStopItem(visitId, rowStation);
-  const move = useMoveItem(visitId, rowStation);
+  const parsePaste = useParsePaste(visitId, station);
+  const pause = usePauseItem(visitId, station);
+  const resume = useResumeItem(visitId, station);
+  const stop = useStopItem(visitId, station);
+  const move = useMoveItem(visitId, station);
   const [droppedOrder, setDroppedOrder] = useState(null);
   useEffect(() => setDroppedOrder(null), [data]);
-  const resetOrder = useResetRxOrder(visitId, rowStation);
+  const resetOrder = useResetRxOrder(visitId, station);
   const [editing, setEditing] = useState(null);
   const [adding, setAdding] = useState(false);
   const [spoken, setSpoken] = useState("");

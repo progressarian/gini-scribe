@@ -715,6 +715,28 @@ export async function prepareWorkup(visitId, actorId = null, db = pool) {
   }
 }
 
+export async function chiefDraftAccess(visitId, doctorId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT v.current_status, v.assigned_doctor_id, COALESCE(d.short_name, d.name) AS doctor_name
+       FROM giniflow_visits v
+       LEFT JOIN doctors d ON d.id = v.assigned_doctor_id
+      WHERE v.id = $1`,
+    [visitId],
+  );
+  if (!rows.length) return { open: false };
+  const pair = await consultsOf(db, visitId);
+  const owner = pair?.chief ?? {
+    doctor_id: rows[0].assigned_doctor_id,
+    doctor_name: rows[0].doctor_name,
+  };
+  return {
+    open: chiefMayWork(rows[0].current_status, pair),
+    twoConsults: !!pair,
+    readOnly: !!owner.doctor_id && !!doctorId && owner.doctor_id !== doctorId,
+    ownerName: owner.doctor_name,
+  };
+}
+
 export async function holdForFirstWriter(visitId, actorId, db = pool) {
   if (!actorId) return;
   await db.query(

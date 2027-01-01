@@ -87,6 +87,11 @@ async function skipChiefStepsIn(client, visit) {
 async function reassignInPair(client, visit, pair, to, ctx) {
   const inPair = [pair.chief_id, pair.sd_id].includes(to.id);
   if (!inPair) {
+    if (!pair.sd_appointment_id)
+      throw httpError(
+        409,
+        `${pair.sd_name}'s consultation is already paid today — change the consultant on that bill instead`,
+      );
     await refuseFinished(client, visit.id, pair.sd_appointment_id);
     if (to.chief_step)
       throw httpError(409, `This patient is already booked with ${pair.chief_name} today`);

@@ -466,9 +466,9 @@ export async function editingVisitOf(visitId, db = pool) {
   return rows[0]?.editing_by ?? null;
 }
 
-export async function editingRowOf(itemId, db = pool) {
+export async function visitOfRxItem(itemId, db = pool) {
   const { rows } = await db.query(`SELECT visit_id FROM giniflow_rx_items WHERE id = $1`, [itemId]);
-  return rows.length ? editingVisitOf(rows[0].visit_id, db) : undefined;
+  return rows[0]?.visit_id ?? null;
 }
 
 export async function editState(visitId, { actorId = null, isAdmin = false } = {}, db = pool) {

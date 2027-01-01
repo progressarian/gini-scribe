@@ -390,9 +390,9 @@ test.describe.serial("G186 lab tests paid on a consultation visit reach the lab"
         { actorId: USERS.admin.id, role: "admin" },
         db,
       );
-    expect((await moneyOf(visit)).map((o) => o.state).sort()).toEqual(["paid", "pending"]);
+    expect((await moneyOf(visit)).map((o) => o.state)).toEqual(["paid"]);
     await orderPaidLabTests(visit, desk, db);
-    expect((await moneyOf(visit)).map((o) => o.state).sort()).toEqual(["paid", "pending"]);
+    expect((await moneyOf(visit)).map((o) => o.state)).toEqual(["paid"]);
   });
 
   test("6g. a claimed bill splits its claim over both entries", async () => {

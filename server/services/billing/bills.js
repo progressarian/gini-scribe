@@ -18,7 +18,7 @@ import {
 import { normalizeGender, resolveCategoryFor } from "./categoryResolver.js";
 import { testsAfterConsult } from "./afterConsult.js";
 import { teamNotesOnBill } from "../giniflow/orderNotes.js";
-import { addBilledConsult } from "./billedConsult.js";
+import { addBilledConsult, showToPaidDoctors } from "./billedConsult.js";
 import { cghsSubForReferral, startingCghsSub } from "../../../shared/cghsSubCategory.js";
 import { HOME_COLLECTION_CODE } from "../../../shared/billingVocab.js";
 import { columnReady } from "../slots/readiness.js";
@@ -2727,6 +2727,7 @@ export async function finaliseBill(billId, input, ctx, db = pool) {
     await settleTestOrders(client, rows[0], ctx);
     await syncLabSteps(client, rows[0].visit_id);
     await addBilledConsult(client, rows[0], ctx);
+    await showToPaidDoctors(client, rows[0], ctx);
     if (later) await tickBillingStep(client, rows[0]);
     await writeAudit(client, {
       entity: SPEC.table,

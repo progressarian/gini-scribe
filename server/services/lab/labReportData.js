@@ -1,9 +1,8 @@
 import { patientAgeSql } from "../patientAgeSql.js";
 import crypto from "node:crypto";
 import pool from "../../config/db.js";
-import { REFERRER_NAME_SQL } from "./labReferrer.js";
+import { REFERRER_NAME_SQL, referrerLabel } from "./labReferrer.js";
 import { flagForRange } from "../../utils/labFlag.js";
-import { doctorLabel, LAB_ONLY_LABEL } from "../../../shared/labOnly.js";
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 
@@ -16,12 +15,7 @@ const ageSexText = (age, sex) => {
   return [ageText, sexText].filter(Boolean).join(" / ");
 };
 
-const doctorText = (name) => {
-  const clean = doctorLabel(String(name || "").trim());
-  if (!clean) return "";
-  if (clean === LAB_ONLY_LABEL) return clean.toUpperCase();
-  return (/^dr\.?\s/i.test(clean) ? clean : `Dr. ${clean}`).toUpperCase();
-};
+const doctorText = (name) => referrerLabel(name).toUpperCase();
 
 const detailsOf = (row) => ({
   caseNo: row.case_no || "",
@@ -99,7 +93,7 @@ export async function orderReportData(orderId, db = pool) {
               AND o.sample_status <> 'cancelled' AS issuable,
             v.visit_date::text AS report_date,
             o.created_at AS registered_at,
-            ${REFERRER_NAME_SQL("o", "v")} AS doctor_name,
+            ${REFERRER_NAME_SQL("o.ordered_by", "v")} AS doctor_name,
             (SELECT min(e.occurred_at) FROM giniflow_lab_order_events e
               WHERE e.lab_order_id = o.id AND e.status = 'sample_collected') AS collected_at,
             (SELECT min(e.occurred_at) FROM giniflow_lab_order_events e
