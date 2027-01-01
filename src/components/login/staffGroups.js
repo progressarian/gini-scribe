@@ -22,6 +22,7 @@ const ROLE_GROUPS = [
   { roles: ["reception_admin"], label: "Reception Admin" },
   { roles: ["obt"], label: "OBT Team" },
   { roles: ["auditor"], label: "Auditors" },
+  { roles: ["queue_display"], label: "Queue Screen" },
   { roles: ["head_of_growth", "growth_manager", "growth_executive"], label: "Growth" },
 ];
 

@@ -180,6 +180,8 @@ export const PAGE_CAPABILITIES = {
   "/crm/progress": CAP.CRM_ACCESS,
   "/flow/admin": CAP.ADMIN,
   "/care-followups": CAP.CARE_FOLLOWUPS,
+  "/queue-screen": CAP.QUEUE_SCREEN_VIEW,
+  "/queue-screen/manage": CAP.QUEUE_SCREEN_MANAGE,
 };
 
 export const ROLE_NAV_ALLOWLIST = {
@@ -215,6 +217,7 @@ export const ROLE_NAV_ALLOWLIST = {
   [ROLES.GROWTH_MANAGER]: ["/crm/home", "/crm/progress"],
   [ROLES.HEAD_OF_GROWTH]: ["/crm/home", "/crm/progress", "/crm/import"],
   [ROLES.AUDITOR]: ["/billing/audit"],
+  [ROLES.QUEUE_DISPLAY]: ["/queue-screen"],
 };
 
 const STATION_ROLE_HIDDEN_NAV = [
@@ -275,6 +278,7 @@ export const ROLE_HOME = {
   [ROLES.GROWTH_MANAGER]: "/crm/home",
   [ROLES.HEAD_OF_GROWTH]: "/crm/home",
   [ROLES.AUDITOR]: "/billing/audit",
+  [ROLES.QUEUE_DISPLAY]: "/queue-screen",
 };
 
 const ROLE_LANDING = {

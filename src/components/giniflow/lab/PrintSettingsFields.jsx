@@ -15,7 +15,7 @@ const PAGE_BREAKS = [
   { value: true, label: "Each test on a new page" },
 ];
 
-const OPTIONS = [
+const DEFAULT_OPTIONS = [
   { key: "letterhead", label: "Letter head" },
   { key: "pageNumbers", label: "Page no." },
   { key: "finalBy", label: "Final by" },
@@ -24,6 +24,12 @@ const OPTIONS = [
   { key: "qr", label: "QR code" },
   { key: "signature", label: "Signature" },
   { key: "signedBy", label: "Signed by name and text" },
+];
+
+export const PRINT_WINDOW_OPTIONS = [
+  ...DEFAULT_OPTIONS,
+  { key: "subcategories", label: "Sub category names" },
+  { key: "subcategoryLines", label: "Line below sub category" },
 ];
 
 export function PrintSelect({ label, ...dropdown }) {
@@ -47,7 +53,12 @@ export function PageBreakField({ settings, onChange }) {
   );
 }
 
-export default function PrintSettingsFields({ settings, onChange, off = {} }) {
+export default function PrintSettingsFields({
+  settings,
+  onChange,
+  off = {},
+  options = DEFAULT_OPTIONS,
+}) {
   return (
     <>
       <PrintSelect
@@ -57,7 +68,7 @@ export default function PrintSettingsFields({ settings, onChange, off = {} }) {
         onChange={(fontSize) => onChange({ fontSize })}
       />
       <div className="psf__checks">
-        {OPTIONS.map(({ key, label }) => (
+        {options.map(({ key, label }) => (
           <label key={key} className={off[key] ? "is-off" : undefined}>
             <Checkbox
               checked={!off[key] && settings[key]}

@@ -225,6 +225,7 @@ const ROUTE_CAPABILITIES = [
   ],
   ["/api/giniflow/stations", CAP.GINIFLOW_VIEW],
   ["/api/giniflow", CAP.GINIFLOW_VIEW],
+  ["/api/queue-screen", CAP.QUEUE_SCREEN_VIEW],
   ["/api/obt-dashboard", CAP.OBT_OPS],
   ["/api/diabetes-champions", CAP.RECEPTION_OPS],
   // The registration doctor picker. Listed before /api/crm so the growth CRM's

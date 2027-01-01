@@ -170,6 +170,12 @@ export default function LabReportBodyForm({
             { key: "boldAbnormalName", label: "Bold parameter name on high and low" },
             { key: "centerName", label: "Test name in the centre" },
             { key: "lineBelowReport", label: "Line below each test" },
+            { key: "showSubcategories", label: "Sub category names" },
+            {
+              key: "lineBelowSubcategory",
+              label: "Line below each sub category",
+              disabled: !results.showSubcategories,
+            },
             { key: "newPagePerPanel", label: "Start each test on a new page" },
           ]}
         />

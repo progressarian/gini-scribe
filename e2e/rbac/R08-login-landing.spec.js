@@ -49,6 +49,18 @@ test.describe("R08 login landing page", () => {
     });
   }
 
+  test("queue_display opens the queue screen after login, without the app menu", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await signIn(page, USERS.queue_display);
+    await expect(page.getByRole("region", { name: "Waiting patients" })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page).toHaveURL(/\/queue-screen$/);
+    await expect(page.locator(".app .header")).toHaveCount(0);
+  });
+
   test("the next person on a shared computer gets their own page", async ({ page }) => {
     await page.goto("/login");
     await signIn(page, USERS.reception);

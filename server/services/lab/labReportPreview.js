@@ -3,6 +3,11 @@ import { normalizeLabReportLayout } from "../../../shared/labReportLayout.js";
 import { renderLabReportPdf } from "./labReportLayout.js";
 import { labReportImages } from "./labReportSettings.js";
 
+const chemistry = (title) => [{ category: true, department: "Biochemistry", title }];
+const SUGAR = chemistry("Blood Sugar");
+const KIDNEY = chemistry("Renal Function Test (RFT)");
+const CREATININE = [...KIDNEY, { category: false, department: null, title: "SERUM CREATININE" }];
+
 const SAMPLE = {
   patient: {
     name: "SAMPLE PATIENT",
@@ -40,6 +45,14 @@ const SAMPLE = {
         { name: "HDL cholesterol", result: "36", unit: "mg/dL", refRange: "> 40", flag: "L" },
         { name: "LDL cholesterol", result: "98", unit: "mg/dL", refRange: "< 100", flag: "" },
       ],
+    },
+    {
+      groupName: "General Health Check-up",
+      rows: [
+        { name: "Fasting sugar", result: "92", unit: "mg/dL", refRange: "70 - 110", flag: "" },
+        { name: "Uric acid", result: "6", unit: "mg/dL", refRange: "3.5 - 7.3", flag: "" },
+        { name: "Creatinine", result: "1.4", unit: "mg/dL", refRange: "0.7 - 1.2", flag: "H" },
+      ].map((row, place) => ({ ...row, place, headings: [SUGAR, KIDNEY, CREATININE][place] })),
     },
   ],
 };

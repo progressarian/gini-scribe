@@ -102,14 +102,16 @@ test.describe.serial("P4C-76 a test moved out of the lab in Services", () => {
     const paidOrder = await order(paid.visit, both);
     const paidBill = (await raise(paid.visit, paidOrder, names)).bill_id;
     const pay = async (billId, final) => {
-      let bill = await bills.readBill(billId, db);
-      if (final) bill = await bills.finaliseBill(billId, { version: bill.version }, desk, db);
+      const bill = await bills.readBill(billId, db);
       await payments.takePayments(
         billId,
-        { version: bill.version, payments: [{ mode: "cash", amount: bill.totals.payable / 100 }] },
+        { version: bill.version, mode: "cash", amount: bill.totals.payable / 100 },
         desk,
         db,
       );
+      if (!final) return;
+      const { version, status } = await bills.readBill(billId, db);
+      if (status === "draft") await bills.finaliseBill(billId, { version }, desk, db);
     };
     await pay(paidBill, true);
 

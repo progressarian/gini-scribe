@@ -38,6 +38,7 @@ import { TEAM_NOTE_MAX } from "../../shared/testOrderNote.js";
 import { TEST_URGENCY_VALUES } from "../../shared/testUrgency.js";
 import { HOME_NOTE_MAX } from "../../shared/homeCollectors.js";
 import { TOKEN_MAX, TOKEN_MIN } from "../../shared/giniflowTokens.js";
+import { QUEUE_STAGES } from "../../shared/chiefQueue.js";
 import { UPI_APPS } from "../../shared/billingVocab.js";
 import { RX_FOLLOWUP_ACTIONS, RX_FOLLOWUP_RESOLVES } from "../../shared/rxFollowups.js";
 import { HOLD_DECISIONS, HOLD_NOTE_MAX, HOLD_NOTE_MIN } from "../../shared/coordinatorHold.js";
@@ -1198,6 +1199,8 @@ export const labPrintSettingsSchema = z.strictObject({
   finalBy: z.boolean(),
   printedBy: z.boolean(),
   sectionLines: z.boolean(),
+  subcategories: z.boolean().optional(),
+  subcategoryLines: z.boolean().optional(),
   qr: z.boolean(),
   signature: z.boolean(),
   signedBy: z.boolean(),
@@ -1702,6 +1705,10 @@ export const giniflowTokenSchema = z.object({
     .max(TOKEN_MAX, `Enter a token from ${TOKEN_MIN} to ${TOKEN_MAX}`)
     .nullable(),
 });
+
+export const queueStageSchema = z.object({ stage: z.enum(QUEUE_STAGES) });
+
+export const queuePlaceSchema = z.object({ beforeVisitId: z.string().uuid().nullable() });
 
 export const giniflowPrioritySchema = z.object({
   priority: z.enum(["urgent", "high", "normal"]),

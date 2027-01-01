@@ -19,12 +19,16 @@ import {
   widthOf,
   write,
 } from "./labReportDraw.js";
+import { rowsBySubcategory } from "../../../shared/labHeadings.js";
 import { formatDate, formatDateTime } from "../../../shared/dateFormat.js";
 
 const POINTS_PER_MM = 72 / 25.4;
 const POINTS_PER_INCH = 72;
 const POINTS_PER_LOGO_UNIT = 4 / 3;
 const PAD = 5;
+const SUBHEADING_INDENT = 8;
+const DIVIDER_HEIGHT = 12;
+const BAND = { pad: 3, opacity: 0.07 };
 const HEADER_GAP = 3;
 const PATIENT_SIZE = 9;
 const PATIENT_ROW = 12.4;
@@ -267,6 +271,79 @@ const groupStyle = ({ layout, frame }) => ({
   align: layout.results.centerName ? "center" : "left",
 });
 
+const isSameHeading = (a, b) => a?.title === b?.title && a?.department === b?.department;
+
+const categoryOf = (row) => row?.headings?.find((heading) => heading.category);
+
+const startsCategory = (row, previous) =>
+  Boolean(previous) && !isSameHeading(categoryOf(row), categoryOf(previous));
+
+function headingLines(row, previous, ctx, { repeat = false } = {}) {
+  const { fontSize, nameTop, nameBottom } = ctx.layout.results;
+  const headings = row.headings || [];
+  const before = previous?.headings || [];
+  const changed = headings.findIndex((heading, at) => !isSameHeading(heading, before[at]));
+  const kept = changed < 0 ? headings.length : changed;
+  const titled = (heading, at) =>
+    repeat && at < kept ? `${heading.title} (contd.)` : heading.title;
+  const department = repeat ? null : categoryOf(previous)?.department;
+  return headings.flatMap((heading, at) => {
+    if (!repeat && at < kept) return [];
+    if (!heading.category)
+      return [
+        {
+          text: titled(heading, at),
+          font: BOLD,
+          size: fontSize,
+          width: ctx.frame.width - PAD * 2,
+          before: 2,
+          after: 5,
+        },
+      ];
+    return [
+      heading.department &&
+        heading.department !== department && {
+          ...groupStyle(ctx),
+          text: heading.department,
+          size: fontSize + 1.5,
+          before: 0,
+          after: 4,
+        },
+      {
+        ...groupStyle(ctx),
+        text: titled(heading, at),
+        band: true,
+        before: nameTop + BAND.pad,
+        after: BAND.pad + 5 + nameBottom,
+      },
+    ].filter(Boolean);
+  });
+}
+
+const headingsHeight = (doc, lines) =>
+  lines.reduce(
+    (sum, { text, before, after, band: _band, ...style }) =>
+      sum + before + heightOf(doc, text, style) + after,
+    0,
+  );
+
+function drawBand(doc, { frame }, top, height) {
+  doc.save();
+  doc.fillOpacity(BAND.opacity);
+  doc.rect(frame.left, top - BAND.pad, frame.width, height + BAND.pad * 2).fill("#000000");
+  doc.restore();
+  doc.fillOpacity(1);
+}
+
+const drawHeadings = (doc, lines, ctx, top) =>
+  lines.reduce((y, { text, before, after, band, ...style }) => {
+    if (band) drawBand(doc, ctx, y + before, heightOf(doc, text, style));
+    return write(doc, text, ctx.frame.left + PAD, y + before, style) + after;
+  }, top);
+
+const rowIndent = (row, { rowLeft }) =>
+  rowLeft + (row.headings || []).filter((heading) => !heading.category).length * SUBHEADING_INDENT;
+
 const flagStyle = (row, { highlightAbnormal, highColor, lowColor }) => {
   if (!highlightAbnormal || (row.flag !== "H" && row.flag !== "L")) return null;
   return { font: BOLD, color: row.flag === "H" ? highColor : lowColor };
@@ -277,8 +354,8 @@ const rowCells = (row, { layout, columns }) => {
   const size = results.fontSize;
   const flagged = flagStyle(row, results);
   const test = {
-    x: columns.test.x + results.rowLeft,
-    width: columns.test.width - results.rowLeft,
+    x: columns.test.x + rowIndent(row, results),
+    width: columns.test.width - rowIndent(row, results),
   };
   return [
     {
@@ -560,7 +637,14 @@ export async function renderLabReportPdf({
   ctx.footerPlan = footerPlan(doc, ctx);
   const contentBottom = ctx.footerPlan.top - 8;
 
-  const { newPagePerPanel, lineBelowReport, nameTop, nameBottom } = layout.results;
+  const {
+    newPagePerPanel,
+    lineBelowReport,
+    showSubcategories,
+    lineBelowSubcategory,
+    nameTop,
+    nameBottom,
+  } = layout.results;
   const mark = watermark || layout.results.watermark;
 
   const startPage = (firstPage = false) => {
@@ -574,8 +658,13 @@ export async function renderLabReportPdf({
     name ? heightOf(doc, name, groupStyle(ctx)) + 6 + nameTop + nameBottom : 0;
 
   let y = startPage(true);
-  sections.forEach(({ groupName, rows }, index) => {
-    const opening = groupHeight(groupName) + (rows[0] ? rowHeight(doc, rows[0], ctx) : 0);
+  sections.forEach(({ groupName, rows: saved }, index) => {
+    const rows = rowsBySubcategory(saved, showSubcategories);
+    const opening =
+      groupHeight(groupName) +
+      (rows[0]
+        ? headingsHeight(doc, headingLines(rows[0], null, ctx)) + rowHeight(doc, rows[0], ctx)
+        : 0);
     if (index > 0 && (newPagePerPanel || y + 8 + opening > contentBottom)) {
       doc.addPage();
       y = startPage();
@@ -583,16 +672,27 @@ export async function renderLabReportPdf({
       y += 8;
     }
     y = drawGroup(groupName, y);
-    for (const row of rows) {
+    rows.forEach((row, at) => {
+      const previous = rows[at - 1];
+      const divided = lineBelowSubcategory && startsCategory(row, previous);
       const height = rowHeight(doc, row, ctx);
-      if (y + height > contentBottom) {
+      let headings = headingLines(row, previous, ctx);
+      const needed = headingsHeight(doc, headings) + (divided ? DIVIDER_HEIGHT : 0) + height;
+      const breaks = y + needed > contentBottom;
+      if (divided) {
+        rule(doc, frame, y + 4);
+        y += DIVIDER_HEIGHT;
+      }
+      if (breaks) {
         doc.addPage();
         y = drawGroup(groupName && `${groupName} (contd.)`, startPage());
+        headings = headingLines(row, previous, ctx, { repeat: true });
       }
+      y = drawHeadings(doc, headings, ctx, y);
       drawRow(doc, row, ctx, y);
       y += height;
-    }
-    if (lineBelowReport) {
+    });
+    if (lineBelowReport || (lineBelowSubcategory && rows.some(categoryOf))) {
       y += 4;
       rule(doc, frame, y);
     }

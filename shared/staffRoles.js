@@ -22,6 +22,7 @@ export const STAFF_ROLE_LABELS = {
   growth_manager: "Growth manager",
   growth_executive: "Growth executive",
   auditor: "Auditor",
+  queue_display: "Queue screen",
   guest: "Guest",
 };
 

@@ -20,7 +20,6 @@ import {
   fieldKey,
   fillSaved,
   hasReading,
-  headingsOf,
   inPlace,
   keepWorkedOut,
   matchSaved,
@@ -37,6 +36,7 @@ import {
   valuesInLab,
   withTypedTwin,
 } from "./lab/labResultRows";
+import { categoryName, headingsOf } from "../../../shared/labHeadings";
 import { countOf } from "./lab/labDisplay";
 import ConfirmModal from "../ui/ConfirmModal";
 import Dropdown from "../ui/Dropdown";
@@ -490,9 +490,9 @@ export default function LabResultsForm({
       const filledInside = inside.filter((r) => typedValue(r) !== "").length;
       const wrongInside = inside.filter((r) => wrongValue(r) || wrongRange(r)).length;
       const flagsInside = inside.filter((r) => !wrongValue(r) && flagOf(r)).length;
-      const parts = heading.category ? row.testName.split(" · ") : [row.testName];
-      const tag = parts.length > 1 ? parts[0] : null;
-      const title = tag ? parts.slice(1).join(" · ") : row.testName;
+      const { department: tag, title } = heading.category
+        ? categoryName(row.testName)
+        : { department: null, title: row.testName };
       return (
         <div
           className={`lr-group${heading.category ? " lr-group--category" : ""}`}

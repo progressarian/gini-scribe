@@ -50,7 +50,8 @@ export default function PrintDefaultsCard() {
       </h2>
       <p className="fset__cardsub">
         The print window opens with these choices every time. Staff can still change them for one
-        print. Final by, QR code and signature appear only on an approved report.
+        print. Final by, QR code and signature appear only on an approved report. Sub category names
+        and lines are set in Report layout.
       </p>
       <div className="lab-print-defaults">
         <PrintSettingsFields settings={settings} onChange={change} />

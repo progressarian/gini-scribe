@@ -1,3 +1,5 @@
+import { QUEUE_SIGNAL } from "../../../shared/chiefQueue.js";
+import { publish } from "./eventHub.js";
 import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import {
@@ -869,6 +871,7 @@ export async function assignRxMo(visitId, rxMoId, actorId = null, db = pool) {
       [actorId, JSON.stringify({ visit_id: visitId, rx_mo_id: rxMoId })],
     )
     .catch((e) => console.warn("[giniflow triage] rx MO audit failed:", e.message));
+  publish({ kind: QUEUE_SIGNAL, visitId });
   return { rxMoId: rows[0].rx_mo_id, rxMoName: rows[0].rx_mo_name };
 }
 

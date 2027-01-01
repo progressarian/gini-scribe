@@ -16,7 +16,11 @@ import Checkbox from "../../ui/Checkbox";
 import { PdfFrame } from "../../visit/PdfViewerModal";
 import Ico from "../Ico";
 import { countOf } from "./labDisplay";
-import PrintSettingsFields, { PageBreakField, PrintSelect } from "./PrintSettingsFields";
+import PrintSettingsFields, {
+  PRINT_WINDOW_OPTIONS,
+  PageBreakField,
+  PrintSelect,
+} from "./PrintSettingsFields";
 import PrintResultsPicker, { resultKey } from "./PrintResultsPicker";
 import SaveCopyDialog from "./SaveCopyDialog";
 import PatientMeta from "./PatientMeta";
@@ -277,11 +281,15 @@ export default function PrintReportWindow({
               <PrintSettingsFields
                 settings={settings}
                 onChange={change}
-                off={offReasons({
-                  ...printing,
-                  signed: signed || needsIssue,
-                  hasApproved: printing.values.approved.tests.length > 0,
-                })}
+                options={PRINT_WINDOW_OPTIONS}
+                off={{
+                  ...offReasons({
+                    ...printing,
+                    signed: signed || needsIssue,
+                    hasApproved: printing.values.approved.tests.length > 0,
+                  }),
+                  subcategoryLines: settings.subcategories ? null : "names are off",
+                }}
               />
               {printing.hasSignatory || !(signed || needsIssue) ? null : (
                 <p className="prw__note">

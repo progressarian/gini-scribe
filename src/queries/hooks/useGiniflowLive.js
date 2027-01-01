@@ -8,6 +8,7 @@ import { billingKeys } from "./useBillingMaster";
 import { APPROVALS_WAITING_KEY } from "./useApprovals";
 import { REPORT_RELEASE_KEY } from "./useReportReleases";
 import { REPORT_RELEASE_KIND } from "../../../shared/reportRelease.js";
+import { QUEUE_SIGNAL } from "../../../shared/chiefQueue.js";
 
 // One connection per screen, not one per query.
 //
@@ -86,6 +87,7 @@ const INVALIDATES = {
     ["giniflow", "rx-parameters"],
   ],
   billing_request: BILLING_REQUEST_KEYS,
+  [QUEUE_SIGNAL]: [],
   [REPORT_RELEASE_KIND]: [REPORT_RELEASE_KEY, ["giniflow", "lab"], APPROVALS_WAITING_KEY],
 };
 

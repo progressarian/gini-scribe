@@ -37,6 +37,12 @@ export const USERS = {
   },
   echo_tech: { id: 9015, name: "E2E Echo Tech", short_name: "EchoTech", role: "echo_tech" },
   xray_tech: { id: 9016, name: "E2E X-Ray Tech", short_name: "XrayTech", role: "xray_tech" },
+  queue_display: {
+    id: 9017,
+    name: "E2E Queue Screen",
+    short_name: "QueueScreen",
+    role: "queue_display",
+  },
 };
 
 export const CONSULTANTS = {

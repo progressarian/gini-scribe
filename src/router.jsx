@@ -147,6 +147,8 @@ const MedicineCollectionPage = lazyWithRetry(() => import("./pages/MedicineColle
 const GiniFlowManagerPage = lazyWithRetry(() => import("./pages/giniflow/FlowManagerPage"));
 const GiniFlowReportsPage = lazyWithRetry(() => import("./pages/giniflow/FlowReportsPage"));
 const GiniFlowTokensPage = lazyWithRetry(() => import("./pages/giniflow/TokenQueuePage"));
+const QueueScreenPage = lazyWithRetry(() => import("./pages/queueScreen/QueueScreenPage"));
+const QueueManagePage = lazyWithRetry(() => import("./pages/queueScreen/QueueManagePage"));
 const GiniFlowStationsPage = lazyWithRetry(() => import("./pages/giniflow/StationsLauncherPage"));
 const GiniFlowTriagePage = lazyWithRetry(() => import("./pages/giniflow/TriageBoardPage"));
 const GiniFlowVitalsPage = lazyWithRetry(() => import("./pages/giniflow/VitalsStationPage"));
@@ -229,6 +231,7 @@ const router = createBrowserRouter([
             ],
           },
           { path: "/billing/shift-slip/:id", element: lazyEl(ShiftSlipPage) },
+          { path: "/queue-screen", element: lazyEl(QueueScreenPage) },
         ],
       },
       {
@@ -377,6 +380,7 @@ const router = createBrowserRouter([
               { path: "/giniflow/manager", element: lazyEl(GiniFlowManagerPage) },
               { path: "/giniflow/reports", element: lazyEl(GiniFlowReportsPage) },
               { path: "/giniflow/tokens", element: lazyEl(GiniFlowTokensPage) },
+              { path: "/queue-screen/manage", element: lazyEl(QueueManagePage) },
               { path: "/giniflow/triage", element: lazyEl(GiniFlowTriagePage) },
               { path: "/giniflow/station/vitals", element: lazyEl(GiniFlowVitalsPage) },
               { path: "/giniflow/station/reception", element: lazyEl(GiniFlowReceptionPage) },

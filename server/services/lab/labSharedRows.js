@@ -1,5 +1,6 @@
 import { flattenName } from "../giniflow/labResultRules.js";
 import { testIdFinder } from "../giniflow/labResultDrafts.js";
+import { isGroupNamed, withSubcategories } from "./labSubcategories.js";
 
 export const rowCount = (sections) => sections.reduce((sum, { rows }) => sum + rows.length, 0);
 
@@ -11,9 +12,9 @@ function withSharedRows(sections, groups) {
       .map((row) => ({ row, testId: testIdOf(row.name, groupName) })),
   );
   const filled = sections.map((section) => ({ ...section }));
-  for (const { test, params } of groups) {
-    const names = new Set([test, ...params.map((param) => param.panelName)].map(flattenName));
-    const section = filled.find(({ groupName }) => names.has(flattenName(groupName)));
+  for (const group of groups) {
+    const { test, params } = group;
+    const section = filled.find(({ groupName }) => isGroupNamed(group, groupName));
     const own = new Set(
       (section?.rows || []).flatMap((row) => [
         testIdOf(row.name, section.groupName),
@@ -47,10 +48,11 @@ export function printedSections(sections, groups) {
       .map((param) => String(param.testId)),
   );
   const testIdOf = testIdFinder(groups);
-  return withSharedRows(sections, groups)
+  const printed = withSharedRows(sections, groups)
     .map((section) => ({
       ...section,
       rows: section.rows.filter((row) => !hidden.has(testIdOf(row.name, section.groupName))),
     }))
     .filter(({ rows }) => rows.length);
+  return withSubcategories(printed, groups);
 }

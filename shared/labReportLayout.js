@@ -134,6 +134,8 @@ export const DEFAULT_LAB_REPORT_LAYOUT = {
     newPagePerPanel: false,
     centerName: true,
     lineBelowReport: true,
+    showSubcategories: true,
+    lineBelowSubcategory: true,
     boldAbnormalName: false,
     watermark: "",
     fontFamily: "roboto",
@@ -269,6 +271,8 @@ export function normalizeLabReportLayout(raw) {
   };
 }
 
+export const LAYOUT_PRINT_KEYS = ["subcategories", "subcategoryLines"];
+
 export const labPrintSettings = (layout) => ({
   fontSize: layout.results.fontSize,
   letterhead: true,
@@ -276,6 +280,8 @@ export const labPrintSettings = (layout) => ({
   finalBy: false,
   printedBy: false,
   sectionLines: layout.results.lineBelowReport,
+  subcategories: layout.results.showSubcategories,
+  subcategoryLines: layout.results.lineBelowSubcategory,
   qr: layout.qr.show,
   signature: layout.showSignatures,
   signedBy: layout.showSignatures,
@@ -289,6 +295,8 @@ export const layoutForPrint = (layout, settings) => ({
     fontSize: settings.fontSize,
     newPagePerPanel: settings.newPagePerTest,
     lineBelowReport: settings.sectionLines,
+    showSubcategories: settings.subcategories,
+    lineBelowSubcategory: settings.subcategoryLines,
   },
   qr: { ...layout.qr, show: settings.qr },
   footer: { ...layout.footer, showPageNumbers: settings.pageNumbers },

@@ -6,6 +6,7 @@ import { reportDataFor, reportFileName } from "../lab/labReportData.js";
 import { currentIssuedReport, issuedReportFile, liveQrOf } from "../lab/labReportIssue.js";
 import { renderLabReportPdf } from "../lab/labReportLayout.js";
 import { rowCount, printedSections } from "../lab/labSharedRows.js";
+import { rowsBySubcategory } from "../../../shared/labHeadings.js";
 import { sortByMachine } from "../lab/labMachineOrder.js";
 import { getPrintDefaults } from "../lab/labPrintDefaults.js";
 import { getLabReportLayout, labReportDesign } from "../lab/labReportSettings.js";
@@ -107,7 +108,9 @@ const pickedFrom = (sections, tests) => {
   return picked;
 };
 
-const resultNames = (section) => [...new Set(section.rows.map((row) => row.name.trim()))];
+const resultNames = (section, { showSubcategories }) => [
+  ...new Set(rowsBySubcategory(section.rows, showSubcategories).map((row) => row.name.trim())),
+];
 
 function withoutResults(sections, leaveOut) {
   if (!leaveOut.length) return sections;
@@ -138,7 +141,11 @@ const footerNoteFor = ({ part, issued, finalBy, signed, settings, printedBy }) =
     .filter(Boolean)
     .join("  |  ") || null;
 
+const hasSubcategories = (sections) =>
+  sections.some(({ rows }) => rows.some((row) => row.headings?.length));
+
 const isStoredCopy = (picked, sections, settings, defaults) =>
+  !(settings.subcategories && hasSubcategories(sections)) &&
   picked.length === sections.length &&
   picked.every((section, index) => section === sections[index]) &&
   JSON.stringify(settings) === JSON.stringify(defaults);
@@ -237,7 +244,10 @@ export async function printChoices(target, db = pool) {
       Object.entries(versions).map(([key, version]) => [
         key,
         Object.fromEntries(
-          version.sections.map((section) => [titleOf(section), resultNames(section)]),
+          version.sections.map((section) => [
+            titleOf(section),
+            resultNames(section, layout.results),
+          ]),
         ),
       ]),
     ),

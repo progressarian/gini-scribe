@@ -1,8 +1,17 @@
 import { test, expect } from "@playwright/test";
 import { loginAs } from "../helpers/auth.mjs";
-import { one, query } from "../helpers/db.mjs";
+import { getPool, one, query } from "../helpers/db.mjs";
+import { pdfText } from "../helpers/pdf.mjs";
 import { PATIENTS } from "../fixtures/data.mjs";
 import { LAB_REPORTS, removeLabCatalog, seedLabCatalog } from "../fixtures/labCatalog.mjs";
+
+process.env.SUPABASE_URL ||= "http://storage.invalid";
+process.env.SUPABASE_SERVICE_KEY ||= "e2e";
+const { saveResults } = await import("../../server/services/giniflow/labResults.js");
+const { printChoices, typedOrderReport } =
+  await import("../../server/services/giniflow/labTypedReport.js");
+const { issueLabReport, labReportState } =
+  await import("../../server/services/lab/labReportIssue.js");
 
 const RFT = LAB_REPORTS[2];
 const FIELD = { categoryA: 990601, categoryB: 990602, sub: 990603, child: 990604, plain: 990605 };
@@ -191,5 +200,77 @@ test.describe.serial("LC16 headings inside a test open and close", () => {
       "true",
     );
     await expect(page.getByLabel("Creatinine, Serum result")).toHaveValue("0.9");
+  });
+
+  test("one print can leave out the sub category names, before and after the report is issued", async ({
+    page,
+  }) => {
+    const target = { orderId: ids.order };
+    const value = (testId, testName) => ({
+      testId: String(testId),
+      testName,
+      value: 5,
+      unit: "mg/dl",
+      panelName: "RFT",
+    });
+    await saveResults(
+      ids.order,
+      { rows: [value(FIELD.child, "LC16 Child"), value(FIELD.plain, "LC16 Plain")] },
+      getPool(),
+    );
+    const { settings } = await printChoices(target, getPool());
+    expect(settings).toMatchObject({ subcategories: true, subcategoryLines: true });
+    const paper = async (change = {}) =>
+      pdfText(
+        (
+          await typedOrderReport(
+            ids.order,
+            { tests: ["RFT"], settings: { ...settings, ...change } },
+            getPool(),
+          )
+        ).pdf,
+      );
+    const expectSwitch = async () => {
+      expect(await paper()).toMatch(/LC16 Extras[\s\S]*LC16 Sub Heading[\s\S]*LC16 Child/);
+      expect(await paper({ subcategories: false })).not.toMatch(/LC16 Extras|LC16 Sub Heading/);
+    };
+    await expectSwitch();
+
+    await loginAs(page, "admin");
+    await page.goto("/giniflow/station/lab/processing");
+    await page.getByText(PATIENTS.general.name).first().click();
+    await page.getByRole("button", { name: "Print", exact: true }).click();
+    const print = page.getByRole("dialog", { name: "Print report" });
+    const names = print.getByLabel("Sub category names");
+    const line = print.getByLabel("Line below sub category");
+    await expect(names).toBeChecked();
+    await expect(line).toBeChecked();
+    const sent = page.waitForRequest(
+      (request) => request.postDataJSON()?.settings?.subcategories === false,
+    );
+    await names.uncheck();
+    await sent;
+    await expect(line).toBeDisabled();
+    await expect(print.locator("canvas.pdf-js-page").first()).toBeVisible();
+
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) =>
+      String(url).includes("/storage/v1/object/")
+        ? new Response("{}", { status: 200 })
+        : realFetch(url, init);
+    try {
+      const { fingerprint } = await labReportState(target, getPool());
+      await issueLabReport(target, { fingerprint }, getPool());
+      await expectSwitch();
+    } finally {
+      globalThis.fetch = realFetch;
+      const { rows } = await query(
+        `DELETE FROM lab_reports WHERE lab_order_id = $1 RETURNING document_id`,
+        [ids.order],
+      );
+      const documents = rows.map((row) => row.document_id);
+      await query(`DELETE FROM report_share_links WHERE document_id = ANY($1::int[])`, [documents]);
+      await query(`DELETE FROM documents WHERE id = ANY($1::int[])`, [documents]);
+    }
   });
 });

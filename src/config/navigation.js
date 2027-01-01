@@ -36,6 +36,7 @@ import {
   Microscope,
   NotebookPen,
   Package,
+  MonitorUp,
   PackageCheck,
   PackagePlus,
   PackageX,
@@ -485,6 +486,14 @@ const NAV_ITEMS = [
     label: "Chief Tokens",
     icon: Ticket,
     cap: C["/giniflow/tokens"],
+    show: () => true,
+  },
+  {
+    path: "/queue-screen/manage",
+    group: "flow",
+    label: "Queue Screen",
+    icon: MonitorUp,
+    cap: C["/queue-screen/manage"],
     show: () => true,
   },
   {

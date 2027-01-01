@@ -23,6 +23,13 @@ const can = (role, required) => {
 
 // [path, role, expected]
 const ROUTE_CASES = [
+  ["/api/queue-screen", "queue_display", true],
+  ["/api/queue-screen", "coordinator", true],
+  ["/api/queue-screen", "admin", true],
+  ["/api/queue-screen", "reception", false],
+  ["/api/queue-screen", "consultant", false],
+  ["/api/giniflow/board", "queue_display", false],
+  ["/api/patients/1", "queue_display", false],
   ["/api/patient-history/1", "admin", true],
   ["/api/patient-history/1", "reception", true],
   ["/api/patient-history/1/bills", "reception_admin", true],
