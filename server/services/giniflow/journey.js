@@ -21,6 +21,7 @@ import {
   unfinishedStatuses,
 } from "./visitConsults.js";
 import { keepBothConsultStops, keepChiefStop } from "./consultChoice.js";
+import { matchBookingToVisitType } from "./bookingVisitType.js";
 import { moveVisitToChiefIn } from "./reassign.js";
 import { advanceStatus, reopenResultsForNewOrder } from "./statusEngine.js";
 import {
@@ -1001,6 +1002,7 @@ async function settlePlanIn(
       doctorId,
     ],
   );
+  await matchBookingToVisitType(client, visitId, visitTypeId, { actorId });
   await keepBothConsultStops(client, visitId, { actorId });
   const picked = await consultantPicked(client, askedSteps);
   if (picked) await moveVisitToChiefIn(client, visitId, picked, { actorId });

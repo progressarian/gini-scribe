@@ -123,6 +123,9 @@ export function useChangeVisitType() {
     onSuccess: (journey, { visitId }) => {
       queryClient.setQueryData(["giniflow", "journey", visitId], journey);
       invalidate(queryClient);
+      queryClient.invalidateQueries({
+        predicate: (q) => q.queryKey.includes("consultation-suggestion"),
+      });
     },
   });
 }

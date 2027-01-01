@@ -3,6 +3,8 @@ import { catalogBasePriceSql } from "../pricing.js";
 import { CATALOG_NAMES_SQL } from "./labCatalog.js";
 
 export const CATEGORIES = ["lab", "machine"];
+export const MOVED_TO_BILLING = "moved_to_billing";
+
 export async function addCatalogTest(
   name,
   { gloss = null, addedBy = null, category = "lab" } = {},
@@ -16,7 +18,8 @@ export async function addCatalogTest(
   }
 
   const { rows: existing } = await db.query(
-    `SELECT c.id, c.test_name, ${catalogBasePriceSql("c")} AS price, c.gloss, c.is_active, c.category
+    `SELECT c.id, c.test_name, ${catalogBasePriceSql("c")} AS price, c.gloss, c.is_active, c.category,
+            c.source
        FROM ${CATALOG_NAMES_SQL} n
        JOIN giniflow_test_catalog c ON c.id = n.test_id
       WHERE UPPER(n.name) = UPPER($1)
@@ -25,6 +28,14 @@ export async function addCatalogTest(
     [clean],
   );
   if (existing.length) {
+    if (!existing[0].is_active && existing[0].source === MOVED_TO_BILLING) {
+      throw Object.assign(
+        new Error(
+          `${existing[0].test_name} is a billing charge now, not a lab test. An admin can change it back in Settings → Services.`,
+        ),
+        { status: 409 },
+      );
+    }
     if (!existing[0].is_active) {
       await db.query(
         `UPDATE giniflow_test_catalog SET is_active = true, updated_at = NOW() WHERE id = $1`,

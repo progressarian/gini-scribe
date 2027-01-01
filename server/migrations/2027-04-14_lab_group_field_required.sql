@@ -1,0 +1,5 @@
+BEGIN;
+SET LOCAL lock_timeout = '3s';
+ALTER TABLE lab_test_catalog
+  ADD COLUMN IF NOT EXISTS is_required BOOLEAN NOT NULL DEFAULT TRUE;
+COMMIT;

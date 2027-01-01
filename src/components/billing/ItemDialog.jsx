@@ -107,6 +107,15 @@ const TYPED = {
   follow_up_within_days: (value) => digitsTyped(value).slice(0, 2),
 };
 
+const counted = (n) => `${n} uncollected ${n === 1 ? "order" : "orders"}`;
+
+const savedMessage = (name, lab) => {
+  if (!lab) return `Saved ${name}`;
+  const removed = lab.removed ? `, ${counted(lab.removed)} taken off today's lab list` : "";
+  const kept = lab.kept ? `, ${lab.kept} already in progress kept in the lab` : "";
+  return `Saved ${name} as a billing charge${removed}${kept}`;
+};
+
 const same = (key, a, b) =>
   key === "base_price" ? Number(a) === Number(b) : String(a ?? "") === String(b ?? "");
 
@@ -132,6 +141,8 @@ export default function ItemDialog({
   const busy = create.isPending || update.isPending;
   const editing = Boolean(item);
   const consultation = form.kind === "consultation";
+  const linkedTest = choices?.tests?.find((t) => t.id === item?.test_catalog_id);
+  const leavesLab = item?.kind === "test" && form.kind !== "test" && linkedTest?.category === "lab";
   const set = (key) => (e) =>
     setForm({
       ...form,
@@ -186,8 +197,8 @@ export default function ItemDialog({
         if (!reason.trim()) return setError("Give a reason for the price change");
         changes.reason = reason.trim();
       }
-      await update.mutateAsync({ id: item.id, ...changes });
-      return onClose(`Saved ${payload.name}`);
+      const saved = await update.mutateAsync({ id: item.id, ...changes });
+      return onClose(savedMessage(payload.name, saved.lab));
     } catch (err) {
       setError(errorOf(err, "Could not save the item"));
     }
@@ -440,6 +451,13 @@ export default function ItemDialog({
             </>
           ) : null}
 
+          {leavesLab ? (
+            <p className="bill-dialog__warn" role="status">
+              Saving takes {item.name} out of the lab: doctors can no longer order it, and today's
+              orders with no sample collected yet drop it. Collected samples and charges already on
+              bills stay.
+            </p>
+          ) : null}
           {error ? (
             <p className="bill-dialog__error" role="alert">
               {error}

@@ -12,6 +12,7 @@ import { orderedNamesNotPriced } from "./serviceItemAliases.js";
 import { TEST_MATCHES_SQL } from "./testMatch.js";
 import { itemRates } from "./priceLine.js";
 import { FLAT } from "../giniflow/labCatalog.js";
+import { MOVED_TO_BILLING } from "../giniflow/testCatalog.js";
 import { windowDeadline } from "../../../shared/followUp.js";
 import {
   CONSULTATION_DEFAULT_GROUP,
@@ -308,11 +309,11 @@ async function checkDoctor(client, doctorId) {
 async function checkTest(client, testCatalogId, exceptId) {
   if (!testCatalogId) return;
   const test = await client.query(
-    `SELECT test_name, is_active FROM giniflow_test_catalog WHERE id = $1`,
+    `SELECT test_name, is_active, source FROM giniflow_test_catalog WHERE id = $1`,
     [testCatalogId],
   );
   if (!test.rows.length) throw httpError(404, "That test is not in the test catalogue");
-  if (!test.rows[0].is_active) {
+  if (!test.rows[0].is_active && test.rows[0].source !== MOVED_TO_BILLING) {
     throw httpError(409, `${test.rows[0].test_name} is retired in the test catalogue`);
   }
   const taken = await client.query(
@@ -323,6 +324,24 @@ async function checkTest(client, testCatalogId, exceptId) {
     throw httpError(
       409,
       `${test.rows[0].test_name} already has an item: ${taken.rows[0].name} (${taken.rows[0].code})`,
+    );
+  }
+}
+
+async function syncLabCatalogue(client, before, after) {
+  if (before?.kind === "test" && after.kind !== "test") {
+    await client.query(
+      `UPDATE giniflow_test_catalog SET is_active = FALSE, source = $2, updated_at = NOW()
+        WHERE id = $1 AND category = 'lab' AND is_active`,
+      [before.test_catalog_id, MOVED_TO_BILLING],
+    );
+  }
+  if (after.kind === "test") {
+    await client.query(
+      `UPDATE giniflow_test_catalog
+          SET is_active = TRUE, source = 'priced_by_admin', updated_at = NOW()
+        WHERE id = $1 AND source = $2`,
+      [after.test_catalog_id, MOVED_TO_BILLING],
     );
   }
 }
@@ -625,6 +644,7 @@ export async function createItem(input, ctx, db = pool) {
       .catch((error) => {
         throw uniqueViolation(error);
       });
+    await syncLabCatalogue(client, null, rows[0]);
     await recordPrice(client, rows[0].id, null, values.base_price, "Created", ctx);
     await checkItemPrices(client, [rows[0].id]);
     await writeAudit(client, {
@@ -668,6 +688,7 @@ export async function updateItem(id, input, ctx, db = pool) {
       .catch((error) => {
         throw uniqueViolation(error);
       });
+    await syncLabCatalogue(client, before, rows[0]);
     if (priceChanged) {
       await recordPrice(client, id, Number(before.base_price), values.base_price, reason, ctx);
     }
@@ -851,8 +872,9 @@ export async function itemChoices(db = pool) {
     `SELECT c.id, c.test_name, c.category, i.id AS item_id, i.code AS item_code
        FROM giniflow_test_catalog c
        LEFT JOIN service_items i ON i.test_catalog_id = c.id
-      WHERE c.is_active
+      WHERE c.is_active OR c.source = $1
       ORDER BY c.test_name`,
+    [MOVED_TO_BILLING],
   );
   const { rows: consultants } = await db.query(
     `SELECT id, name, short_name FROM doctors

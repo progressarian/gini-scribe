@@ -22,6 +22,7 @@ import {
   planSkips,
   syncLabStepsFromLab,
 } from "./journey.js";
+import { matchBookingToVisitType } from "./bookingVisitType.js";
 import { getMachines } from "./machineCatalog.js";
 import { advanceStatus } from "./statusEngine.js";
 import { syncConsultsSafely, twoConsultSql } from "./visitConsults.js";
@@ -301,6 +302,7 @@ export async function changeVisitType(
       visitId,
       type.id,
     ]);
+    await matchBookingToVisitType(client, visitId, type.id, { actorId });
     await keepChiefOffConsultantStop(client, visitId);
     for (const step of added)
       if (step.catalogId && machineFor(machines, step.catalogId))

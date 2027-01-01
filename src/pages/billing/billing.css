@@ -145,6 +145,11 @@
   font-weight: 600;
   margin: 8px 0 0;
 }
+.bill-dialog__warn {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 10px 0 0;
+}
 .bill-dialog__actions {
   display: flex;
   flex-wrap: wrap;

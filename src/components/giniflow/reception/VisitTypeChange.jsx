@@ -66,7 +66,10 @@ export default function VisitTypeChange({ arrival, journey, onNote }) {
                   : `The steps are replaced with the steps of ${picked?.label}.`}
               </li>
               <li>Steps you added by hand and ordered tests stay.</li>
-              <li>The bill does not change. Check the consultation fee on the Bill tab.</li>
+              <li>
+                Billing uses the new type from now on. A consultation already on the bill stays.
+                Check it on the Bill tab.
+              </li>
             </ul>
           </>
         }

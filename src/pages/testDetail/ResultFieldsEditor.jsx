@@ -573,6 +573,7 @@ export function FieldEditor({ report, field, onDone }) {
             />
             Required — untick if the report is complete without it. Until a value comes, the lab
             finds it under “Add back”.
+            {field.depth > 0 ? " Applies to every report that uses this heading." : ""}
           </label>
         ) : null}
         <label className="tdet__check">

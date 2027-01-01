@@ -475,6 +475,51 @@ async function formulasUsing(client, fieldId) {
   return rows.map((r) => r.name);
 }
 
+async function setRequired(client, { reportId, fieldId, required, actorId }) {
+  const { rows: link } = await client.query(
+    `SELECT is_required FROM lab_report_tests WHERE report_id = $1 AND test_id = $2 FOR UPDATE`,
+    [reportId, fieldId],
+  );
+  const before = link[0]
+    ? link[0].is_required
+    : await groupFieldRequired(client, reportId, fieldId);
+  if (before === required) return;
+  if (link[0]) {
+    await client.query(
+      `UPDATE lab_report_tests SET is_required = $3 WHERE report_id = $1 AND test_id = $2`,
+      [reportId, fieldId, required],
+    );
+  } else {
+    await client.query(
+      `UPDATE lab_test_catalog SET is_required = $2, edited_at = NOW(), updated_at = NOW()
+        WHERE id = $1`,
+      [fieldId, required],
+    );
+  }
+  await audit(
+    client,
+    actorId,
+    "field",
+    fieldId,
+    "required",
+    { is_required: before, report_id: reportId },
+    { is_required: required, report_id: reportId },
+  );
+}
+
+async function groupFieldRequired(client, reportId, fieldId) {
+  const { rows } = await client.query(
+    `SELECT (to_jsonb(f)->>'is_required')::boolean AS is_required
+       FROM lab_test_catalog f
+      WHERE f.id = $2 AND f.id IN (SELECT id FROM (${REPORT_FIELDS_SQL}) inner_fields)`,
+    [reportId, fieldId],
+  );
+  if (!rows[0]) throw fail(404, "That field is not in this report");
+  if (rows[0].is_required === null)
+    throw fail(503, "Required cannot be changed for fields inside a heading yet");
+  return rows[0].is_required;
+}
+
 export function updateField(fieldId, input, actorId, db = pool) {
   return inTransaction(db, async (client) => {
     const { rows } = await client.query(
@@ -557,28 +602,14 @@ export function updateField(fieldId, input, actorId, db = pool) {
     if (next.formula && !row.formula) await notRequiredAnywhere(client, row.id);
 
     if (input.reportId && input.required !== undefined) {
-      const { rows: link } = await client.query(
-        `SELECT is_required FROM lab_report_tests WHERE report_id = $1 AND test_id = $2 FOR UPDATE`,
-        [input.reportId, row.id],
-      );
-      if (!link[0]) throw fail(404, "That field is not in this report");
       if (next.formula && input.required)
         throw fail(400, "A calculated field is never typed in, so it cannot be required");
-      if (link[0].is_required !== !!input.required) {
-        await client.query(
-          `UPDATE lab_report_tests SET is_required = $3 WHERE report_id = $1 AND test_id = $2`,
-          [input.reportId, row.id, !!input.required],
-        );
-        await audit(
-          client,
-          actorId,
-          "field",
-          row.id,
-          "required",
-          { is_required: link[0].is_required, report_id: input.reportId },
-          { is_required: !!input.required, report_id: input.reportId },
-        );
-      }
+      await setRequired(client, {
+        reportId: input.reportId,
+        fieldId: row.id,
+        required: !!input.required,
+        actorId,
+      });
     }
     return { id: String(row.id) };
   });

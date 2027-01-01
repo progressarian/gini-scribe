@@ -37,7 +37,7 @@ async function consultantFor(client, doctorId) {
   return rows[0];
 }
 
-async function actorFor(client, ctx) {
+export async function actorFor(client, ctx) {
   if (!ctx?.actorId) return {};
   const { rows } = await client.query(
     `SELECT COALESCE(short_name, name) AS name FROM doctors WHERE id = $1`,

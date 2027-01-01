@@ -51,7 +51,8 @@ tree AS (
     JOIN lab_test_catalog t ON t.id = rt.test_id AND COALESCE(t.is_active, TRUE)
   UNION ALL
   SELECT tree.ordered_test, c.id, c.parent_test_id, c.name, c.unit, c.input_type, c.formula,
-         c.decimals, c.options, c.print_on_report, tree.ord + COALESCE(c.sequence, 0) / 1000.0, tree.depth + 1, tree.is_required
+         c.decimals, c.options, c.print_on_report, tree.ord + COALESCE(c.sequence, 0) / 1000.0, tree.depth + 1,
+         COALESCE((to_jsonb(c)->>'is_required')::boolean, TRUE)
     FROM tree
     JOIN lab_test_catalog c ON c.parent_test_id = tree.id AND COALESCE(c.is_active, TRUE)
    WHERE tree.depth < 4
@@ -102,7 +103,8 @@ const shape = (row) => {
     refRange: rangeText(range),
     panelName: row.ordered_test,
     fromCatalog: true,
-    required: row.depth === 0 ? !!row.is_required : row.input_type !== "group" && !row.formula,
+    required:
+      !!row.is_required && (row.depth === 0 || (row.input_type !== "group" && !row.formula)),
     seen: 0,
   };
 };

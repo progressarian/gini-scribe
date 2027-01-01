@@ -46,6 +46,7 @@ import { httpError } from "../services/billing/transaction.js";
 import { USAGE_KINDS, whereUsed } from "../services/billing/usage.js";
 import * as groups from "../services/billing/serviceGroups.js";
 import * as items from "../services/billing/serviceItems.js";
+import { updateItemAndLab } from "../services/billing/itemLabMove.js";
 import * as aliases from "../services/billing/serviceItemAliases.js";
 import { copyCategory } from "../services/billing/categoryCopy.js";
 import * as rules from "../services/billing/categoryRules.js";
@@ -216,7 +217,7 @@ router.patch(
   `${BASE}/items/:id`,
   master,
   validate(billingItemUpdateSchema, BILLING_FIELD_LABELS),
-  run("Billing item update", 200, (req) => items.updateItem(idParam(req), req.body, ctx(req))),
+  run("Billing item update", 200, (req) => updateItemAndLab(idParam(req), req.body, ctx(req))),
 );
 router.put(
   `${BASE}/items/:id/active`,

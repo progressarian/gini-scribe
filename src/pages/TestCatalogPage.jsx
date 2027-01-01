@@ -53,9 +53,11 @@ const SOURCE_LABEL = (s) =>
     ? "placeholder price"
     : s === "priced_by_admin"
       ? "priced here"
-      : s?.startsWith("added_by_doctor")
-        ? "added on the floor"
-        : s || "—";
+      : s === "moved_to_billing"
+        ? "billing charge only"
+        : s?.startsWith("added_by_doctor")
+          ? "added on the floor"
+          : s || "—";
 
 function PriceCell({ test }) {
   const amount = `₹${Number(test.price || 0).toLocaleString("en-IN")}`;

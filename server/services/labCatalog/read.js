@@ -15,12 +15,17 @@ WITH RECURSIVE tree AS (
   UNION ALL
   SELECT c.id, c.parent_test_id, c.name, c.unit, c.no_unit, c.input_type, c.formula, c.decimals,
          c.options, c.print_on_report, c.is_active, c.source, c.updated_at, tree.ord + COALESCE(c.sequence, 0) / 1000.0,
-         tree.depth + 1, NULL
+         tree.depth + 1, (to_jsonb(c)->>'is_required')::boolean
     FROM tree
     JOIN lab_test_catalog c ON c.parent_test_id = tree.id
    WHERE tree.depth < 4
 )
 SELECT DISTINCT ON (tree.id) tree.* FROM tree ORDER BY tree.id, tree.depth`;
+
+const requiredOf = (field) => {
+  if (field.depth === 0) return field.is_required !== false;
+  return field.formula || field.input_type === "group" ? null : field.is_required;
+};
 
 async function catalogTest(db, catalogId) {
   if (!UUID.test(String(catalogId))) throw notFound();
@@ -134,7 +139,7 @@ async function reportView(db, reportId) {
         options: f.options || [],
         active: f.is_active !== false,
         printOnReport: f.print_on_report,
-        required: f.depth === 0 ? f.is_required !== false : null,
+        required: requiredOf(f),
         source: f.source,
         updatedAt: f.updated_at,
         formula: f.formula
