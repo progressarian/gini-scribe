@@ -1230,16 +1230,6 @@ async function approvalFor(
   return approval.id;
 }
 
-const VISIT_LABELS = { New: "New Patient", "Follow Up": "Follow Up" };
-
-async function refuseOtherConsultation(client, bill, item) {
-  if (item.kind !== "consultation" || !item.visit_type || item.follow_up_within_days != null)
-    return;
-  const wanted = await visitConsultationType(bill.visit_id, client);
-  if (!wanted || wanted === item.visit_type) return;
-  throw httpError(409, `This is a ${VISIT_LABELS[wanted]} visit — add the ${wanted} consultation`);
-}
-
 async function refuseRemovedConsultant(client, bill, itemId, doctorId) {
   const { rows } = await client.query(
     `SELECT d.id, d.name, i.name AS item
@@ -1326,7 +1316,6 @@ async function insertLineIn(client, bill, input, ctx, { locked = false, lineNo =
       `${item.name} has a fixed price; it can't be given a price for this patient`,
     );
   }
-  await refuseOtherConsultation(client, bill, item);
   const held = await receptionHolder(client, bill, item, labOrderId, { locked });
   const customName = source === "ordered" ? cleanCustomLineName(input?.bill_name) : null;
   if (customName) {

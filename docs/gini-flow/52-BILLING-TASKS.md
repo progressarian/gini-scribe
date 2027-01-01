@@ -2830,6 +2830,7 @@ and a full rehearsal of the trial day on the test system.
     - "Settled" is per order: when one test of an order was paid through a final bill, a later-priced test on that order is not prefilled; the desk adds it by hand.
     - "Renal Function Test (RFT)" stays unpriced until the catalogue has an RFT test or a report alias that links it to KFT.
 - [x] **P4C-16 · Consultation search and add match the visit type** — `Done` (asked 2026-09-29: "if the patient is new then show only new visit type services, not follow up? and vice versa?"; no override — a wrong visit type is fixed at check-in)
+  - **Withdrawn 2027-01-01 (user decision):** reception may search and add any consultation type on any visit. The search filter went on 2026-12-25 and the add refusal (`refuseOtherConsultation`) on 2027-01-01. Do not add either back. The notes below are history.
   - **Where:**
     - `serviceItems.js`: new `visitConsultationType` (giniflow_visits → appointments → `billingVisitType`); `searchDeskItems` takes `visitId` and returns `consultation_type` and `consultations_hidden`
     - `schemas/billing.js` (`visit_id` on the item search), `routes/billing.js`
